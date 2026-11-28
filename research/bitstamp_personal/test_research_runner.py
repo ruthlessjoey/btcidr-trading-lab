@@ -715,7 +715,6 @@ if __name__ == "__main__":
 class CostSensitivityTests(unittest.TestCase):
     def test_masked_market_evaluation_uses_same_availability_in_all_replays_and_blocks_promotion(self):
         candles = [candle() for _ in range(30)]
-        timestamps = [index * 3600 for index in range(len(candles))]
         # Each of five short folds receives a complete mask with one blocked
         # OOS open and an executable liquidation open.
         availability = [True] * len(candles)
@@ -745,17 +744,33 @@ class CostSensitivityTests(unittest.TestCase):
             "CALLER_SUPPLIED_MASK_APPLIED_SOURCE_AUTHENTICATION_EXTERNAL",
         )
         self.assertEqual(len(result["execution_availability_mask_sha256"]), 64)
+        self.assertEqual(
+            result["walk_forward_status"],
+            "FIVE_OOS_FOLDS_EXECUTION_MASK_APPLIED_PROMOTION_BLOCKED_FINAL_HOLDOUT_UNTOUCHED",
+        )
         self.assertTrue(all(
             screen["status"] == "BLOCKED_STATISTICAL_EVIDENCE_INCOMPLETE"
             for screen in result["promotion_screens"].values()
         ))
-        for fold in result["walk_forward_folds"]:
-            for item in list(fold["strategies"].values()) + [{
-                "base_costs": fold["buy_hold_base_costs"],
-                "two_x_costs": fold["buy_hold_two_x_costs"],
-            }]:
-                self.assertIn("cost_sensitivity", item) if "cost_sensitivity" in item else None
-                self.assertIn("market_impact_sensitivity", item) if "market_impact_sensitivity" in item else None
+        first_fold = result["walk_forward_folds"][0]
+        for costs in [
+            item["base_costs"] for item in first_fold["strategies"].values()
+        ] + [
+            item["two_x_costs"] for item in first_fold["strategies"].values()
+        ] + [first_fold["buy_hold_base_costs"], first_fold["buy_hold_two_x_costs"]]:
+            self.assertTrue(costs["execution_availability_mask_applied"])
+            self.assertEqual(costs["blocked_execution_open_count"], 1)
+        for strategy_result in first_fold["strategies"].values():
+            self.assertTrue(all(
+                row["execution_availability_mask_applied"]
+                and row["blocked_execution_open_count"] == 1
+                for row in strategy_result["cost_sensitivity"]
+            ))
+            self.assertTrue(all(
+                row["execution_availability_mask_applied"]
+                and row["blocked_execution_open_count"] == 1
+                for row in strategy_result["market_impact_sensitivity"]
+            ))
 
     def test_cost_sensitivity_matrix_forwards_the_same_availability_mask(self):
         candles = [candle() for _ in range(20)]
