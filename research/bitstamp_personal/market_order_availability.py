@@ -6,12 +6,23 @@ unverified, partial, or inferred intervals.
 """
 from __future__ import annotations
 
+import re
 from typing import Any
 
 INTERVAL_SECONDS = 3600
 MAX_UNIX_TIMESTAMP = 253402300799
 MAX_SOURCE_IDS_PER_INTERVAL = 32
 MAX_SOURCE_ID_LENGTH = 128
+_MARKET_PAIRS = {
+    "btcusd": "BTC/USD",
+    "ethusd": "ETH/USD",
+    "xrpusd": "XRP/USD",
+    "dogeusd": "DOGE/USD",
+    "shibusd": "SHIB/USD",
+    "pepeusd": "PEPE/USD",
+    "solusd": "SOL/USD",
+}
+_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 
 class MarketOrderAvailabilityError(ValueError):
@@ -30,6 +41,10 @@ def _timestamp(value: object, field: str) -> int:
 def build_market_order_availability_mask(
     candles: list[dict[str, Any]],
     status_intervals: list[dict[str, Any]],
+    *,
+    market_symbol: str,
+    pair: str,
+    status_timeline_sha256: str,
 ) -> dict[str, Any]:
     """Return market-order availability at every exact one-hour candle open.
 
@@ -37,6 +52,17 @@ def build_market_order_availability_mask(
     A fill is allowed only when SPOT order entry, matching, and instant/market
     orders are all Enabled at the exact candle open timestamp.
     """
+    if (not isinstance(market_symbol, str)
+            or market_symbol not in _MARKET_PAIRS
+            or pair != _MARKET_PAIRS.get(market_symbol)):
+        raise MarketOrderAvailabilityError(
+            "mask market symbol and pair identity do not match the frozen SPOT universe"
+        )
+    if (not isinstance(status_timeline_sha256, str)
+            or _SHA256.fullmatch(status_timeline_sha256) is None):
+        raise MarketOrderAvailabilityError(
+            "status timeline SHA-256 must be a lowercase 64-character digest"
+        )
     if not isinstance(candles, list) or not candles:
         raise MarketOrderAvailabilityError("candles must be a non-empty list")
     if not isinstance(status_intervals, list) or not status_intervals:
@@ -71,8 +97,9 @@ def build_market_order_availability_mask(
         previous_close = closed
 
     required = {
-        "start_timestamp", "end_timestamp", "market_type", "trading",
-        "matching", "instant_and_market_orders", "source_ids",
+        "market_symbol", "pair", "start_timestamp", "end_timestamp",
+        "market_type", "trading", "matching", "instant_and_market_orders",
+        "source_ids",
     }
     cursor: int | None = None
     timeline_start: int | None = None
@@ -89,6 +116,11 @@ def build_market_order_availability_mask(
         end = _timestamp(
             interval["end_timestamp"], f"interval[{index}].end_timestamp"
         )
+        if (interval["market_symbol"] != market_symbol
+                or interval["pair"] != pair):
+            raise MarketOrderAvailabilityError(
+                f"status interval {index} belongs to a different market identity"
+            )
         if end <= start:
             raise MarketOrderAvailabilityError(
                 "status intervals have a gap, overlap, or invalid boundary"
@@ -185,6 +217,9 @@ def build_market_order_availability_mask(
     return {
         "status": "MARKET_ORDER_AVAILABILITY_MASK_BUILT_V1",
         "source_evidence_authentication": "NOT_PERFORMED_BY_MASK_MODULE",
+        "market_symbol": market_symbol,
+        "pair": pair,
+        "status_timeline_sha256": status_timeline_sha256,
         "status_evidence_source_ids": evidence_source_ids,
         "candle_count": len(candles),
         "status_interval_count": len(normalized),
