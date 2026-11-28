@@ -308,8 +308,14 @@ class MarketOrderStatusEvidenceTests(unittest.TestCase):
 
     def test_status_intervals_must_reference_official_market_status_ledger(self):
         manifest = valid_manifest()
-        manifest["source_evidence"][1]["evidence_type"] = "API_SEMANTICS"
-        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "not an allowed official"):
+        manifest["markets"][0]["status_intervals"][0]["source_ids"] = ["listing"]
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "not MARKET_STATUS_LEDGER"):
+            verify_fixture(manifest)
+
+    def test_malformed_url_port_fails_as_a_controlled_evidence_error(self):
+        manifest = valid_manifest()
+        manifest["source_evidence"][1]["url"] = "https://status.bitstamp.net:bad/status"
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "URL is malformed"):
             verify_fixture(manifest)
 
     def test_listing_and_rights_sources_must_have_the_right_evidence_types(self):
