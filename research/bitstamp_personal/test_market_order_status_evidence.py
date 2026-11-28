@@ -1,4 +1,3 @@
-import copy
 import hashlib
 import json
 import tempfile
@@ -165,32 +164,30 @@ def verify_fixture(
                         ).hexdigest()
         digest = evidence_payload_sha256(manifest)
         if update_review:
-            reviewers = [
-                {
-                    "reviewer_id": "reviewer-alpha",
+            review = manifest.get("independent_review")
+            if not isinstance(review, dict) or not review.get("reviewers"):
+                reviewers = [
+                    {
+                        "reviewer_id": reviewer_id,
+                        "status": "ACCEPTED",
+                        "reviewed_evidence_sha256": digest,
+                        "reviewed_market_identity": True,
+                        "reviewed_order_enable_times": True,
+                        "reviewed_interval_coverage": True,
+                        "reviewed_disabled_intervals": True,
+                        "reviewed_data_rights": True,
+                    }
+                    for reviewer_id in ("reviewer-alpha", "reviewer-beta")
+                ]
+                manifest["independent_review"] = {
                     "status": "ACCEPTED",
-                    "reviewed_evidence_sha256": digest,
-                    "reviewed_market_identity": True,
-                    "reviewed_order_enable_times": True,
-                    "reviewed_interval_coverage": True,
-                    "reviewed_disabled_intervals": True,
-                    "reviewed_data_rights": True,
-                },
-                {
-                    "reviewer_id": "reviewer-beta",
-                    "status": "ACCEPTED",
-                    "reviewed_evidence_sha256": digest,
-                    "reviewed_market_identity": True,
-                    "reviewed_order_enable_times": True,
-                    "reviewed_interval_coverage": True,
-                    "reviewed_disabled_intervals": True,
-                    "reviewed_data_rights": True,
-                },
-            ]
-            manifest["independent_review"] = {
-                "status": "ACCEPTED",
-                "reviewers": reviewers,
-            }
+                    "reviewers": reviewers,
+                }
+            else:
+                review["status"] = "ACCEPTED"
+                for reviewer in review["reviewers"]:
+                    if isinstance(reviewer, dict):
+                        reviewer["reviewed_evidence_sha256"] = digest
             # The digest excludes independent_review and remains stable.
         raw = json.dumps(
             manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False
