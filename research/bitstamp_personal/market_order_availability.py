@@ -152,8 +152,15 @@ def build_market_order_availability_mask(
         opened for opened, allowed in zip(opens, availability)
         if not allowed
     ]
+    evidence_source_ids = sorted({
+        source_id
+        for interval in status_intervals
+        for source_id in interval["source_ids"]
+    })
     return {
-        "status": "VERIFIED_MARKET_ORDER_AVAILABILITY_MASK_V1",
+        "status": "MARKET_ORDER_AVAILABILITY_MASK_BUILT_V1",
+        "source_evidence_authentication": "NOT_PERFORMED_BY_MASK_MODULE",
+        "status_evidence_source_ids": evidence_source_ids,
         "candle_count": len(candles),
         "status_interval_count": len(normalized),
         "coverage_start_timestamp": opens[0],
