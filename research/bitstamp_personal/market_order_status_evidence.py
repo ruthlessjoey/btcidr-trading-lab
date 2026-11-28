@@ -228,7 +228,7 @@ def _source_index(
                 "source_id values must be unique"
             )
         evidence_type = source["evidence_type"]
-        if evidence_type not in OFFICIAL_HOSTS_BY_TYPE:
+        if not isinstance(evidence_type, str) or evidence_type not in OFFICIAL_HOSTS_BY_TYPE:
             raise MarketOrderStatusEvidenceError(
                 f"source_evidence[{index}].evidence_type is invalid"
             )
