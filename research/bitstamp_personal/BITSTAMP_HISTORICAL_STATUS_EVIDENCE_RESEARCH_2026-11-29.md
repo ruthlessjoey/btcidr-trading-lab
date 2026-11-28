@@ -107,3 +107,8 @@ These events prove specific interruptions within the returned Statuspage history
 An isolated V1 market-order availability mask and optional simulator parameter have been added to PR #258. The helper requires a complete, contiguous SPOT status interval timeline over the exact candle window and permits fills only at candle opens where trading, matching and instant/market orders are all explicitly Enabled. It rejects unknown values, gaps, overlaps, non-SPOT intervals, unaligned hourly candles and missing evidence source IDs.
 
 This does not turn the Statuspage incident extract into a per-market ledger. No accepted complete status timeline is currently available for the seven preregistered markets. The optional mask is not wired into frozen V2; using it for a future experiment needs a new versioned evidence schema, preregistration and independent review. PR #258 exact-head run #346 passed 144/144 offline tests on Python 3.11 and 144/144 on Python 3.13; public research was skipped.
+
+
+### Exact documentation-head CI confirmation — 29 November 2026
+
+The latest PR #258 head after the README and historical-evidence note were updated is c8ec54f3f5c93335bf6374db9a967965c4f16c01. PR #258 PR-synchronization run #349 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46196567794) passed append-only registry verification and all offline test discovery: 144/144 on Python 3.11 and 144/144 on Python 3.13. The public-research job remained skipped. PR #258 remains open/draft/unmerged.
