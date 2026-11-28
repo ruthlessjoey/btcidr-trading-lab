@@ -83,3 +83,20 @@ The partial SHIB and SOL timestamps are source-derived facts, not a complete eli
 ## Evidence-capture integrity amendment (2026-11-29)
 
 The official listing/API research claims are now paired with 13 small structured evidence extracts under `evidence/source_captures/`. The manifest binds every extract to a local relative path and SHA-256. Offline verification confirms the exact capture bytes, rejects traversal/symlinks and enforces a 64 KiB bound. These extracts preserve short supporting passages and limitations; they are not full HTML copies and do not replace checking the official URL during independent review.
+
+
+## Official Statuspage incident-history evidence (2026-11-29)
+
+The official Bitstamp Statuspage API endpoint `https://status.bitstamp.net/api/v2/incidents.json` was inspected. Its response exposed 50 recent incident records spanning 2024-03-02 through 2026-11-04 (page metadata last updated 2026-11-28). The response is not established as a complete archive of all incidents since 2024.
+
+Within that returned set, five records explicitly report exchange-wide trading halts or a platform-wide no-matching period during the frozen research window:
+
+- 2024-03-29 10:27:42 UTC: all-market trading halt; trading restored 11:08:05 UTC.
+- 2024-04-15 06:12:34 UTC: all-market trading halt; trading restored 06:29:48 UTC.
+- 2024-12-07 02:07:40 UTC: platform-wide disruption; at 04:00:39 UTC the update said services were operational except trading, which remained in no-matching; trading restored 04:38:15 UTC.
+- 2025-10-17 12:27:11 UTC: all-market trading halt; trading restored 13:03:48 UTC.
+- 2026-08-05 09:14:41 UTC: all-market trading halt; post-only mode was reported at 09:43:48 UTC; full trading restored 09:53:24 UTC.
+
+The extract explicitly excludes derivative-only incidents where Bitstamp stated spot markets were operational, a named AVAX/USD-PERP and ADA/USD-PERP halt, a TRUF-only halt, and a deposits/withdrawals incident where trading was stated not to be impacted.
+
+These events prove specific interruptions within the returned Statuspage history. They do not establish per-pair market-order state or uninterrupted eligibility outside those events. The evidence manifest references the extract for all seven candidate markets as supplementary source evidence only; it does not add synthetic status intervals. Every market's continuous status ledger remains incomplete and NOT VERIFIED.
