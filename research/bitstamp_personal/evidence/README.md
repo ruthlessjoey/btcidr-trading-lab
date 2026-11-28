@@ -14,3 +14,6 @@ The manifest stores a relative `snapshot_path` and SHA-256 for each capture. The
 **Integrity scope:** the hash proves the committed evidence-extract bytes match the manifest. It does not cryptographically authenticate the original website, freeze the live website, establish that the excerpt is complete, or replace independent review. Reviewers must follow each official URL and check the cited claim against the source. No raw OHLC or order data is included.
 
 The captures do not resolve the missing continuous historical market-status ledgers, exact market-order enablement timestamps, or the data-retention rights question. Those gates remain closed.
+
+
+The `bitstamp_statuspage_market_incidents.json` extract preserves selected dated exchange-wide trading interruption events and explicitly excluded derivative-only / non-trading events. Its finite returned window is not proved exhaustive. It is not classified as a per-market status ledger and does not establish availability between reported incidents.
