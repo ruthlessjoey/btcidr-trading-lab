@@ -1005,3 +1005,11 @@ No proposed tracker weights were changed or approved by this update. Whole-proje
 - Any masked evaluation automatically blocks the existing V2 promotion screen (`BLOCKED_STATISTICAL_EVIDENCE_INCOMPLETE`) because the current promotion contract does not bind accepted status-timeline evidence and independent attestations. The walk-forward status label explicitly says promotion is blocked. The no-mask frozen V2 path remains unchanged.
 - Exact PR #258 CI run #387 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46197857371) passed append-only trial-ledger verification and 165/165 offline tests on Python 3.11 and 165/165 on Python 3.13. Public-research job skipped.
 - No candles fetched, no dataset/backtest results produced from real market data, no PAPER/LIVE trading. PR #258 remains draft/unmerged; profitability is NOT ESTABLISHED and overall completion remains UNRATED.
+
+
+### 29 November — exact documentation-head confirmation after full replay propagation
+
+- PR #258 current source head at this checkpoint: `199a2ccc9776ab766b5c2a273cefc0bc8f17a235`; PR remains open/draft/unmerged and mergeable. Its base remains `fe309c31b17337af6ca35753b072f5e8b36d1c26`.
+- Exact PR-synchronization workflow run #392 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46197939761) passed append-only trial-ledger verification and 165/165 offline tests on Python 3.11 and 165/165 on Python 3.13. Public-research job skipped.
+- The optional execution mask is applied consistently across strategy base and 2x costs, buy-and-hold, all 20 cost/participation cases and all 20 impact/participation cases. Each replay reports whether the mask was applied and the blocked-open count. The overall run carries a SHA-256 of mask values.
+- The frozen V2 promotion gate is deliberately blocked whenever the optional mask is supplied because the V2 acceptance contract does not bind the status-timeline evidence digest. No real status manifest is accepted; the future V1 verifier digest is unset. This does not enable candle requests, PAPER or LIVE.
