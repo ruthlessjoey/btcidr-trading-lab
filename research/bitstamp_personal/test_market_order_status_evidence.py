@@ -288,6 +288,50 @@ class MarketOrderStatusEvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "candidate universe"):
             verify_fixture(manifest)
 
+    def test_invalid_calendar_date_is_rejected_even_when_iso_shape_matches(self):
+        manifest = valid_manifest()
+        manifest["source_evidence"][1]["published_date"] = "2026-13-41"
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "not a real calendar date"):
+            verify_fixture(manifest)
+
+    def test_boolean_capture_schema_version_cannot_equal_integer_one(self):
+        manifest = valid_manifest()
+        # The fixture verifier creates captures; mutate the generated capture
+        # while preserving a self-consistent snapshot hash to exercise schema typing.
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for source in manifest["source_evidence"]:
+                target = root / source["snapshot_path"]
+                target.parent.mkdir(parents=True, exist_ok=True)
+                capture = json.loads(_capture_bytes(source).decode("utf-8"))
+                if source["source_id"] == "status-ledger":
+                    capture["capture_schema_version"] = True
+                payload = json.dumps(
+                    capture, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+                ).encode("utf-8")
+                target.write_bytes(payload)
+                source["snapshot_sha256"] = hashlib.sha256(payload).hexdigest()
+            digest = evidence_payload_sha256(manifest)
+            reviewers = []
+            for reviewer_id in ("reviewer-alpha", "reviewer-beta"):
+                reviewers.append({
+                    "reviewer_id": reviewer_id, "status": "ACCEPTED",
+                    "reviewed_evidence_sha256": digest,
+                    "reviewed_market_identity": True,
+                    "reviewed_order_enable_times": True,
+                    "reviewed_interval_coverage": True,
+                    "reviewed_disabled_intervals": True,
+                    "reviewed_data_rights": True,
+                })
+            manifest["independent_review"] = {"status": "ACCEPTED", "reviewers": reviewers}
+            raw = json.dumps(
+                manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+            ).encode("utf-8")
+            with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "capture identity does not match"):
+                verify_market_order_status_timeline(
+                    raw, expected_sha256=digest, snapshot_root=root
+                )
+
     def test_capture_claim_must_match_the_manifest_record(self):
         with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "capture identity does not match"):
             verify_fixture(
