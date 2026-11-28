@@ -27,3 +27,10 @@ The mask uses exact candle-open state because the simulator fills only at next c
 
 
 The mask result is deliberately labelled MARKET_ORDER_AVAILABILITY_MASK_BUILT_V1, not VERIFIED. It exposes the referenced source IDs but does not authenticate them. Evidence acceptance and digest verification must be completed by the separate market_order_status_evidence verifier before the mask is treated as usable research input.
+
+
+## Full evaluation propagation and promotion boundary
+
+The optional mask is now propagated unchanged through base-cost and 2x-cost OOS simulations, buy-and-hold benchmarks, all 20 cost/participation sensitivity cases, and all 20 impact/participation sensitivity cases. Result summaries expose the mask-applied flag and the number of blocked execution opens; the top-level evaluation includes a SHA-256 of the Boolean mask values. This makes it auditable that no sensitivity replay silently reverted to the legacy always-executable assumption.
+
+When a mask is supplied, the current V2 promotion screen is forced to `BLOCKED_STATISTICAL_EVIDENCE_INCOMPLETE`, and the walk-forward status says promotion is blocked. This is intentional: V2 does not yet bind an accepted status-evidence digest or reviewer attestation into its promotion contract. A future version must update the promotion-evidence schema and independent review before any masked result can be promoted. The no-mask V2 code path retains its previous behavior.
