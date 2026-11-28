@@ -237,6 +237,7 @@ def _source_index(
         )
         try:
             parsed = urlsplit(url)
+            port = parsed.port
         except ValueError as exc:
             raise MarketOrderStatusEvidenceError(
                 f"source {source_id} URL is malformed"
@@ -246,7 +247,7 @@ def _source_index(
             or parsed.hostname not in OFFICIAL_HOSTS_BY_TYPE[evidence_type]
             or parsed.username is not None
             or parsed.password is not None
-            or parsed.port is not None
+            or port is not None
             or parsed.query
             or parsed.fragment
         ):
