@@ -509,6 +509,8 @@ def _verify_market(
             "MARKET_STATUS_LEDGER",
         )
         normalized.append({
+            "market_symbol": symbol,
+            "pair": PAIR_BY_SYMBOL[symbol],
             "start_timestamp": start,
             "end_timestamp": end,
             "market_type": "SPOT",
