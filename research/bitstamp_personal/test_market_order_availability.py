@@ -73,6 +73,18 @@ class MarketOrderAvailabilityTests(unittest.TestCase):
                 [interval(0, 3600), interval(3600, 10800)],
             )
 
+    def test_accepts_a_complete_timeline_that_extends_beyond_a_candle_slice(self):
+        result = build_market_order_availability_mask(
+            make_candles(2),
+            [
+                interval(0, 3600),
+                interval(3600, 7200, matching="Disabled"),
+                interval(7200, 14400),
+            ],
+        )
+        self.assertEqual(result["execution_allowed_at_open"], [True, False])
+        self.assertEqual(result["coverage_end_timestamp"], 7200)
+
     def test_overlapping_intervals_are_rejected(self):
         with self.assertRaisesRegex(MarketOrderAvailabilityError, "gap, overlap"):
             build_market_order_availability_mask(
