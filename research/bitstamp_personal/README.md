@@ -200,3 +200,12 @@ Exact PR #258 head run #387 passed 165/165 tests on Python 3.11 and 165/165 on P
 The mask builder now accepts a contiguous full-market status timeline that starts before, and ends after, a shorter candle evaluation slice, but rejects any timeline that begins after the first candle open or ends before the final candle close. It still requires every interval to be contiguous and explicit. This permits safe reuse of one independently verified full-history timeline for fold-level subsets.
 
 The future status-evidence verifier now validates that publication-date strings are real calendar dates, not merely ISO-shaped text, and requires the capture schema version to be an actual integer (JSON `true` is not accepted as version `1`). Exact current PR #258 head CI run #400 passed 169/169 tests on both Python 3.11 and Python 3.13; registry integrity passed and public-research was skipped.
+
+
+## Exact market identity bound into the availability mask and evaluator (29 November 2026)
+
+The availability-mask builder now requires `market_symbol`, exact `pair`, and the accepted `status_timeline_sha256`. Every supplied status interval must carry the same symbol/pair; ETH intervals cannot be applied to BTC candles. The future status verifier adds symbol/pair to every normalized interval so the verifier-to-mask boundary preserves identity.
+
+The per-market research runner no longer accepts a bare boolean list as the optional mask input. It requires the structured mask result and verifies the exact schema, market symbol/pair against the dataset, status digest format, evidence-source ID list, candle count, full coverage start/end, exact boolean array and blocked-open index before simulation. It returns the status-timeline digest and mask market identity with the result. The mask builder still does not authenticate evidence, and any mask-supplied V2 evaluation remains promotion-blocked.
+
+Exact PR #258 run #435 passed 176/176 tests on Python 3.11 and 176/176 on Python 3.13; append-only ledger verification passed; public-research job skipped.
