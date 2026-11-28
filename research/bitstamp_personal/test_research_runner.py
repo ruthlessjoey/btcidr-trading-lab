@@ -764,6 +764,9 @@ class CostSensitivityTests(unittest.TestCase):
             "CALLER_SUPPLIED_MASK_APPLIED_SOURCE_AUTHENTICATION_EXTERNAL",
         )
         self.assertEqual(len(result["execution_availability_mask_sha256"]), 64)
+        self.assertEqual(result["execution_status_timeline_sha256"], "c" * 64)
+        self.assertEqual(result["execution_mask_market_symbol"], "btcusd")
+        self.assertEqual(result["execution_mask_pair"], "BTC/USD")
         self.assertEqual(
             result["walk_forward_status"],
             "FIVE_OOS_FOLDS_EXECUTION_MASK_APPLIED_PROMOTION_BLOCKED_FINAL_HOLDOUT_UNTOUCHED",
