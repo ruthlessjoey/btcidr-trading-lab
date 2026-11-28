@@ -37,3 +37,10 @@ When a mask is supplied, the current V2 promotion screen is forced to `BLOCKED_S
 
 
 The status timeline may start before the first candle open and end after the last candle close, provided its intervals are contiguous and it fully covers the entire evaluated candle slice. A timeline that starts after the first candle open or ends before the final candle close is rejected. This permits reusing an independently verified full-market timeline for shorter fold or report windows without trimming away context.
+
+
+## Two-sided timeline coverage
+
+A status timeline may begin before the first candle in a requested slice and may extend beyond its final close. It must nevertheless be contiguous across all supplied intervals, cover the first candle open and the last candle close, and cannot start late or end early. This allows one full verified market timeline to drive multiple fold-level mask slices without discarding earlier or later status context.
+
+The exact-head CI run #400 validated both preceding and following timeline coverage as well as the blocked-open mapping.
