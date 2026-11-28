@@ -515,8 +515,9 @@ def _backtest_walk_forward_fold(
 def _cost_sensitivity_matrix(
     candles: list[dict], start: int, end: int, signals: list[int], *,
     base_spread: Decimal, base_slippage: Decimal,
+    execution_allowed_at_open: list[bool] | None = None,
 ) -> list[dict]:
-    """Replay identical signals across a frozen fee/spread/slippage × participation grid."""
+    """Replay identical signals and availability across the cost × participation grid."""
     results = []
     for multiplier in COST_SENSITIVITY_MULTIPLIERS:
         for participation in PARTICIPATION_SENSITIVITY_LEVELS:
@@ -526,6 +527,7 @@ def _cost_sensitivity_matrix(
                 half_spread_bps=base_spread * multiplier,
                 slippage_bps=base_slippage * multiplier,
                 participation=participation,
+                execution_allowed_at_open=execution_allowed_at_open,
             )
             results.append({
                 "cost_multiplier": str(multiplier),
@@ -546,8 +548,9 @@ def _cost_sensitivity_matrix(
 def _market_impact_sensitivity_matrix(
     candles: list[dict], start: int, end: int, signals: list[int], *,
     base_spread: Decimal, base_slippage: Decimal,
+    execution_allowed_at_open: list[bool] | None = None,
 ) -> list[dict]:
-    """Add uncalibrated per-side impact surcharges to fixed base costs."""
+    """Add uncalibrated per-side impact surcharges using the same availability mask."""
     results = []
     for impact_bps in MARKET_IMPACT_SURCHARGE_BPS:
         for participation in PARTICIPATION_SENSITIVITY_LEVELS:
@@ -556,6 +559,7 @@ def _market_impact_sensitivity_matrix(
                 fee_bps=FEE_BPS, half_spread_bps=base_spread,
                 slippage_bps=base_slippage, participation=participation,
                 market_impact_bps=impact_bps,
+                execution_allowed_at_open=execution_allowed_at_open,
             )
             results.append({
                 "market_impact_surcharge_bps_per_side": str(impact_bps),
@@ -689,8 +693,15 @@ def evaluate_market(
     trial_registry_sha256: str | None = None,
     fold_plan: list[dict] | None = None,
     final_holdout: dict | None = None,
+    execution_allowed_at_open: list[bool] | None = None,
 ) -> dict:
     candles = dataset["candles"]
+    if execution_allowed_at_open is not None:
+        if (not isinstance(execution_allowed_at_open, list)
+                or len(execution_allowed_at_open) != len(candles)):
+            raise ValueError("execution availability mask must match the full market candle history")
+        if any(type(allowed) is not bool for allowed in execution_allowed_at_open):
+            raise ValueError("execution availability mask must contain exact booleans")
     if dataset["gap_count"]:
         return {
             "market_symbol": dataset["market_symbol"],
@@ -739,19 +750,23 @@ def evaluate_market(
                     candles, start, end, signals, initial_target=0,
                     fee_bps=FEE_BPS, half_spread_bps=base_spread,
                     slippage_bps=base_slippage,
+                    execution_allowed_at_open=execution_allowed_at_open,
                 ),
                 "two_x_costs": _backtest_walk_forward_fold(
                     candles, start, end, signals, initial_target=0,
                     fee_bps=two_x_fee, half_spread_bps=two_x_spread,
                     slippage_bps=two_x_slippage,
+                    execution_allowed_at_open=execution_allowed_at_open,
                 ),
                 "cost_sensitivity": _cost_sensitivity_matrix(
                     candles, start, end, signals,
                     base_spread=base_spread, base_slippage=base_slippage,
+                    execution_allowed_at_open=execution_allowed_at_open,
                 ),
                 "market_impact_sensitivity": _market_impact_sensitivity_matrix(
                     candles, start, end, signals,
                     base_spread=base_spread, base_slippage=base_slippage,
+                    execution_allowed_at_open=execution_allowed_at_open,
                 ),
             }
         buy_hold_signals = [1] * (end - start)
@@ -759,16 +774,22 @@ def evaluate_market(
             candles, start, end, buy_hold_signals, initial_target=1,
             fee_bps=FEE_BPS, half_spread_bps=base_spread,
             slippage_bps=base_slippage,
+            execution_allowed_at_open=execution_allowed_at_open,
         )
         fold_result["buy_hold_two_x_costs"] = _backtest_walk_forward_fold(
             candles, start, end, buy_hold_signals, initial_target=1,
             fee_bps=two_x_fee, half_spread_bps=two_x_spread,
             slippage_bps=two_x_slippage,
+            execution_allowed_at_open=execution_allowed_at_open,
         )
         walk_forward_folds.append(fold_result)
 
     results["walk_forward_folds"] = walk_forward_folds
 
+    execution_availability_mask_sha256 = (
+        hashlib.sha256(json.dumps(execution_allowed_at_open, separators=(",", ":")).encode("ascii")).hexdigest()
+        if execution_allowed_at_open is not None else None
+    )
     runner_source = Path(__file__).read_bytes()
     prereg_source = Path(__file__).with_name("STRATEGY_PREREGISTRATION.md").read_bytes()
     strategy_config_sha256 = hashlib.sha256(
@@ -787,6 +808,7 @@ def evaluate_market(
         "cost_sensitivity_multipliers": [str(x) for x in COST_SENSITIVITY_MULTIPLIERS],
         "participation_sensitivity_levels": [str(x) for x in PARTICIPATION_SENSITIVITY_LEVELS],
         "market_impact_surcharge_bps_per_side": [str(x) for x in MARKET_IMPACT_SURCHARGE_BPS],
+        "execution_availability_mask_sha256": execution_availability_mask_sha256,
         "initial_cash": str(INITIAL_CASH),
     }, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
 
@@ -806,8 +828,21 @@ def evaluate_market(
             trial_series_by_fold=trial_series_by_fold,
             bootstrap_replicates=bootstrap_replicates,
         )
-        if compute_promotion else {}
+        if compute_promotion and execution_allowed_at_open is None else {}
     )
+    if compute_promotion and execution_allowed_at_open is not None:
+        promotion_screens = {
+            strategy: {
+                "status": "BLOCKED_STATISTICAL_EVIDENCE_INCOMPLETE",
+                "reason": (
+                    "caller-supplied execution availability mask is not bound to "
+                    "the frozen V2 promotion evidence contract; a future version "
+                    "must bind accepted status-timeline evidence before promotion"
+                ),
+                "fold_statistics": [],
+            }
+            for strategy in STRATEGIES
+        }
     if compute_promotion:
         _strip_internal_period_returns(walk_forward_folds)
 
@@ -828,6 +863,12 @@ def evaluate_market(
         "cost_model_sha256": cost_model_sha256,
         "strategy_config_sha256": strategy_config_sha256,
         "promotion_screens": promotion_screens,
+        "execution_availability": (
+            "CALLER_SUPPLIED_MASK_APPLIED_SOURCE_AUTHENTICATION_EXTERNAL"
+            if execution_allowed_at_open is not None
+            else "NO_MASK_SUPPLIED_LEGACY_ALWAYS_EXECUTABLE_ASSUMPTION"
+        ),
+        "execution_availability_mask_sha256": execution_availability_mask_sha256,
         "preregistered_strategies": list(STRATEGIES),
         "cost_assumptions": {
             "taker_fee_bps_per_side": str(FEE_BPS),
