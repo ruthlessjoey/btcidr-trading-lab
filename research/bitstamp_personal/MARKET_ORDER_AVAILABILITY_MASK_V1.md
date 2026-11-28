@@ -1,0 +1,26 @@
+# Market-order availability mask — V1 design
+
+## Purpose
+
+A historical OHLC backtest must not assume that a market-order fill was possible at every candle open. Exchange-wide trading halts, no-matching states, and post-only periods must suppress simulated market-order fills while positions remain open until trading is again executable.
+
+## Contract
+
+- Input candles form an exact contiguous UTC one-hour schedule with explicit open and close boundaries.
+- Input status intervals must cover the entire candle window exactly, with no gaps or overlaps.
+- Each interval must be explicitly classified as SPOT, with source evidence IDs and all three order-state values: trading, matching, and instant/market orders.
+- An open is executable only when all three states are Enabled at the exact open timestamp.
+- Disabled, no-matching, or post-only periods block fills. Unknown states, missing intervals, non-SPOT intervals, or missing source references fail closed.
+- The simulator may preserve an existing position and its marked equity during a halt, but it cannot create a buy or sell fill until a later executable open. The latest strategy target is retried at the next eligible open.
+
+## Implementation status
+
+- market_order_availability.py implements the offline, full-coverage state-to-candle-open mask.
+- research_runner.backtest and _backtest_walk_forward_fold accept an optional exact-boolean mask. When supplied, no fills occur at blocked candle opens; the position remains open and the target is retried at the next eligible open.
+- The optional mask is not wired into the frozen V2 runner. The current V2 evidence schema only accepts uninterrupted Enabled intervals; any reported outage therefore keeps that evidence gate blocked. A new, reviewed preregistration amendment must define how verified disabled intervals and candle coverage enter the research design before using the mask for V2/V3 results.
+- This module does not authenticate status evidence. Callers must only supply intervals returned by a separately accepted, hash-pinned, independently reviewed verifier. The current finite Statuspage extract is not sufficient to construct a complete timeline.
+- No network, provider, account, order or execution access is performed. No data is fetched. This is offline research/simulation code only.
+
+## Explicit limitations
+
+The mask uses exact candle-open state because the simulator fills only at next candle open. It does not model intrabar order availability changes, partial matching through a halt, order queue priority, or the actual order book. It does not convert OHLC prices into evidence of market availability. Those remain separate execution-model constraints.
