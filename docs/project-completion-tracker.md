@@ -1013,3 +1013,11 @@ No proposed tracker weights were changed or approved by this update. Whole-proje
 - Exact PR-synchronization workflow run #392 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46197939761) passed append-only trial-ledger verification and 165/165 offline tests on Python 3.11 and 165/165 on Python 3.13. Public-research job skipped.
 - The optional execution mask is applied consistently across strategy base and 2x costs, buy-and-hold, all 20 cost/participation cases and all 20 impact/participation cases. Each replay reports whether the mask was applied and the blocked-open count. The overall run carries a SHA-256 of mask values.
 - The frozen V2 promotion gate is deliberately blocked whenever the optional mask is supplied because the V2 acceptance contract does not bind the status-timeline evidence digest. No real status manifest is accepted; the future V1 verifier digest is unset. This does not enable candle requests, PAPER or LIVE.
+
+
+### 29 November — two-sided timeline coverage and stricter evidence fields
+
+- Updated the market-order mask builder to accept a contiguous full status timeline that begins before the first candle in a shorter evaluation slice and ends after the last candle close. It rejects late-starting, early-ending, gapped or overlapping timelines. Dedicated tests cover both sides.
+- Hardened the future status evidence verifier: source publication dates must be real calendar dates, and capture schema version must be an exact integer `1` (JSON Boolean `true` is rejected). Dedicated negative tests were added.
+- Exact PR #258 synchronization run #400 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46198321496) passed append-only registry verification and **169/169 offline tests on Python 3.11 and 169/169 on Python 3.13**. Public-research job skipped.
+- Current PR #258 head before documentation synchronization: `d512beb4e52c112622116721d5be36f3cc225fb6`. No market data was requested. Data rights and full historical status evidence remain NOT VERIFIED / INCOMPLETE; promotion remains blocked when mask supplied; no profitability or PAPER/LIVE readiness is established.
