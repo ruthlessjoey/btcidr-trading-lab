@@ -1,0 +1,330 @@
+import copy
+import hashlib
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from market_order_status_evidence import (
+    FROZEN_END_TIMESTAMP,
+    FROZEN_START_TIMESTAMP,
+    FROZEN_SYMBOLS,
+    MarketOrderStatusEvidenceError,
+    evidence_payload_sha256,
+    verify_market_order_status_timeline,
+)
+from market_order_availability import build_market_order_availability_mask
+
+
+STEP = 3600
+
+
+def _capture_bytes(source):
+    payload = {
+        "capture_schema_version": 1,
+        "capture_kind": "SYNTHETIC_STATUS_TIMELINE_TEST_FIXTURE",
+        "source_id": source["source_id"],
+        "source_url": source["url"],
+        "claim": source["claim"],
+    }
+    return json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
+
+
+def _interval(start, end, *, trading="Enabled", matching="Enabled",
+              market_orders="Enabled"):
+    return {
+        "start_timestamp": start,
+        "end_timestamp": end,
+        "market_type": "SPOT",
+        "trading": trading,
+        "matching": matching,
+        "instant_and_market_orders": market_orders,
+        "source_ids": ["status-ledger"],
+    }
+
+
+def valid_manifest():
+    sources = [
+        {
+            "source_id": "listing",
+            "evidence_type": "LISTING_NOTICE",
+            "url": "https://blog.bitstamp.net/synthetic-listing",
+            "published_date": "2024-01-01",
+            "claim": "Synthetic official listing evidence for unit tests.",
+            "snapshot_path": "evidence/source_captures/listing.json",
+            "snapshot_sha256": "0" * 64,
+        },
+        {
+            "source_id": "status-ledger",
+            "evidence_type": "MARKET_STATUS_LEDGER",
+            "url": "https://status.bitstamp.net/synthetic-status-ledger",
+            "published_date": "2026-11-01",
+            "claim": "Synthetic complete per-market status ledger for unit tests.",
+            "snapshot_path": "evidence/source_captures/status-ledger.json",
+            "snapshot_sha256": "0" * 64,
+        },
+        {
+            "source_id": "rights",
+            "evidence_type": "DATA_RIGHTS",
+            "url": "https://www.bitstamp.net/synthetic-rights-clarification",
+            "published_date": "2026-11-01",
+            "claim": "Synthetic written personal noncommercial rights clarification fixture.",
+            "snapshot_path": "evidence/source_captures/rights.json",
+            "snapshot_sha256": "0" * 64,
+        },
+    ]
+    markets = []
+    for symbol in FROZEN_SYMBOLS:
+        eligible = FROZEN_START_TIMESTAMP
+        if symbol == "pepeusd":
+            eligible += 100 * STEP
+        order_enable = eligible - 1
+        listing = eligible - 100 * STEP
+        matching = eligible - 90 * STEP
+        intervals = [
+            _interval(eligible, eligible + 10 * STEP),
+            _interval(
+                eligible + 10 * STEP, FROZEN_END_TIMESTAMP,
+                matching="Disabled", market_orders="Disabled",
+            ),
+        ]
+        markets.append({
+            "market_symbol": symbol,
+            "pair": {
+                "btcusd": "BTC/USD",
+                "ethusd": "ETH/USD",
+                "xrpusd": "XRP/USD",
+                "dogeusd": "DOGE/USD",
+                "shibusd": "SHIB/USD",
+                "pepeusd": "PEPE/USD",
+                "solusd": "SOL/USD",
+            }[symbol],
+            "market_type": "SPOT",
+            "global_scope": "GLOBAL_PUBLIC_MARKET",
+            "first_listing_timestamp": listing,
+            "first_matching_enabled_timestamp": matching,
+            "first_market_orders_enabled_timestamp": order_enable,
+            "eligible_start_timestamp": eligible,
+            "coverage_end_timestamp": FROZEN_END_TIMESTAMP,
+            "listing_source_ids": ["listing"],
+            "market_order_source_ids": ["status-ledger"],
+            "status_intervals": intervals,
+        })
+    manifest = {
+        "schema_version": 1,
+        "preregistration_id": "BITSTAMP_PERSONAL_SPOT_STATUS_TIMELINE_V1_2026-11-29",
+        "candidate_symbols": list(FROZEN_SYMBOLS),
+        "requested_window": {
+            "start_timestamp": FROZEN_START_TIMESTAMP,
+            "end_timestamp": FROZEN_END_TIMESTAMP,
+            "interval_seconds": STEP,
+        },
+        "date_policy": {
+            "status": "APPROVED",
+            "mode": "PER_MARKET_INCEPTION_GLOBAL_UTC_OOS_V1",
+        },
+        "data_rights": {
+            "status": "APPROVED_PERSONAL_NONCOMMERCIAL",
+            "scope": "PERSONAL_NONCOMMERCIAL_SPOT_RESEARCH",
+            "source_ids": ["rights"],
+        },
+        "independent_review": {"status": "NOT_YET_SET", "reviewers": []},
+        "source_evidence": sources,
+        "markets": markets,
+    }
+    return manifest
+
+
+def verify_fixture(
+    manifest, *, update_review=True, corrupt_source_id=None,
+    omit_source_id=None, expected_override=None,
+):
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp)
+        for source in manifest["source_evidence"]:
+            path = source.get("snapshot_path")
+            if (
+                isinstance(path, str)
+                and path.startswith("evidence/source_captures/")
+                and not path.startswith("/")
+                and "\\" not in path
+                and all(part not in {"", ".", ".."} for part in path.split("/"))
+            ):
+                target = root.joinpath(*path.split("/"))
+                if source["source_id"] != omit_source_id:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    payload = _capture_bytes(source)
+                    if source["source_id"] == corrupt_source_id:
+                        payload += b"tampered"
+                    target.write_bytes(payload)
+                    if source.get("snapshot_sha256") == "0" * 64:
+                        source["snapshot_sha256"] = hashlib.sha256(
+                            _capture_bytes(source)
+                        ).hexdigest()
+        digest = evidence_payload_sha256(manifest)
+        if update_review:
+            reviewers = [
+                {
+                    "reviewer_id": "reviewer-alpha",
+                    "status": "ACCEPTED",
+                    "reviewed_evidence_sha256": digest,
+                    "reviewed_market_identity": True,
+                    "reviewed_order_enable_times": True,
+                    "reviewed_interval_coverage": True,
+                    "reviewed_disabled_intervals": True,
+                    "reviewed_data_rights": True,
+                },
+                {
+                    "reviewer_id": "reviewer-beta",
+                    "status": "ACCEPTED",
+                    "reviewed_evidence_sha256": digest,
+                    "reviewed_market_identity": True,
+                    "reviewed_order_enable_times": True,
+                    "reviewed_interval_coverage": True,
+                    "reviewed_disabled_intervals": True,
+                    "reviewed_data_rights": True,
+                },
+            ]
+            manifest["independent_review"] = {
+                "status": "ACCEPTED",
+                "reviewers": reviewers,
+            }
+            # The digest excludes independent_review and remains stable.
+        raw = json.dumps(
+            manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode("utf-8")
+        expected = digest if expected_override is None else expected_override
+        return verify_market_order_status_timeline(
+            raw, expected_sha256=expected, snapshot_root=root
+        )
+
+
+class MarketOrderStatusEvidenceTests(unittest.TestCase):
+    def test_accepts_all_seven_markets_and_explicit_disabled_intervals(self):
+        result = verify_fixture(valid_manifest())
+        self.assertEqual(result["market_count"], 7)
+        self.assertTrue(result["rights_verified"])
+        self.assertTrue(result["independent_review_accepted"])
+        self.assertGreater(
+            result["eligible_start_by_symbol"]["pepeusd"],
+            FROZEN_START_TIMESTAMP,
+        )
+        shib = result["status_intervals_by_symbol"]["shibusd"]
+        self.assertEqual(shib[1]["matching"], "Disabled")
+        self.assertEqual(shib[1]["instant_and_market_orders"], "Disabled")
+
+    def test_verified_timeline_can_feed_the_market_order_mask(self):
+        result = verify_fixture(valid_manifest())
+        start = result["eligible_start_by_symbol"]["shibusd"]
+        candles = [
+            {
+                "open_timestamp": start + index * STEP,
+                "timestamp": start + (index + 1) * STEP,
+                "open": "100", "high": "101", "low": "99",
+                "close": "100", "volume": "1000",
+            }
+            for index in range(11)
+        ]
+        mask = build_market_order_availability_mask(
+            candles, result["status_intervals_by_symbol"]["shibusd"]
+        )
+        self.assertEqual(mask["execution_allowed_at_open"][:10], [True] * 10)
+        self.assertEqual(mask["execution_allowed_at_open"][10], False)
+
+    def test_digest_must_be_explicitly_pinned(self):
+        manifest = valid_manifest()
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "digest does not match"):
+            verify_fixture(manifest, expected_override="0" * 64)
+
+    def test_unapproved_rights_fail_closed(self):
+        manifest = valid_manifest()
+        manifest["data_rights"]["status"] = "NOT_VERIFIED"
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "rights are not explicitly accepted"):
+            verify_fixture(manifest)
+
+    def test_two_distinct_reviewers_must_attest_same_digest(self):
+        manifest = valid_manifest()
+        result = verify_fixture(manifest)
+        self.assertEqual(result["market_count"], 7)
+        manifest["independent_review"]["reviewers"][1]["reviewer_id"] = "reviewer-alpha"
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "must be distinct"):
+            verify_fixture(manifest)
+
+    def test_every_reviewer_must_attest_disabled_interval_review(self):
+        manifest = valid_manifest()
+        verify_fixture(manifest)
+        manifest["independent_review"]["reviewers"][0]["reviewed_disabled_intervals"] = False
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "reviewed_disabled_intervals"):
+            verify_fixture(manifest)
+
+    def test_tampered_or_missing_source_capture_fails(self):
+        manifest = valid_manifest()
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "capture SHA-256 does not match"):
+            verify_fixture(manifest, corrupt_source_id="status-ledger")
+        manifest = valid_manifest()
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "missing or unreadable"):
+            verify_fixture(manifest, omit_source_id="status-ledger")
+
+    def test_path_traversal_is_rejected(self):
+        manifest = valid_manifest()
+        manifest["source_evidence"][0]["snapshot_path"] = "../../outside.json"
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "must stay beneath"):
+            verify_fixture(manifest)
+
+    def test_market_pair_identity_and_exact_universe_are_checked(self):
+        manifest = valid_manifest()
+        manifest["markets"][0]["pair"] = "ETH/USD"
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "pair identity"):
+            verify_fixture(manifest)
+        manifest = valid_manifest()
+        manifest["candidate_symbols"].pop()
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "candidate universe"):
+            verify_fixture(manifest)
+
+    def test_market_order_enable_time_must_map_to_eligible_hour(self):
+        manifest = valid_manifest()
+        manifest["markets"][0]["eligible_start_timestamp"] += STEP
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "does not follow the full"):
+            verify_fixture(manifest)
+
+    def test_timeline_must_be_contiguous_and_reach_frozen_end(self):
+        manifest = valid_manifest()
+        manifest["markets"][0]["status_intervals"][1]["start_timestamp"] += STEP
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "gap, overlap"):
+            verify_fixture(manifest)
+        manifest = valid_manifest()
+        manifest["markets"][0]["status_intervals"][-1]["end_timestamp"] -= STEP
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "does not reach"):
+            verify_fixture(manifest)
+
+    def test_unknown_or_contradictory_market_order_state_fails(self):
+        manifest = valid_manifest()
+        manifest["markets"][0]["status_intervals"][1]["matching"] = "Unknown"
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "unknown matching"):
+            verify_fixture(manifest)
+        manifest = valid_manifest()
+        manifest["markets"][0]["status_intervals"][0]["matching"] = "Disabled"
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "enables market orders while"):
+            verify_fixture(manifest)
+
+    def test_status_intervals_must_reference_official_market_status_ledger(self):
+        manifest = valid_manifest()
+        manifest["source_evidence"][1]["evidence_type"] = "API_SEMANTICS"
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "not an allowed official"):
+            verify_fixture(manifest)
+
+    def test_listing_and_rights_sources_must_have_the_right_evidence_types(self):
+        manifest = valid_manifest()
+        manifest["markets"][0]["listing_source_ids"] = ["status-ledger"]
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "not LISTING_NOTICE"):
+            verify_fixture(manifest)
+        manifest = valid_manifest()
+        manifest["data_rights"]["source_ids"] = ["listing"]
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "not DATA_RIGHTS"):
+            verify_fixture(manifest)
+
+
+if __name__ == "__main__":
+    unittest.main()
