@@ -93,7 +93,8 @@ def build_market_order_availability_mask(
                 "only SPOT status intervals are supported"
             )
         for field in ("trading", "matching", "instant_and_market_orders"):
-            if interval[field] not in allowed_states:
+            state = interval[field]
+            if not isinstance(state, str) or state not in allowed_states:
                 raise MarketOrderAvailabilityError(
                     f"interval {index} has an unknown {field} state"
                 )
