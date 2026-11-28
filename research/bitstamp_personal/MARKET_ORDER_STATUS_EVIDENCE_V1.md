@@ -34,3 +34,8 @@ No provider request, account access, market-data download, backtest, PAPER execu
 ## Optional execution-mask propagation
 
 The research runner accepts the V1 mask only as an explicit optional argument and passes the exact same full-history Boolean list through every strategy/base/two-times cost fold, buy-and-hold benchmark, and cost/impact sensitivity replay. It reports a hash of the mask and per-result blocked-open counts. Because the frozen V2 promotion gate does not bind a verified status-timeline digest, supplying a mask automatically blocks the promotion screen. This is a future-version research path only, not a change to V2 preregistration or production trading.
+
+
+## Additional evidence field validation
+
+Source publication dates are checked with calendar-date parsing after the `YYYY-MM-DD` shape check; impossible dates are rejected. Captured JSON must contain schema version 1 as an actual integer, not a Boolean that compares equal to integer 1. Negative tests cover both cases.
