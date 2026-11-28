@@ -166,10 +166,17 @@ def _validate_backtest_inputs(
     slippage_bps: Decimal,
     participation: Decimal,
     market_impact_bps: Decimal,
+    execution_allowed_at_open: list[bool] | None = None,
 ) -> None:
     """Reject malformed inputs before any portfolio arithmetic is performed."""
     if len(candles) != len(signals) or len(candles) < 2:
         raise ValueError("candles/signals length mismatch or insufficient bars")
+    if execution_allowed_at_open is not None:
+        if (not isinstance(execution_allowed_at_open, list)
+                or len(execution_allowed_at_open) != len(candles)):
+            raise ValueError("execution availability mask must match the candle count")
+        if any(type(allowed) is not bool for allowed in execution_allowed_at_open):
+            raise ValueError("execution availability mask must contain exact booleans")
     for index, signal in enumerate(signals):
         if type(signal) is not int or signal not in (0, 1):
             raise ValueError(f"signal at index {index} must be integer 0 or 1")
@@ -227,11 +234,13 @@ def _backtest(
     slippage_bps: Decimal,
     participation: Decimal,
     market_impact_bps: Decimal,
+    execution_allowed_at_open: list[bool] | None = None,
 ) -> dict:
     _validate_backtest_inputs(
         candles, signals, fee_bps=fee_bps,
         half_spread_bps=half_spread_bps, slippage_bps=slippage_bps,
         participation=participation, market_impact_bps=market_impact_bps,
+        execution_allowed_at_open=execution_allowed_at_open,
     )
     cash = INITIAL_CASH
     base = D("0")
@@ -258,7 +267,10 @@ def _backtest(
         desired_base = (equity_at_open * weight / open_price) if open_price > 0 else D("0")
         delta = desired_base - base
 
-        if delta > 0 and cash > 0 and max_qty > 0:
+        executable_at_open = (
+            execution_allowed_at_open is None or execution_allowed_at_open[index]
+        )
+        if executable_at_open and delta > 0 and cash > 0 and max_qty > 0:
             fill_price = open_price * (D(1) + cost_rate)
             affordable = cash / (fill_price * (D(1) + fee_rate))
             quantity = min(delta, max_qty, affordable).quantize(quantum, rounding=ROUND_DOWN)
@@ -272,7 +284,7 @@ def _backtest(
                 turnover += notional
                 fills += 1
 
-        elif delta < 0 and base > 0 and max_qty > 0:
+        elif executable_at_open and delta < 0 and base > 0 and max_qty > 0:
             quantity = min(-delta, base, max_qty).quantize(quantum, rounding=ROUND_DOWN)
             if quantity > 0:
                 fill_price = open_price * (D(1) - cost_rate)
@@ -383,6 +395,7 @@ def backtest(
     slippage_bps: Decimal,
     participation: Decimal = PARTICIPATION,
     market_impact_bps: Decimal = D("0"),
+    execution_allowed_at_open: list[bool] | None = None,
 ) -> dict:
     # One fixed precision policy for indicator-adjacent accounting, fee,
     # spread, slippage and cost-basis arithmetic. The caller's context is restored.
@@ -395,6 +408,7 @@ def backtest(
             slippage_bps=slippage_bps,
             participation=participation,
             market_impact_bps=market_impact_bps,
+            execution_allowed_at_open=execution_allowed_at_open,
         )
 
 
@@ -473,6 +487,7 @@ def _backtest_walk_forward_fold(
     slippage_bps: Decimal,
     participation: Decimal = PARTICIPATION,
     market_impact_bps: Decimal = D("0"),
+    execution_allowed_at_open: list[bool] | None = None,
 ) -> dict:
     """Backtest one OOS range, entering at its first open and liquidating next open."""
     if (test_start < 1 or test_end <= test_start or test_end >= len(all_candles)
@@ -483,10 +498,17 @@ def _backtest_walk_forward_fold(
     # embargo candle after the OOS range for explicit terminal liquidation.
     segment = all_candles[test_start - 1:test_end + 1]
     prepared_signals = [initial_target] + list(test_signals[:-1]) + [0, 0]
+    if execution_allowed_at_open is not None:
+        if len(execution_allowed_at_open) != len(all_candles):
+            raise ValueError("execution availability mask must match the full candle history")
+        segment_availability = execution_allowed_at_open[test_start - 1:test_end + 1]
+    else:
+        segment_availability = None
     return backtest(
         segment, prepared_signals, fee_bps=fee_bps,
         half_spread_bps=half_spread_bps, slippage_bps=slippage_bps,
         participation=participation, market_impact_bps=market_impact_bps,
+        execution_allowed_at_open=segment_availability,
     )
 
 
