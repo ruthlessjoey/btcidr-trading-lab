@@ -141,6 +141,26 @@ class MarketOrderAvailabilityTests(unittest.TestCase):
         with self.assertRaisesRegex(MarketOrderAvailabilityError, "source evidence IDs"):
             build_market_order_availability_mask(make_candles(), [row])
 
+    def test_contradictory_market_order_state_is_rejected(self):
+        row = interval(0, 14400, matching="Disabled", market_orders="Enabled")
+        with self.assertRaisesRegex(MarketOrderAvailabilityError, "enables market orders while"):
+            build_market_order_availability_mask(make_candles(), [row])
+        row = interval(0, 14400, trading="Disabled", market_orders="Enabled")
+        with self.assertRaisesRegex(MarketOrderAvailabilityError, "enables market orders while"):
+            build_market_order_availability_mask(make_candles(), [row])
+
+    def test_timestamp_and_source_id_fields_are_bounded(self):
+        rows = make_candles(2)
+        rows[0]["open_timestamp"] = 253402300800
+        with self.assertRaisesRegex(MarketOrderAvailabilityError, "supported Unix timestamp"):
+            build_market_order_availability_mask(rows, [interval(0, 7200)])
+        row = interval(0, 7200, source_ids=["x" * 129])
+        with self.assertRaisesRegex(MarketOrderAvailabilityError, "source evidence IDs"):
+            build_market_order_availability_mask(make_candles(2), [row])
+        row = interval(0, 7200, source_ids=["id"] * 33)
+        with self.assertRaisesRegex(MarketOrderAvailabilityError, "source evidence IDs"):
+            build_market_order_availability_mask(make_candles(2), [row])
+
     def test_state_values_must_be_strings(self):
         row = interval(0, 14400)
         row["matching"] = ["Enabled"]
