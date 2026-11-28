@@ -1021,3 +1021,11 @@ No proposed tracker weights were changed or approved by this update. Whole-proje
 - Hardened the future status evidence verifier: source publication dates must be real calendar dates, and capture schema version must be an exact integer `1` (JSON Boolean `true` is rejected). Dedicated negative tests were added.
 - Exact PR #258 synchronization run #400 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46198321496) passed append-only registry verification and **169/169 offline tests on Python 3.11 and 169/169 on Python 3.13**. Public-research job skipped.
 - Current PR #258 head before documentation synchronization: `d512beb4e52c112622116721d5be36f3cc225fb6`. No market data was requested. Data rights and full historical status evidence remain NOT VERIFIED / INCOMPLETE; promotion remains blocked when mask supplied; no profitability or PAPER/LIVE readiness is established.
+
+
+### 29 November — exact docs-head CI confirmation for two-sided timeline and source typing
+
+- PR #258 exact head: `b4fecd89590e7280860f3cc59c0be406fb4eb3ba`; base `fe309c31b17337af6ca35753b072f5e8b36d1c26`; OPEN/DRAFT/UNMERGED; mergeable true.
+- Exact PR synchronization run #405 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46198387192) passed the append-only trial ledger check, 169/169 tests on Python 3.11 and 169/169 on Python 3.13. Public-research job skipped.
+- The market-order mask accepts a full contiguous timeline that may begin before and end after the evaluated candle slice, while rejecting late starts, early ends, gaps and overlaps. The future status verifier rejects impossible publication dates and Boolean capture-schema versions.
+- Exact new utility source/test Git blob IDs are pinned in the milestone archive. The future status-timeline digest is still unset and no accepted market evidence is present. No market candles fetched, no live research/backtest, no PAPER/LIVE execution; profitability remains NOT ESTABLISHED and overall completion remains UNRATED.
