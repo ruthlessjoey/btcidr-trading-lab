@@ -44,3 +44,10 @@ The status timeline may start before the first candle open and end after the las
 A status timeline may begin before the first candle in a requested slice and may extend beyond its final close. It must nevertheless be contiguous across all supplied intervals, cover the first candle open and the last candle close, and cannot start late or end early. This allows one full verified market timeline to drive multiple fold-level mask slices without discarding earlier or later status context.
 
 The exact-head CI run #400 validated both preceding and following timeline coverage as well as the blocked-open mapping.
+
+
+## Market identity and evidence digest binding
+
+The mask builder requires the exact frozen `market_symbol`, `pair`, and the accepted status-timeline SHA-256 supplied by the separate verifier. Every status interval must itself carry the same symbol and pair. A cross-market interval list is rejected even if its timestamps and states are structurally valid.
+
+The returned mask includes `market_symbol`, `pair`, and `status_timeline_sha256`; it continues to identify itself as a built mask and states that it does not authenticate evidence. Per-market evaluation consumes the structured mask, not a bare boolean list, and independently compares the symbol/pair and coverage window against its dataset before forwarding the exact booleans to the simulator. V2 promotion remains blocked for every masked result.
