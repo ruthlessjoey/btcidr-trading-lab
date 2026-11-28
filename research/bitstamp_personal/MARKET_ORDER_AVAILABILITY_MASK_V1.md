@@ -7,7 +7,7 @@ A historical OHLC backtest must not assume that a market-order fill was possible
 ## Contract
 
 - Input candles form an exact contiguous UTC one-hour schedule with explicit open and close boundaries.
-- Input status intervals must cover the entire candle window exactly, with no gaps or overlaps.
+- Input status intervals must cover the entire candle window with no gaps or overlaps. The verified timeline may extend beyond the candle slice being evaluated, but it may never end before the last candle close.
 - Each interval must be explicitly classified as SPOT, with source evidence IDs and all three order-state values: trading, matching, and instant/market orders.
 - An open is executable only when all three states are Enabled at the exact open timestamp.
 - Disabled, no-matching, or post-only periods block fills. Unknown states, missing intervals, non-SPOT intervals, or missing source references fail closed.
