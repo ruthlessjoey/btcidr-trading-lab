@@ -979,3 +979,10 @@ No proposed tracker weights were changed or approved by this update. Whole-proje
 - PR #258 current head is c8ec54f3f5c93335bf6374db9a967965c4f16c01, open/draft/unmerged and mergeable. The README and historical-evidence note document the isolated optional V1 mask; frozen V2 remains unchanged.
 - Exact PR-synchronization workflow run #349 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46196567794): append-only registry verification passed; 144/144 offline tests passed on Python 3.11 and 144/144 on Python 3.13; public-research job skipped.
 - No public candle request, dataset, backtest result, paper order, or live order. Profitability remains NOT ESTABLISHED. Overall completion remains UNRATED.
+
+
+### 29 November — latest PR #258 documentation head and repeat CI
+
+- PR #258 latest head after follow-up README and historical-status documentation is cc829166dd60bb5be8ffd09e095b70fbc32899b6. It remains open/draft/unmerged and GitHub reports mergeable true.
+- Exact-head PR-synchronization workflow run #352 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46196639984) passed append-only trial-ledger verification and 144/144 offline tests on both Python 3.11 and Python 3.13. Public-research job was skipped.
+- Executable scope is unchanged from the tested V1 mask implementation; follow-up commits only update research README and status-evidence documentation. No public candles or raw exchange data were requested.
