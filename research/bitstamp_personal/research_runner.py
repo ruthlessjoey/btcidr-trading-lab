@@ -929,6 +929,13 @@ def evaluate_market(
             else "NO_MASK_SUPPLIED_LEGACY_ALWAYS_EXECUTABLE_ASSUMPTION"
         ),
         "execution_availability_mask_sha256": execution_availability_mask_sha256,
+        "execution_status_timeline_sha256": execution_status_timeline_sha256,
+        "execution_mask_market_symbol": (
+            dataset["market_symbol"] if execution_allowed_at_open is not None else None
+        ),
+        "execution_mask_pair": (
+            dataset["pair"] if execution_allowed_at_open is not None else None
+        ),
         "preregistered_strategies": list(STRATEGIES),
         "cost_assumptions": {
             "taker_fee_bps_per_side": str(FEE_BPS),
