@@ -1,0 +1,31 @@
+# Market-order status evidence V1 — future version gate
+
+## Purpose
+
+The current V2 point-in-time evidence verifier requires every status interval to remain fully enabled and does not represent temporary trading halts, no-matching intervals or post-only periods. This separate V1 verifier defines a fail-closed path for a future preregistered version that must record both Enabled and Disabled status intervals across the entire per-market research window.
+
+## Evidence contract
+
+- Exact frozen seven-market universe; no silent substitutions.
+- Each market has the exact pair identity, SPOT classification, global scope, first listing timestamp, first matching-enabled timestamp and first instant/market-order-enabled timestamp.
+- The first eligible hourly candle open is the ceiling of the full market-order-enable time, clamped to the frozen 2024-01-01 research start.
+- Every market status interval is explicit, contiguous, non-overlapping and covers its full window through the frozen end timestamp.
+- Each interval records order entry (trading), matching and instant/market order availability as exact Enabled / Disabled values. Market orders cannot be Enabled while trading or matching is Disabled.
+- Every listing, market-order enable and status interval references the correct official-source evidence type.
+- Every source extract is a bounded local JSON file under evidence/source_captures, hash-verified, HTTPS host-allowlisted and identity-bound to its manifest source record.
+- Personal noncommercial data rights must be explicitly accepted from a hash-pinned source. Two distinct reviewers must attest to the same evidence digest and explicitly review market identity, order-enable times, interval coverage, disabled intervals and data rights.
+- The accepted digest must be explicitly pinned. The module ships with the expected digest unset and therefore fails closed by default.
+
+## Output and use
+
+The verifier returns per-market eligible starts and normalized status intervals. Those intervals can be passed to market_order_availability.build_market_order_availability_mask to create an exact candle-open execution mask.
+
+## Deliberate non-integration
+
+This is not wired into the frozen V2 manifest, loader, research runner or promotion gate. It is a future-version contract only. A new preregistration amendment, complete official evidence, written data-rights clarification, exact source snapshot capture, two independent reviewer attestations and owner approval are required before it can be adopted for a real dataset run.
+
+## Trust limitations
+
+Local SHA-256 proves the committed extract bytes match the manifest; it does not authenticate the origin website or prove the full meaning of the source. Reviewer IDs and booleans are structural attestations, not cryptographic identities. Reviewers must authenticate independently outside the module. A finite Statuspage incident feed is not a continuous pair-specific status ledger. No missing interval may be assumed operational.
+
+No provider request, account access, market-data download, backtest, PAPER execution or LIVE trading is performed by this module.
