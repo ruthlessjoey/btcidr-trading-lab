@@ -12,6 +12,7 @@ import hashlib
 import json
 import re
 from pathlib import Path
+from datetime import date
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -199,7 +200,8 @@ def _verify_capture_file(
             f"source {source_id} capture must be a JSON object"
         )
     if (
-        capture.get("capture_schema_version") != 1
+        type(capture.get("capture_schema_version")) is not int
+        or capture.get("capture_schema_version") != 1
         or not isinstance(capture.get("capture_kind"), str)
         or not capture.get("capture_kind").strip()
         or capture.get("source_id") != source_id
@@ -265,12 +267,17 @@ def _source_index(
                 f"source {source_id} URL is not an allowed official HTTPS source for {evidence_type}"
             )
         published = source["published_date"]
-        if published is not None and (
-            not isinstance(published, str) or _DATE.fullmatch(published) is None
-        ):
-            raise MarketOrderStatusEvidenceError(
-                f"source {source_id} published_date must be YYYY-MM-DD or null"
-            )
+        if published is not None:
+            if not isinstance(published, str) or _DATE.fullmatch(published) is None:
+                raise MarketOrderStatusEvidenceError(
+                    f"source {source_id} published_date must be YYYY-MM-DD or null"
+                )
+            try:
+                date.fromisoformat(published)
+            except ValueError as exc:
+                raise MarketOrderStatusEvidenceError(
+                    f"source {source_id} published_date is not a real calendar date"
+                ) from exc
         _bounded_string(source["claim"], f"source {source_id}.claim", 2048)
         _verify_capture_file(source, snapshot_root=snapshot_root)
         result[source_id] = source
