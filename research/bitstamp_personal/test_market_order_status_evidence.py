@@ -233,7 +233,11 @@ class MarketOrderStatusEvidenceTests(unittest.TestCase):
             for index in range(11)
         ]
         mask = build_market_order_availability_mask(
-            candles, result["status_intervals_by_symbol"]["shibusd"]
+            candles,
+            result["status_intervals_by_symbol"]["shibusd"],
+            market_symbol="shibusd",
+            pair="SHIB/USD",
+            status_timeline_sha256=result["status_timeline_sha256"],
         )
         self.assertEqual(mask["execution_allowed_at_open"][:10], [True] * 10)
         self.assertEqual(mask["execution_allowed_at_open"][10], False)
