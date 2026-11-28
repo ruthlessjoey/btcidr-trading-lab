@@ -67,7 +67,7 @@ class MarketOrderAvailabilityTests(unittest.TestCase):
                 make_candles(),
                 [interval(0, 3600), interval(7200, 14400)],
             )
-        with self.assertRaisesRegex(MarketOrderAvailabilityError, "exact first-open"):
+        with self.assertRaisesRegex(MarketOrderAvailabilityError, "does not cover"):
             build_market_order_availability_mask(
                 make_candles(),
                 [interval(0, 3600), interval(3600, 10800)],
