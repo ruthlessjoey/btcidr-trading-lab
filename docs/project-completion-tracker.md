@@ -963,3 +963,12 @@ Observed retrieval:
 4. Only then consider any manually approved public-data run. Continue to keep data retrieval, PAPER execution and LIVE execution separate, with no execution activation from a research pass.
 
 No proposed tracker weights were changed or approved by this update. Whole-project completion remains **UNRATED**.
+
+
+## 29 November 2026 — market-order availability mask V1
+
+- Continued from PR #258 head 5cdae8f812c4e90f80158f7b693722d9c6afbb0b. Added a separate offline V1 status-to-candle-open availability-mask helper at research/bitstamp_personal/market_order_availability.py, dedicated tests and a design note. The helper requires exact, contiguous hourly candles and a complete, contiguous status interval timeline covering the first candle open through the last close. It accepts only SPOT and explicit Enabled / Disabled values for trading, matching and instant/market orders. Unknown states, non-SPOT, gaps, overlaps, missing source references and invalid times fail closed.
+- The research simulator now accepts an optional exact-boolean availability mask. Buys and sells are blocked at non-executable candle opens. Existing inventory is retained/marked through a halt or post-only interval, and the current target is retried at the next eligible open. Walk-forward helper slicing is tested against the exact full-history candle indices.
+- The capability is deliberately NOT wired into frozen V2. The current V2 verifier still requires uninterrupted all-enabled intervals and the accepted point-in-time evidence gate is still blocked. A future version requires a reviewed schema and preregistration amendment that can represent both enabled and disabled interval states and bind complete source evidence.
+- Exact PR #258 PR-synchronization run #346 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46196465812) passed append-only registry verification plus 144/144 tests on Python 3.11 and 144/144 on Python 3.13. Public-research job was skipped; no provider candles were fetched.
+- PR #258 remains open/draft/unmerged. This update does not enable public data retrieval, PAPER execution or LIVE trading, and it provides no profitability evidence. Overall project completion remains UNRATED.
