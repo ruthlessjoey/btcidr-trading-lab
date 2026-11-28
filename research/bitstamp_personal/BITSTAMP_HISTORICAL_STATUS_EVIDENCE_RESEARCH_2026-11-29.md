@@ -100,3 +100,10 @@ Within that returned set, five records explicitly report exchange-wide trading h
 The extract explicitly excludes derivative-only incidents where Bitstamp stated spot markets were operational, a named AVAX/USD-PERP and ADA/USD-PERP halt, a TRUF-only halt, and a deposits/withdrawals incident where trading was stated not to be impacted.
 
 These events prove specific interruptions within the returned Statuspage history. They do not establish per-pair market-order state or uninterrupted eligibility outside those events. The evidence manifest references the extract for all seven candidate markets as supplementary source evidence only; it does not add synthetic status intervals. Every market's continuous status ledger remains incomplete and NOT VERIFIED.
+
+
+## Future-version simulator guard (29 November 2026)
+
+An isolated V1 market-order availability mask and optional simulator parameter have been added to PR #258. The helper requires a complete, contiguous SPOT status interval timeline over the exact candle window and permits fills only at candle opens where trading, matching and instant/market orders are all explicitly Enabled. It rejects unknown values, gaps, overlaps, non-SPOT intervals, unaligned hourly candles and missing evidence source IDs.
+
+This does not turn the Statuspage incident extract into a per-market ledger. No accepted complete status timeline is currently available for the seven preregistered markets. The optional mask is not wired into frozen V2; using it for a future experiment needs a new versioned evidence schema, preregistration and independent review. PR #258 exact-head run #346 passed 144/144 offline tests on Python 3.11 and 144/144 on Python 3.13; public research was skipped.
