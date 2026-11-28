@@ -158,11 +158,24 @@ class PointInTimeUniverseTests(unittest.TestCase):
         root = Path(__file__).parent
         manifest = json.loads((root / "POINT_IN_TIME_UNIVERSE_EVIDENCE.json").read_text("utf-8"))
         indexed = _source_index(manifest["source_evidence"], snapshot_root=root)
-        self.assertEqual(len(indexed), 13)
+        self.assertEqual(len(indexed), 14)
         self.assertEqual(
             manifest["data_rights"]["source_ids"],
             ["bitstamp_api_rights", "bitstamp_ltd_terms"],
         )
+
+    def test_statuspage_incident_history_is_official_but_not_a_market_status_ledger(self):
+        root = Path(__file__).parent
+        manifest = json.loads((root / "POINT_IN_TIME_UNIVERSE_EVIDENCE.json").read_text("utf-8"))
+        source = next(
+            s for s in manifest["source_evidence"]
+            if s["source_id"] == "bitstamp_statuspage_market_incidents"
+        )
+        self.assertEqual(source["evidence_type"], "EXCHANGE_STATUSPAGE_INCIDENT_HISTORY")
+        self.assertEqual(source["url"], "https://status.bitstamp.net/api/v2/incidents.json")
+        # It is supporting evidence, not a MARKET_STATUS_LEDGER source; it must
+        # never silently satisfy the per-market continuous status interval gate.
+        self.assertNotEqual(source["evidence_type"], "MARKET_STATUS_LEDGER")
 
     def test_accepts_complete_reviewed_evidence(self):
         manifest = valid_manifest()
