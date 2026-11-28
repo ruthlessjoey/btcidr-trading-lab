@@ -29,3 +29,8 @@ This is not wired into the frozen V2 manifest, loader, research runner or promot
 Local SHA-256 proves the committed extract bytes match the manifest; it does not authenticate the origin website or prove the full meaning of the source. Reviewer IDs and booleans are structural attestations, not cryptographic identities. Reviewers must authenticate independently outside the module. A finite Statuspage incident feed is not a continuous pair-specific status ledger. No missing interval may be assumed operational.
 
 No provider request, account access, market-data download, backtest, PAPER execution or LIVE trading is performed by this module.
+
+
+## Optional execution-mask propagation
+
+The research runner accepts the V1 mask only as an explicit optional argument and passes the exact same full-history Boolean list through every strategy/base/two-times cost fold, buy-and-hold benchmark, and cost/impact sensitivity replay. It reports a hash of the mask and per-result blocked-open counts. Because the frozen V2 promotion gate does not bind a verified status-timeline digest, supplying a mask automatically blocks the promotion screen. This is a future-version research path only, not a change to V2 preregistration or production trading.
