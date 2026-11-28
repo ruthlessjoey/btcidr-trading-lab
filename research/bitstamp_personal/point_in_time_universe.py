@@ -20,7 +20,7 @@ FROZEN_SYMBOLS = ("btcusd", "ethusd", "xrpusd", "dogeusd", "shibusd", "pepeusd",
 FROZEN_START_TIMESTAMP = 1704067200
 FROZEN_END_TIMESTAMP = 1793491200
 FROZEN_INTERVAL_SECONDS = 3600
-OFFICIAL_HOSTS = frozenset({"www.bitstamp.net", "blog.bitstamp.net"})
+OFFICIAL_HOSTS = frozenset({"www.bitstamp.net", "blog.bitstamp.net", "status.bitstamp.net"})
 _HASH = re.compile(r"[0-9a-f]{64}")
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
@@ -150,6 +150,7 @@ def _source_index(
     allowed_types = {
         "LISTING_NOTICE", "MARKET_STATUS_LEDGER",
         "API_SEMANTICS", "JURISDICTIONAL_STATUS_NOTICE", "DATA_RIGHTS",
+        "EXCHANGE_STATUSPAGE_INCIDENT_HISTORY",
     }
     for index, source in enumerate(sources):
         if not isinstance(source, dict) or set(source) != {
