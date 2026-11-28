@@ -120,9 +120,9 @@ def build_market_order_availability_mask(
         })
         cursor = end
 
-    if previous_close != cursor:
+    if cursor < previous_close:
         raise MarketOrderAvailabilityError(
-            "status timeline must cover the exact first-open to last-close candle window"
+            "status timeline does not cover the entire first-open to last-close candle window"
         )
 
     availability: list[bool] = []
