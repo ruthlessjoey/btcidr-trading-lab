@@ -381,6 +381,11 @@ def _backtest(
         "participation": str(participation),
         "market_impact_bps_per_side": str(market_impact_bps),
         "fill_count": fills,
+        "execution_availability_mask_applied": execution_allowed_at_open is not None,
+        "blocked_execution_open_count": (
+            sum(1 for allowed in execution_allowed_at_open[1:] if not allowed)
+            if execution_allowed_at_open is not None else None
+        ),
         "open_position_at_end": str(base.quantize(quantum)),
         "sample_status": "ADEQUATE_30_PLUS_CLOSED_CYCLES" if len(cycles) >= 30 else "INSUFFICIENT_CLOSED_CYCLES",
     }
@@ -540,6 +545,8 @@ def _cost_sensitivity_matrix(
                 "win_rate_pct": result["win_rate_pct"],
                 "fees_paid": result["fees_paid"],
                 "fill_count": result["fill_count"],
+                "execution_availability_mask_applied": result["execution_availability_mask_applied"],
+                "blocked_execution_open_count": result["blocked_execution_open_count"],
                 "terminal_position_status": result["terminal_position_status"],
             })
     return results
@@ -568,6 +575,8 @@ def _market_impact_sensitivity_matrix(
                 "max_drawdown_pct": result["max_drawdown_pct"],
                 "fees_paid": result["fees_paid"],
                 "fill_count": result["fill_count"],
+                "execution_availability_mask_applied": result["execution_availability_mask_applied"],
+                "blocked_execution_open_count": result["blocked_execution_open_count"],
                 "terminal_position_status": result["terminal_position_status"],
             })
     return results
@@ -885,7 +894,11 @@ def evaluate_market(
         },
         "results": results,
         "walk_forward_folds": walk_forward_folds,
-        "walk_forward_status": "FIVE_OOS_FOLDS_STATISTICAL_SCREEN_COMPUTED_FINAL_HOLDOUT_UNTOUCHED",
+        "walk_forward_status": (
+            "FIVE_OOS_FOLDS_EXECUTION_MASK_APPLIED_PROMOTION_BLOCKED_FINAL_HOLDOUT_UNTOUCHED"
+            if execution_allowed_at_open is not None
+            else "FIVE_OOS_FOLDS_STATISTICAL_SCREEN_COMPUTED_FINAL_HOLDOUT_UNTOUCHED"
+        ),
         "final_holdout": final_holdout if final_holdout is not None else {
             "start_index": len(candles) * WALK_FORWARD_HOLDOUT_START_NUMERATOR // WALK_FORWARD_HOLDOUT_START_DENOMINATOR,
             "end_index": len(candles),
