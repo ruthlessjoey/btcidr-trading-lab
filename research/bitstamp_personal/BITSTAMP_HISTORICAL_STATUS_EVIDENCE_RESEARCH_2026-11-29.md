@@ -112,3 +112,12 @@ This does not turn the Statuspage incident extract into a per-market ledger. No 
 ### Exact documentation-head CI confirmation — 29 November 2026
 
 The latest PR #258 head after the README and historical-evidence note were updated is c8ec54f3f5c93335bf6374db9a967965c4f16c01. PR #258 PR-synchronization run #349 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46196567794) passed append-only registry verification and all offline test discovery: 144/144 on Python 3.11 and 144/144 on Python 3.13. The public-research job remained skipped. PR #258 remains open/draft/unmerged.
+
+
+## Future-version status timeline verifier V1 (29 November 2026)
+
+Added a separate offline verifier for complete per-market status timelines that include both Enabled and Disabled intervals. It checks all seven frozen symbols and pair identities, the first full market-order-enable timestamp and derived eligible hourly start, complete contiguous interval coverage to the frozen end, explicit order-state values, SPOT-only status, status-source and listing-source evidence types, HTTPS host allowlists, capture path and symlink boundaries, 64 KiB capture cap, snapshot SHA-256 and capture identity, affirmative personal noncommercial rights status, and two distinct reviewers bound to the same evidence digest. Market orders cannot be marked Enabled while trading or matching is Disabled.
+
+The expected evidence digest is intentionally unpinned and no actual manifest or status data is supplied. The new verifier is a future-version contract only; synthetic unit fixtures do not attest to any Bitstamp market. The V2 point-in-time gate and current research runner are unchanged and continue to block public candle requests. The availability mask output itself now explicitly says it does not authenticate source evidence and must not be treated as verified without the separate verifier.
+
+PR #258 exact-head run #378 passed append-only registry verification and 162/162 offline tests on Python 3.11 and 162/162 on Python 3.13. Public-research job skipped.
