@@ -161,3 +161,12 @@ The official Bitstamp API documentation describes a commercial Data License Agre
 ## Exchange-wide status incident evidence
 
 The official Bitstamp Statuspage API's returned 50-record incident window includes several explicit all-market trading halts and a platform-wide no-matching period. A normalized extract is stored at `evidence/source_captures/bitstamp_statuspage_market_incidents.json` and hash-bound in the point-in-time manifest. It also distinguishes spot-unaffected derivative incidents and non-trading events. This evidence confirms particular interruptions only; it is not an exhaustive archive or a per-pair continuous market-order ledger. It must not be used to infer trading availability during unreported hours.
+
+
+## Versioned market-order availability mask (isolated V1 capability)
+
+The separate V1 helper can map a complete, contiguous, source-referenced SPOT order-state timeline onto exact one-hour candle opens. A simulated fill is permitted only when trading, matching and instant/market orders are all explicitly Enabled at that open. The optional backtest mask blocks buys and sells at disabled/no-matching/post-only opens while keeping existing inventory marked and open until an eligible open.
+
+This capability is intentionally not wired into the frozen V2 runner or its promotion gate. V2 still requires the current accepted point-in-time gate and its uninterrupted-enabled status model; no V2 data request has been authorized or made. A new preregistration and evidence-verifier amendment must first define how full timelines with both Enabled and Disabled intervals are accepted. The mask module validates structure and coverage; it does not authenticate the status source or independently verify that source IDs refer to reviewer-approved evidence.
+
+Exact PR #258 head CI run #346 passed 144 tests on Python 3.11 and 144 tests on Python 3.13. The public-research job was skipped. This is offline engineering evidence, not market data, strategy-performance, PAPER-readiness or profitability evidence.
