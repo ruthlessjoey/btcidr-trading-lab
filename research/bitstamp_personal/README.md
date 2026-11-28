@@ -170,3 +170,8 @@ The separate V1 helper can map a complete, contiguous, source-referenced SPOT or
 This capability is intentionally not wired into the frozen V2 runner or its promotion gate. V2 still requires the current accepted point-in-time gate and its uninterrupted-enabled status model; no V2 data request has been authorized or made. A new preregistration and evidence-verifier amendment must first define how full timelines with both Enabled and Disabled intervals are accepted. The mask module validates structure and coverage; it does not authenticate the status source or independently verify that source IDs refer to reviewer-approved evidence.
 
 Exact PR #258 head CI run #346 passed 144 tests on Python 3.11 and 144 tests on Python 3.13. The public-research job was skipped. This is offline engineering evidence, not market data, strategy-performance, PAPER-readiness or profitability evidence.
+
+
+### Exact documentation-head CI confirmation — 29 November 2026
+
+The latest PR #258 head after the README and historical-evidence note were updated is c8ec54f3f5c93335bf6374db9a967965c4f16c01. PR #258 PR-synchronization run #349 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46196567794) passed append-only registry verification and all offline test discovery: 144/144 on Python 3.11 and 144/144 on Python 3.13. The public-research job remained skipped. PR #258 remains open/draft/unmerged.
