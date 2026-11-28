@@ -1029,3 +1029,12 @@ No proposed tracker weights were changed or approved by this update. Whole-proje
 - Exact PR synchronization run #405 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46198387192) passed the append-only trial ledger check, 169/169 tests on Python 3.11 and 169/169 on Python 3.13. Public-research job skipped.
 - The market-order mask accepts a full contiguous timeline that may begin before and end after the evaluated candle slice, while rejecting late starts, early ends, gaps and overlaps. The future status verifier rejects impossible publication dates and Boolean capture-schema versions.
 - Exact new utility source/test Git blob IDs are pinned in the milestone archive. The future status-timeline digest is still unset and no accepted market evidence is present. No market candles fetched, no live research/backtest, no PAPER/LIVE execution; profitability remains NOT ESTABLISHED and overall completion remains UNRATED.
+
+
+## 29 November 2026 — bind availability masks to market identity
+
+- Future status-timeline verification now includes `market_symbol` and exact `pair` in every normalized interval. The availability-mask builder requires the requested symbol/pair and a status-timeline SHA-256, then rejects any interval from a different market.
+- The per-market research runner now accepts a structured mask result rather than a bare boolean list. It validates the mask schema, exact symbol/pair versus the dataset, status timeline digest format, evidence-source ID list, candle count, full first-open/last-close coverage, exact boolean values and blocked-open index before forwarding the bool list into the fold simulator.
+- Evaluation output records the status-timeline digest and mask's market identity. The status mask still does not authenticate evidence, and V2 promotion remains deliberately blocked whenever a mask is used.
+- Exact PR #258 PR-synchronization run #435 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46199573917) passed append-only registry verification and **176/176 offline tests on Python 3.11 and 176/176 on Python 3.13**. Public-research job skipped.
+- PR #258 remains open/draft/unmerged; no data requests or trades. Rights/status evidence remain unresolved; profitability NOT ESTABLISHED; overall completion UNRATED.
