@@ -702,15 +702,64 @@ def evaluate_market(
     trial_registry_sha256: str | None = None,
     fold_plan: list[dict] | None = None,
     final_holdout: dict | None = None,
-    execution_allowed_at_open: list[bool] | None = None,
+    execution_availability_mask: dict | None = None,
 ) -> dict:
     candles = dataset["candles"]
-    if execution_allowed_at_open is not None:
+    execution_allowed_at_open = None
+    execution_mask_sha256 = None
+    execution_status_timeline_sha256 = None
+    if execution_availability_mask is not None:
+        required_mask_fields = {
+            "status", "source_evidence_authentication", "market_symbol", "pair",
+            "status_timeline_sha256", "status_evidence_source_ids",
+            "candle_count", "status_interval_count", "coverage_start_timestamp",
+            "coverage_end_timestamp", "execution_allowed_at_open",
+            "blocked_open_timestamps",
+        }
+        if (not isinstance(execution_availability_mask, dict)
+                or set(execution_availability_mask) != required_mask_fields):
+            raise ValueError("execution availability mask schema is invalid")
+        if execution_availability_mask["status"] != "MARKET_ORDER_AVAILABILITY_MASK_BUILT_V1":
+            raise ValueError("execution availability mask status is invalid")
+        if execution_availability_mask["source_evidence_authentication"] != "NOT_PERFORMED_BY_MASK_MODULE":
+            raise ValueError("execution mask source-authentication boundary is invalid")
+        if (execution_availability_mask["market_symbol"] != dataset["market_symbol"]
+                or execution_availability_mask["pair"] != dataset["pair"]):
+            raise ValueError("execution availability mask market identity does not match dataset")
+        execution_status_timeline_sha256 = execution_availability_mask["status_timeline_sha256"]
+        if (not isinstance(execution_status_timeline_sha256, str)
+                or re.fullmatch(r"[0-9a-f]{64}", execution_status_timeline_sha256) is None):
+            raise ValueError("execution availability mask status timeline digest is invalid")
+        source_ids = execution_availability_mask["status_evidence_source_ids"]
+        if (not isinstance(source_ids, list) or not source_ids
+                or len(source_ids) > 32
+                or any(not isinstance(source_id, str) or not source_id or len(source_id) > 128
+                       for source_id in source_ids)
+                or len(set(source_ids)) != len(source_ids)):
+            raise ValueError("execution availability mask source IDs are invalid")
+        if (type(execution_availability_mask["candle_count"]) is not int
+                or execution_availability_mask["candle_count"] != len(candles)
+                or type(execution_availability_mask["status_interval_count"]) is not int
+                or execution_availability_mask["status_interval_count"] < 1):
+            raise ValueError("execution availability mask counts do not match dataset")
+        if (execution_availability_mask["coverage_start_timestamp"] != dataset["first_open_timestamp"]
+                or execution_availability_mask["coverage_end_timestamp"] != dataset["last_close_timestamp"]):
+            raise ValueError("execution availability mask coverage does not match dataset window")
+        execution_allowed_at_open = execution_availability_mask["execution_allowed_at_open"]
         if (not isinstance(execution_allowed_at_open, list)
-                or len(execution_allowed_at_open) != len(candles)):
-            raise ValueError("execution availability mask must match the full market candle history")
-        if any(type(allowed) is not bool for allowed in execution_allowed_at_open):
-            raise ValueError("execution availability mask must contain exact booleans")
+                or len(execution_allowed_at_open) != len(candles)
+                or any(type(allowed) is not bool for allowed in execution_allowed_at_open)):
+            raise ValueError("execution availability mask must contain exact booleans for the full market history")
+        expected_blocked = [
+            candle["open_timestamp"]
+            for candle, allowed in zip(candles, execution_allowed_at_open)
+            if not allowed
+        ]
+        if execution_availability_mask["blocked_open_timestamps"] != expected_blocked:
+            raise ValueError("execution availability mask blocked-open index does not match candle data")
+        execution_mask_sha256 = hashlib.sha256(
+            json.dumps(execution_allowed_at_open, separators=(",", ":")).encode("ascii")
+        ).hexdigest()
     if dataset["gap_count"]:
         return {
             "market_symbol": dataset["market_symbol"],
@@ -795,10 +844,7 @@ def evaluate_market(
 
     results["walk_forward_folds"] = walk_forward_folds
 
-    execution_availability_mask_sha256 = (
-        hashlib.sha256(json.dumps(execution_allowed_at_open, separators=(",", ":")).encode("ascii")).hexdigest()
-        if execution_allowed_at_open is not None else None
-    )
+    execution_availability_mask_sha256 = execution_mask_sha256
     runner_source = Path(__file__).read_bytes()
     prereg_source = Path(__file__).with_name("STRATEGY_PREREGISTRATION.md").read_bytes()
     strategy_config_sha256 = hashlib.sha256(
@@ -818,6 +864,11 @@ def evaluate_market(
         "participation_sensitivity_levels": [str(x) for x in PARTICIPATION_SENSITIVITY_LEVELS],
         "market_impact_surcharge_bps_per_side": [str(x) for x in MARKET_IMPACT_SURCHARGE_BPS],
         "execution_availability_mask_sha256": execution_availability_mask_sha256,
+        "execution_status_timeline_sha256": execution_status_timeline_sha256,
+        "execution_mask_market_symbol": (
+            dataset["market_symbol"] if execution_allowed_at_open is not None else None
+        ),
+        "execution_mask_pair": dataset["pair"] if execution_allowed_at_open is not None else None,
         "initial_cash": str(INITIAL_CASH),
     }, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
 
