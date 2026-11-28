@@ -17,6 +17,7 @@ from urllib.parse import urlsplit
 
 MAX_EVIDENCE_BYTES = 512 * 1024
 MAX_CAPTURE_BYTES = 64 * 1024
+MAX_UNIX_TIMESTAMP = 253402300799
 EXPECTED_STATUS_TIMELINE_SHA256: str | None = None
 EVIDENCE_FILENAME = "MARKET_ORDER_STATUS_TIMELINE_V1.json"
 
@@ -86,9 +87,14 @@ def evidence_payload_sha256(manifest: dict[str, Any]) -> str:
 
 
 def _timestamp(value: object, field: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, int)
+        or value < 0
+        or value > MAX_UNIX_TIMESTAMP
+    ):
         raise MarketOrderStatusEvidenceError(
-            f"{field} must be a nonnegative integer Unix timestamp"
+            f"{field} must be a supported Unix timestamp between 0 and year 9999"
         )
     return value
 
@@ -193,8 +199,12 @@ def _verify_capture_file(
             f"source {source_id} capture must be a JSON object"
         )
     if (
-        capture.get("source_id") != source_id
+        capture.get("capture_schema_version") != 1
+        or not isinstance(capture.get("capture_kind"), str)
+        or not capture.get("capture_kind").strip()
+        or capture.get("source_id") != source_id
         or capture.get("source_url") != source["url"]
+        or capture.get("claim") != source["claim"]
     ):
         raise MarketOrderStatusEvidenceError(
             f"source {source_id} capture identity does not match the manifest"
