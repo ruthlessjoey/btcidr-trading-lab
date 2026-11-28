@@ -139,6 +139,7 @@ def valid_manifest():
 def verify_fixture(
     manifest, *, update_review=True, corrupt_source_id=None,
     omit_source_id=None, expected_override=None,
+    capture_claim_mismatch_source_id=None,
 ):
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
@@ -154,14 +155,21 @@ def verify_fixture(
                 target = root.joinpath(*path.split("/"))
                 if source["source_id"] != omit_source_id:
                     target.parent.mkdir(parents=True, exist_ok=True)
-                    payload = _capture_bytes(source)
-                    if source["source_id"] == corrupt_source_id:
-                        payload += b"tampered"
+                    capture = _capture_bytes(source)
+                    if source["source_id"] == capture_claim_mismatch_source_id:
+                        capture_payload = json.loads(capture.decode("utf-8"))
+                        capture_payload["claim"] = "Different claim from manifest"
+                        capture = json.dumps(
+                            capture_payload, sort_keys=True, separators=(",", ":"),
+                            ensure_ascii=False,
+                        ).encode("utf-8")
+                    payload = capture + b"tampered" if source["source_id"] == corrupt_source_id else capture
                     target.write_bytes(payload)
-                    if source.get("snapshot_sha256") == "0" * 64:
-                        source["snapshot_sha256"] = hashlib.sha256(
-                            _capture_bytes(source)
-                        ).hexdigest()
+                    if (
+                        source.get("snapshot_sha256") == "0" * 64
+                        or source["source_id"] == capture_claim_mismatch_source_id
+                    ):
+                        source["snapshot_sha256"] = hashlib.sha256(capture).hexdigest()
         digest = evidence_payload_sha256(manifest)
         if update_review:
             review = manifest.get("independent_review")
@@ -278,6 +286,19 @@ class MarketOrderStatusEvidenceTests(unittest.TestCase):
         manifest = valid_manifest()
         manifest["candidate_symbols"].pop()
         with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "candidate universe"):
+            verify_fixture(manifest)
+
+    def test_capture_claim_must_match_the_manifest_record(self):
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "capture identity does not match"):
+            verify_fixture(
+                valid_manifest(),
+                capture_claim_mismatch_source_id="status-ledger",
+            )
+
+    def test_unreasonably_large_unix_timestamps_are_rejected(self):
+        manifest = valid_manifest()
+        manifest["markets"][0]["first_listing_timestamp"] = 253402300800
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "supported Unix timestamp"):
             verify_fixture(manifest)
 
     def test_market_order_enable_time_must_map_to_eligible_hour(self):
