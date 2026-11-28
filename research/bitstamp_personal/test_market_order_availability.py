@@ -94,6 +94,22 @@ class MarketOrderAvailabilityTests(unittest.TestCase):
         with self.assertRaisesRegex(MarketOrderAvailabilityError, "source evidence IDs"):
             build_market_order_availability_mask(make_candles(), [row])
 
+    def test_state_values_must_be_strings(self):
+        row = interval(0, 14400)
+        row["matching"] = ["Enabled"]
+        with self.assertRaisesRegex(MarketOrderAvailabilityError, "unknown matching"):
+            build_market_order_availability_mask(make_candles(), [row])
+
+    def test_trading_disabled_is_non_executable(self):
+        result = build_market_order_availability_mask(
+            make_candles(2),
+            [
+                interval(0, 3600, trading="Disabled"),
+                interval(3600, 7200),
+            ],
+        )
+        self.assertEqual(result["execution_allowed_at_open"], [False, True])
+
     def test_candle_schedule_gaps_and_invalid_timestamps_are_rejected(self):
         rows = make_candles()
         rows[2]["open_timestamp"] += 1
