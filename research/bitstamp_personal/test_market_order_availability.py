@@ -1,0 +1,109 @@
+import unittest
+
+from market_order_availability import (
+    MarketOrderAvailabilityError,
+    build_market_order_availability_mask,
+)
+
+
+def make_candles(count=4, step=3600):
+    return [
+        {
+            "open_timestamp": index * step,
+            "timestamp": (index + 1) * step,
+            "open": "100", "high": "101", "low": "99",
+            "close": "100", "volume": "1000",
+        }
+        for index in range(count)
+    ]
+
+
+def interval(start, end, *, trading="Enabled", matching="Enabled",
+             market_orders="Enabled", market_type="SPOT", source_ids=None):
+    return {
+        "start_timestamp": start,
+        "end_timestamp": end,
+        "market_type": market_type,
+        "trading": trading,
+        "matching": matching,
+        "instant_and_market_orders": market_orders,
+        "source_ids": ["official-status-ledger"] if source_ids is None else source_ids,
+    }
+
+
+class MarketOrderAvailabilityTests(unittest.TestCase):
+    def test_builds_exact_candle_open_mask_for_enabled_and_halted_intervals(self):
+        result = build_market_order_availability_mask(
+            make_candles(),
+            [
+                interval(0, 3600),
+                interval(3600, 7200, matching="Disabled"),
+                interval(7200, 10800, market_orders="Disabled"),
+                interval(10800, 14400),
+            ],
+        )
+        self.assertEqual(
+            result["execution_allowed_at_open"],
+            [True, False, False, True],
+        )
+        self.assertEqual(result["blocked_open_timestamps"], [3600, 7200])
+        self.assertEqual(result["coverage_start_timestamp"], 0)
+        self.assertEqual(result["coverage_end_timestamp"], 14400)
+
+    def test_post_only_interval_is_not_market_order_executable(self):
+        result = build_market_order_availability_mask(
+            make_candles(3),
+            [
+                interval(0, 3600),
+                interval(3600, 7200, market_orders="Disabled"),
+                interval(7200, 10800),
+            ],
+        )
+        self.assertEqual(result["execution_allowed_at_open"], [True, False, True])
+
+    def test_status_timeline_must_cover_entire_window_without_gaps(self):
+        with self.assertRaisesRegex(MarketOrderAvailabilityError, "gap, overlap"):
+            build_market_order_availability_mask(
+                make_candles(),
+                [interval(0, 3600), interval(7200, 14400)],
+            )
+        with self.assertRaisesRegex(MarketOrderAvailabilityError, "exact first-open"):
+            build_market_order_availability_mask(
+                make_candles(),
+                [interval(0, 3600), interval(3600, 10800)],
+            )
+
+    def test_overlapping_intervals_are_rejected(self):
+        with self.assertRaisesRegex(MarketOrderAvailabilityError, "gap, overlap"):
+            build_market_order_availability_mask(
+                make_candles(),
+                [interval(0, 7200), interval(3600, 14400)],
+            )
+
+    def test_unknown_status_cannot_be_promoted_to_enabled(self):
+        row = interval(0, 14400)
+        row["matching"] = "Unknown"
+        with self.assertRaisesRegex(MarketOrderAvailabilityError, "unknown matching"):
+            build_market_order_availability_mask(make_candles(), [row])
+
+    def test_non_spot_or_missing_source_references_fail_closed(self):
+        row = interval(0, 14400, market_type="FUTURES")
+        with self.assertRaisesRegex(MarketOrderAvailabilityError, "only SPOT"):
+            build_market_order_availability_mask(make_candles(), [row])
+        row = interval(0, 14400, source_ids=[])
+        with self.assertRaisesRegex(MarketOrderAvailabilityError, "source evidence IDs"):
+            build_market_order_availability_mask(make_candles(), [row])
+
+    def test_candle_schedule_gaps_and_invalid_timestamps_are_rejected(self):
+        rows = make_candles()
+        rows[2]["open_timestamp"] += 1
+        with self.assertRaisesRegex(MarketOrderAvailabilityError, "not aligned"):
+            build_market_order_availability_mask(rows, [interval(0, 14401)])
+        rows = make_candles()
+        rows[0]["open_timestamp"] = True
+        with self.assertRaisesRegex(MarketOrderAvailabilityError, "nonnegative integer"):
+            build_market_order_availability_mask(rows, [interval(0, 14400)])
+
+
+if __name__ == "__main__":
+    unittest.main()
