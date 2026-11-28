@@ -715,6 +715,9 @@ if __name__ == "__main__":
 class CostSensitivityTests(unittest.TestCase):
     def test_masked_market_evaluation_uses_same_availability_in_all_replays_and_blocks_promotion(self):
         candles = [candle() for _ in range(30)]
+        for index, row in enumerate(candles):
+            row["open_timestamp"] = index * 3600
+            row["timestamp"] = (index + 1) * 3600
         # Each of five short folds receives a complete mask with one blocked
         # OOS open and an executable liquidation open.
         availability = [True] * len(candles)
