@@ -23,6 +23,7 @@ from research_runner import (
     _epoch,
     main,
 )
+from market_order_availability import build_market_order_availability_mask
 
 
 def candle(open_price="100", close_price="100", volume="10000", low_price=None):
@@ -712,6 +713,76 @@ if __name__ == "__main__":
 
 
 class CostSensitivityTests(unittest.TestCase):
+    def test_masked_market_evaluation_uses_same_availability_in_all_replays_and_blocks_promotion(self):
+        candles = [candle() for _ in range(30)]
+        timestamps = [index * 3600 for index in range(len(candles))]
+        # Each of five short folds receives a complete mask with one blocked
+        # OOS open and an executable liquidation open.
+        availability = [True] * len(candles)
+        availability[2] = False
+        fold_plan = [
+            {"fold_id": f"wf-{index + 1:02d}", "train_start": 0,
+             "train_end": max(0, start - 1), "test_start": start,
+             "test_end": start + 2, "liquidation_index": start + 2}
+            for index, start in enumerate((1, 5, 9, 13, 17))
+        ]
+        dataset = {
+            "market_symbol": "btcusd", "pair": "BTC/USD",
+            "row_count": len(candles), "first_open_timestamp": 0,
+            "last_close_timestamp": len(candles) * 3600,
+            "dataset_sha256": "a" * 64, "raw_page_sha256": "b" * 64,
+            "page_count": 1, "coverage_status": "CONTIGUOUS",
+            "gap_count": 0, "candles": candles,
+        }
+        result = evaluate_market(
+            {"market_symbol": "btcusd"}, dataset,
+            fold_plan=fold_plan,
+            execution_allowed_at_open=availability,
+            compute_promotion=True,
+        )
+        self.assertEqual(
+            result["execution_availability"],
+            "CALLER_SUPPLIED_MASK_APPLIED_SOURCE_AUTHENTICATION_EXTERNAL",
+        )
+        self.assertEqual(len(result["execution_availability_mask_sha256"]), 64)
+        self.assertTrue(all(
+            screen["status"] == "BLOCKED_STATISTICAL_EVIDENCE_INCOMPLETE"
+            for screen in result["promotion_screens"].values()
+        ))
+        for fold in result["walk_forward_folds"]:
+            for item in list(fold["strategies"].values()) + [{
+                "base_costs": fold["buy_hold_base_costs"],
+                "two_x_costs": fold["buy_hold_two_x_costs"],
+            }]:
+                self.assertIn("cost_sensitivity", item) if "cost_sensitivity" in item else None
+                self.assertIn("market_impact_sensitivity", item) if "market_impact_sensitivity" in item else None
+
+    def test_cost_sensitivity_matrix_forwards_the_same_availability_mask(self):
+        candles = [candle() for _ in range(20)]
+        mask = [True] * 20
+        mask[4] = False
+        with patch("research_runner._backtest_walk_forward_fold", wraps=_backtest_walk_forward_fold) as mocked:
+            _cost_sensitivity_matrix(
+                candles, 2, 10, [0] * 8,
+                base_spread=Decimal("5"), base_slippage=Decimal("10"),
+                execution_allowed_at_open=mask,
+            )
+        self.assertEqual(mocked.call_count, 20)
+        self.assertTrue(all(call.kwargs["execution_allowed_at_open"] is mask for call in mocked.call_args_list))
+
+    def test_impact_sensitivity_matrix_forwards_the_same_availability_mask(self):
+        candles = [candle() for _ in range(20)]
+        mask = [True] * 20
+        mask[4] = False
+        with patch("research_runner._backtest_walk_forward_fold", wraps=_backtest_walk_forward_fold) as mocked:
+            _market_impact_sensitivity_matrix(
+                candles, 2, 10, [0] * 8,
+                base_spread=Decimal("5"), base_slippage=Decimal("10"),
+                execution_allowed_at_open=mask,
+            )
+        self.assertEqual(mocked.call_count, 20)
+        self.assertTrue(all(call.kwargs["execution_allowed_at_open"] is mask for call in mocked.call_args_list))
+
     def test_cost_sensitivity_grid_has_twenty_frozen_scenarios(self):
         candles = [candle() for _ in range(100)]
         signals = [1] * 40
