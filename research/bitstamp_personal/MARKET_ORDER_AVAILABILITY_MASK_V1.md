@@ -24,3 +24,6 @@ A historical OHLC backtest must not assume that a market-order fill was possible
 ## Explicit limitations
 
 The mask uses exact candle-open state because the simulator fills only at next candle open. It does not model intrabar order availability changes, partial matching through a halt, order queue priority, or the actual order book. It does not convert OHLC prices into evidence of market availability. Those remain separate execution-model constraints.
+
+
+The mask result is deliberately labelled MARKET_ORDER_AVAILABILITY_MASK_BUILT_V1, not VERIFIED. It exposes the referenced source IDs but does not authenticate them. Evidence acceptance and digest verification must be completed by the separate market_order_status_evidence verifier before the mask is treated as usable research input.
