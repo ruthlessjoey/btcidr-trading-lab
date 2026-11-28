@@ -264,6 +264,33 @@ class MarketOrderStatusEvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "reviewed_disabled_intervals"):
             verify_fixture(manifest)
 
+    def test_oversized_capture_is_rejected_with_bounded_read(self):
+        manifest = valid_manifest()
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for source in manifest["source_evidence"]:
+                target = root / source["snapshot_path"]
+                target.parent.mkdir(parents=True, exist_ok=True)
+                payload = _capture_bytes(source)
+                if source["source_id"] == "status-ledger":
+                    payload = b"x" * (64 * 1024 + 1)
+                target.write_bytes(payload)
+                source["snapshot_sha256"] = hashlib.sha256(payload).hexdigest()
+            digest = evidence_payload_sha256(manifest)
+            reviewers = [{
+                "reviewer_id": reviewer_id, "status": "ACCEPTED",
+                "reviewed_evidence_sha256": digest,
+                "reviewed_market_identity": True,
+                "reviewed_order_enable_times": True,
+                "reviewed_interval_coverage": True,
+                "reviewed_disabled_intervals": True,
+                "reviewed_data_rights": True,
+            } for reviewer_id in ("reviewer-alpha", "reviewer-beta")]
+            manifest["independent_review"] = {"status": "ACCEPTED", "reviewers": reviewers}
+            raw = json.dumps(manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+            with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "capture must be 1 byte to 64 KiB"):
+                verify_market_order_status_timeline(raw, expected_sha256=digest, snapshot_root=root)
+
     def test_tampered_or_missing_source_capture_fails(self):
         manifest = valid_manifest()
         with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "capture SHA-256 does not match"):
