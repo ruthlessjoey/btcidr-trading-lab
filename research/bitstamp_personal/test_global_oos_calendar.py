@@ -2,7 +2,7 @@ import unittest
 
 from global_oos_calendar import GlobalOOSCalendarError, build_global_oos_calendar
 
-START = 1_700_000_000
+START = 1_699_999_200
 STEP = 3600
 COUNT = 7000
 END = START + COUNT * STEP
@@ -71,6 +71,15 @@ class GlobalOOSCalendarTests(unittest.TestCase):
                 [dataset("btcusd", 0), dataset("pepeusd", 120, gap_at=5000)],
                 end_timestamp=END,
             )
+
+    def test_first_open_and_common_end_must_be_utc_interval_aligned(self):
+        btc = dataset("btcusd", 0)
+        btc[1]["candles"][0]["open_timestamp"] += 1
+        btc[1]["candles"][0]["timestamp"] += 1
+        with self.assertRaisesRegex(GlobalOOSCalendarError, "not UTC interval-aligned"):
+            build_global_oos_calendar([btc], end_timestamp=END)
+        with self.assertRaisesRegex(GlobalOOSCalendarError, "end_timestamp must align"):
+            build_global_oos_calendar([dataset("btcusd", 0)], end_timestamp=END + 1)
 
     def test_different_end_boundary_blocks(self):
         with self.assertRaisesRegex(GlobalOOSCalendarError, "common end boundary"):
