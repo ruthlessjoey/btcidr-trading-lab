@@ -187,41 +187,77 @@ class MarketOrderAvailabilityTests(unittest.TestCase):
         row = interval(0, 14400)
         row["matching"] = "Unknown"
         with self.assertRaisesRegex(MarketOrderAvailabilityError, "unknown matching"):
-            build_market_order_availability_mask(make_candles(), [row])
+            build_market_order_availability_mask(make_candles(), [row],
+            market_symbol="btcusd",
+            pair="BTC/USD",
+            status_timeline_sha256="a" * 64,
+        )
 
     def test_non_spot_or_missing_source_references_fail_closed(self):
         row = interval(0, 14400, market_type="FUTURES")
         with self.assertRaisesRegex(MarketOrderAvailabilityError, "only SPOT"):
-            build_market_order_availability_mask(make_candles(), [row])
+            build_market_order_availability_mask(make_candles(), [row],
+            market_symbol="btcusd",
+            pair="BTC/USD",
+            status_timeline_sha256="a" * 64,
+        )
         row = interval(0, 14400, source_ids=[])
         with self.assertRaisesRegex(MarketOrderAvailabilityError, "source evidence IDs"):
-            build_market_order_availability_mask(make_candles(), [row])
+            build_market_order_availability_mask(make_candles(), [row],
+            market_symbol="btcusd",
+            pair="BTC/USD",
+            status_timeline_sha256="a" * 64,
+        )
 
     def test_contradictory_market_order_state_is_rejected(self):
         row = interval(0, 14400, matching="Disabled", market_orders="Enabled")
         with self.assertRaisesRegex(MarketOrderAvailabilityError, "enables market orders while"):
-            build_market_order_availability_mask(make_candles(), [row])
+            build_market_order_availability_mask(make_candles(), [row],
+            market_symbol="btcusd",
+            pair="BTC/USD",
+            status_timeline_sha256="a" * 64,
+        )
         row = interval(0, 14400, trading="Disabled", market_orders="Enabled")
         with self.assertRaisesRegex(MarketOrderAvailabilityError, "enables market orders while"):
-            build_market_order_availability_mask(make_candles(), [row])
+            build_market_order_availability_mask(make_candles(), [row],
+            market_symbol="btcusd",
+            pair="BTC/USD",
+            status_timeline_sha256="a" * 64,
+        )
 
     def test_timestamp_and_source_id_fields_are_bounded(self):
         rows = make_candles(2)
         rows[0]["open_timestamp"] = 253402300800
         with self.assertRaisesRegex(MarketOrderAvailabilityError, "supported Unix timestamp"):
-            build_market_order_availability_mask(rows, [interval(0, 7200)])
+            build_market_order_availability_mask(rows, [interval(0, 7200)],
+            market_symbol="btcusd",
+            pair="BTC/USD",
+            status_timeline_sha256="a" * 64,
+        )
         row = interval(0, 7200, source_ids=["x" * 129])
         with self.assertRaisesRegex(MarketOrderAvailabilityError, "source evidence IDs"):
-            build_market_order_availability_mask(make_candles(2), [row])
+            build_market_order_availability_mask(make_candles(2), [row],
+            market_symbol="btcusd",
+            pair="BTC/USD",
+            status_timeline_sha256="a" * 64,
+        )
         row = interval(0, 7200, source_ids=["id"] * 33)
         with self.assertRaisesRegex(MarketOrderAvailabilityError, "source evidence IDs"):
-            build_market_order_availability_mask(make_candles(2), [row])
+            build_market_order_availability_mask(make_candles(2), [row],
+            market_symbol="btcusd",
+            pair="BTC/USD",
+            status_timeline_sha256="a" * 64,
+        )
 
     def test_state_values_must_be_strings(self):
         row = interval(0, 14400)
         row["matching"] = ["Enabled"]
         with self.assertRaisesRegex(MarketOrderAvailabilityError, "unknown matching"):
-            build_market_order_availability_mask(make_candles(), [row])
+            build_market_order_availability_mask(make_candles(), [row],
+            market_symbol="btcusd",
+            pair="BTC/USD",
+            status_timeline_sha256="a" * 64,
+        )
 
     def test_trading_disabled_is_non_executable(self):
         result = build_market_order_availability_mask(
@@ -240,11 +276,19 @@ class MarketOrderAvailabilityTests(unittest.TestCase):
         rows = make_candles()
         rows[2]["open_timestamp"] += 1
         with self.assertRaisesRegex(MarketOrderAvailabilityError, "not aligned"):
-            build_market_order_availability_mask(rows, [interval(0, 14401)])
+            build_market_order_availability_mask(rows, [interval(0, 14401)],
+            market_symbol="btcusd",
+            pair="BTC/USD",
+            status_timeline_sha256="a" * 64,
+        )
         rows = make_candles()
         rows[0]["open_timestamp"] = True
-        with self.assertRaisesRegex(MarketOrderAvailabilityError, "nonnegative integer"):
-            build_market_order_availability_mask(rows, [interval(0, 14400)])
+        with self.assertRaisesRegex(MarketOrderAvailabilityError, "supported Unix timestamp"):
+            build_market_order_availability_mask(rows, [interval(0, 14400)],
+            market_symbol="btcusd",
+            pair="BTC/USD",
+            status_timeline_sha256="a" * 64,
+        )
 
 
 if __name__ == "__main__":
