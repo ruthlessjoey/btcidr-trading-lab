@@ -19,8 +19,14 @@ def make_candles(count=4, step=3600):
 
 
 def interval(start, end, *, trading="Enabled", matching="Enabled",
-             market_orders="Enabled", market_type="SPOT", source_ids=None,
+             market_orders=None, market_type="SPOT", source_ids=None,
              market_symbol="btcusd", pair="BTC/USD"):
+    if market_orders is None:
+        market_orders = (
+            "Enabled"
+            if trading == "Enabled" and matching == "Enabled"
+            else "Disabled"
+        )
     return {
         "market_symbol": market_symbol,
         "pair": pair,
