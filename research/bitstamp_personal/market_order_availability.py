@@ -70,7 +70,8 @@ def build_market_order_availability_mask(
         "start_timestamp", "end_timestamp", "market_type", "trading",
         "matching", "instant_and_market_orders", "source_ids",
     }
-    cursor = opens[0]
+    cursor: int | None = None
+    timeline_start: int | None = None
     normalized: list[dict[str, Any]] = []
     allowed_states = {"Enabled", "Disabled"}
     for index, interval in enumerate(status_intervals):
@@ -84,7 +85,17 @@ def build_market_order_availability_mask(
         end = _timestamp(
             interval["end_timestamp"], f"interval[{index}].end_timestamp"
         )
-        if start != cursor or end <= start:
+        if end <= start:
+            raise MarketOrderAvailabilityError(
+                "status intervals have a gap, overlap, or invalid boundary"
+            )
+        if cursor is None:
+            timeline_start = start
+            if start > opens[0]:
+                raise MarketOrderAvailabilityError(
+                    "status timeline starts after the first candle open"
+                )
+        elif start != cursor:
             raise MarketOrderAvailabilityError(
                 "status intervals have a gap, overlap, or invalid boundary"
             )
@@ -120,7 +131,7 @@ def build_market_order_availability_mask(
         })
         cursor = end
 
-    if cursor < previous_close:
+    if timeline_start is None or timeline_start > opens[0] or cursor is None or cursor < previous_close:
         raise MarketOrderAvailabilityError(
             "status timeline does not cover the entire first-open to last-close candle window"
         )
