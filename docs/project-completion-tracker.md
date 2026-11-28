@@ -1038,3 +1038,11 @@ No proposed tracker weights were changed or approved by this update. Whole-proje
 - Evaluation output records the status-timeline digest and mask's market identity. The status mask still does not authenticate evidence, and V2 promotion remains deliberately blocked whenever a mask is used.
 - Exact PR #258 PR-synchronization run #435 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46199573917) passed append-only registry verification and **176/176 offline tests on Python 3.11 and 176/176 on Python 3.13**. Public-research job skipped.
 - PR #258 remains open/draft/unmerged; no data requests or trades. Rights/status evidence remain unresolved; profitability NOT ESTABLISHED; overall completion UNRATED.
+
+
+### 29 November — exact-head CI for market-bound mask validation
+
+- PR #258 current exact head: `570dbef1512b06153ee497292206a2c5ad9c6c8c`; base `fe309c31b17337af6ca35753b072f5e8b36d1c26`; OPEN/DRAFT/UNMERGED; mergeable true.
+- Exact PR-synchronization run #439 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46199692528) passed append-only trial-ledger verification and **176/176 offline tests on Python 3.11 and 176/176 on Python 3.13**. Public-research job skipped.
+- Mask status intervals now preserve verified symbol/pair identity. Mask builder requires exact market identity plus status timeline SHA-256; per-market runner consumes the structured mask and checks identity, digest, dataset candle count/window, Boolean values and blocked-open positions. Cross-market masks are rejected.
+- No market data fetched; the future status timeline digest remains unset and unverified, Bitstamp data rights remain NOT VERIFIED, promotion remains blocked for masked runs, PAPER disabled and LIVE disabled.
