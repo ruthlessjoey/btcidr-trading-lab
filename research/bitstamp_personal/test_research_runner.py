@@ -733,10 +733,27 @@ class CostSensitivityTests(unittest.TestCase):
             "page_count": 1, "coverage_status": "CONTIGUOUS",
             "gap_count": 0, "candles": candles,
         }
+        mask = {
+            "status": "MARKET_ORDER_AVAILABILITY_MASK_BUILT_V1",
+            "source_evidence_authentication": "NOT_PERFORMED_BY_MASK_MODULE",
+            "market_symbol": "btcusd",
+            "pair": "BTC/USD",
+            "status_timeline_sha256": "c" * 64,
+            "status_evidence_source_ids": ["official-status-ledger"],
+            "candle_count": len(candles),
+            "status_interval_count": 1,
+            "coverage_start_timestamp": 0,
+            "coverage_end_timestamp": len(candles) * 3600,
+            "execution_allowed_at_open": availability,
+            "blocked_open_timestamps": [
+                row["open_timestamp"] for row, allowed in zip(candles, availability)
+                if not allowed
+            ],
+        }
         result = evaluate_market(
             {"market_symbol": "btcusd"}, dataset,
             fold_plan=fold_plan,
-            execution_allowed_at_open=availability,
+            execution_availability_mask=mask,
             compute_promotion=True,
         )
         self.assertEqual(
@@ -771,6 +788,60 @@ class CostSensitivityTests(unittest.TestCase):
                 and row["blocked_execution_open_count"] == 1
                 for row in strategy_result["market_impact_sensitivity"]
             ))
+
+    def test_evaluate_market_rejects_cross_market_availability_mask(self):
+        candles = [candle() for _ in range(30)]
+        availability = [True] * len(candles)
+        dataset = {
+            "market_symbol": "btcusd", "pair": "BTC/USD",
+            "row_count": len(candles), "first_open_timestamp": 0,
+            "last_close_timestamp": len(candles) * 3600,
+            "dataset_sha256": "a" * 64, "raw_page_sha256": "b" * 64,
+            "page_count": 1, "coverage_status": "CONTIGUOUS",
+            "gap_count": 0, "candles": candles,
+        }
+        mask = {
+            "status": "MARKET_ORDER_AVAILABILITY_MASK_BUILT_V1",
+            "source_evidence_authentication": "NOT_PERFORMED_BY_MASK_MODULE",
+            "market_symbol": "ethusd", "pair": "ETH/USD",
+            "status_timeline_sha256": "c" * 64,
+            "status_evidence_source_ids": ["official-status-ledger"],
+            "candle_count": len(candles), "status_interval_count": 1,
+            "coverage_start_timestamp": 0,
+            "coverage_end_timestamp": len(candles) * 3600,
+            "execution_allowed_at_open": availability,
+            "blocked_open_timestamps": [],
+        }
+        with self.assertRaisesRegex(ValueError, "market identity"):
+            evaluate_market({"market_symbol": "btcusd"}, dataset,
+                            execution_availability_mask=mask)
+
+    def test_evaluate_market_rejects_mask_with_wrong_candle_coverage(self):
+        candles = [candle() for _ in range(30)]
+        availability = [True] * len(candles)
+        dataset = {
+            "market_symbol": "btcusd", "pair": "BTC/USD",
+            "row_count": len(candles), "first_open_timestamp": 0,
+            "last_close_timestamp": len(candles) * 3600,
+            "dataset_sha256": "a" * 64, "raw_page_sha256": "b" * 64,
+            "page_count": 1, "coverage_status": "CONTIGUOUS",
+            "gap_count": 0, "candles": candles,
+        }
+        mask = {
+            "status": "MARKET_ORDER_AVAILABILITY_MASK_BUILT_V1",
+            "source_evidence_authentication": "NOT_PERFORMED_BY_MASK_MODULE",
+            "market_symbol": "btcusd", "pair": "BTC/USD",
+            "status_timeline_sha256": "c" * 64,
+            "status_evidence_source_ids": ["official-status-ledger"],
+            "candle_count": len(candles), "status_interval_count": 1,
+            "coverage_start_timestamp": 3600,
+            "coverage_end_timestamp": len(candles) * 3600,
+            "execution_allowed_at_open": availability,
+            "blocked_open_timestamps": [],
+        }
+        with self.assertRaisesRegex(ValueError, "coverage"):
+            evaluate_market({"market_symbol": "btcusd"}, dataset,
+                            execution_availability_mask=mask)
 
     def test_cost_sensitivity_matrix_forwards_the_same_availability_mask(self):
         candles = [candle() for _ in range(20)]
