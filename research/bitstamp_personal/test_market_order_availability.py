@@ -46,6 +46,15 @@ class MarketOrderAvailabilityTests(unittest.TestCase):
             result["execution_allowed_at_open"],
             [True, False, False, True],
         )
+        self.assertEqual(result["status"], "MARKET_ORDER_AVAILABILITY_MASK_BUILT_V1")
+        self.assertEqual(
+            result["source_evidence_authentication"],
+            "NOT_PERFORMED_BY_MASK_MODULE",
+        )
+        self.assertEqual(
+            result["status_evidence_source_ids"],
+            ["official-status-ledger"],
+        )
         self.assertEqual(result["blocked_open_timestamps"], [3600, 7200])
         self.assertEqual(result["coverage_start_timestamp"], 0)
         self.assertEqual(result["coverage_end_timestamp"], 14400)
