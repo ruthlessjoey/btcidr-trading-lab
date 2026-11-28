@@ -9,6 +9,9 @@ from __future__ import annotations
 from typing import Any
 
 INTERVAL_SECONDS = 3600
+MAX_UNIX_TIMESTAMP = 253402300799
+MAX_SOURCE_IDS_PER_INTERVAL = 32
+MAX_SOURCE_ID_LENGTH = 128
 
 
 class MarketOrderAvailabilityError(ValueError):
@@ -16,9 +19,10 @@ class MarketOrderAvailabilityError(ValueError):
 
 
 def _timestamp(value: object, field: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+    if (isinstance(value, bool) or not isinstance(value, int)
+            or value < 0 or value > MAX_UNIX_TIMESTAMP):
         raise MarketOrderAvailabilityError(
-            f"{field} must be a nonnegative integer timestamp"
+            f"{field} must be a supported Unix timestamp between 0 and year 9999"
         )
     return value
 
@@ -103,18 +107,28 @@ def build_market_order_availability_mask(
             raise MarketOrderAvailabilityError(
                 "only SPOT status intervals are supported"
             )
+        states = {}
         for field in ("trading", "matching", "instant_and_market_orders"):
             state = interval[field]
             if not isinstance(state, str) or state not in allowed_states:
                 raise MarketOrderAvailabilityError(
                     f"interval {index} has an unknown {field} state"
                 )
+            states[field] = state
+        if (states["instant_and_market_orders"] == "Enabled"
+                and (states["trading"] != "Enabled"
+                     or states["matching"] != "Enabled")):
+            raise MarketOrderAvailabilityError(
+                f"interval {index} enables market orders while trading or matching is disabled"
+            )
         source_ids = interval["source_ids"]
         if (
             not isinstance(source_ids, list)
             or not source_ids
+            or len(source_ids) > MAX_SOURCE_IDS_PER_INTERVAL
             or any(
                 not isinstance(source_id, str) or not source_id.strip()
+                or len(source_id) > MAX_SOURCE_ID_LENGTH
                 for source_id in source_ids
             )
             or len(set(source_ids)) != len(source_ids)
