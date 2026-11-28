@@ -193,3 +193,10 @@ The optional `execution_allowed_at_open` mask is now propagated through every pe
 Supplying this mask intentionally blocks the existing V2 promotion screen with `BLOCKED_STATISTICAL_EVIDENCE_INCOMPLETE`. The current promotion contract does not authenticate or bind the new status timeline evidence, so mask-aware metrics cannot be promoted by V2. Without a mask, the frozen V2 path and output label are unchanged. This optional path remains a future-version research utility and does not enable public data requests, PAPER execution or LIVE trading.
 
 Exact PR #258 head run #387 passed 165/165 tests on Python 3.11 and 165/165 on Python 3.13. Append-only trial-registry verification passed; public research job skipped.
+
+
+## Two-sided status-timeline coverage and strict date/schema validation
+
+The mask builder now accepts a contiguous full-market status timeline that starts before, and ends after, a shorter candle evaluation slice, but rejects any timeline that begins after the first candle open or ends before the final candle close. It still requires every interval to be contiguous and explicit. This permits safe reuse of one independently verified full-history timeline for fold-level subsets.
+
+The future status-evidence verifier now validates that publication-date strings are real calendar dates, not merely ISO-shaped text, and requires the capture schema version to be an actual integer (JSON `true` is not accepted as version `1`). Exact current PR #258 head CI run #400 passed 169/169 tests on both Python 3.11 and Python 3.13; registry integrity passed and public-research was skipped.
