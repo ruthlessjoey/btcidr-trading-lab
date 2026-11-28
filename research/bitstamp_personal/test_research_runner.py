@@ -23,6 +23,10 @@ from research_runner import (
     _epoch,
     main,
 )
+from market_order_availability import (
+    MarketOrderAvailabilityError,
+    build_market_order_availability_mask,
+)
 
 
 def candle(open_price="100", close_price="100", volume="10000", low_price=None):
@@ -258,6 +262,40 @@ class ResearchRunnerTests(unittest.TestCase):
             Decimal(result["final_equity"]),
             Decimal(free_cost_result["final_equity"]),
         )
+
+    def test_backtest_holds_position_through_halt_then_exits_when_available(self):
+        candles = [
+            candle("100", "100"),
+            candle("100", "100"),
+            candle("80", "80"),
+            candle("75", "75"),
+            candle("90", "90"),
+        ]
+        signals = [1, 0, 0, 0, 0]
+        availability = [True, True, False, False, True]
+        result = backtest(
+            candles, signals,
+            fee_bps=Decimal("0"),
+            half_spread_bps=Decimal("0"),
+            slippage_bps=Decimal("0"),
+            execution_allowed_at_open=availability,
+        )
+        self.assertEqual(result["fill_count"], 2)
+        self.assertEqual(result["closed_cycles"], 1)
+        self.assertEqual(result["terminal_position_status"], "FLAT")
+        self.assertEqual(result["final_equity"], "9000.00")
+
+    def test_backtest_rejects_malformed_market_order_availability_mask(self):
+        candles = [candle(), candle()]
+        costs = {
+            "fee_bps": Decimal("0"),
+            "half_spread_bps": Decimal("0"),
+            "slippage_bps": Decimal("0"),
+        }
+        with self.assertRaisesRegex(ValueError, "match the candle count"):
+            backtest(candles, [0, 1], execution_allowed_at_open=[True], **costs)
+        with self.assertRaisesRegex(ValueError, "exact booleans"):
+            backtest(candles, [0, 1], execution_allowed_at_open=[True, 1], **costs)
 
     def test_intrabar_low_drawdown_is_not_hidden_by_candle_close(self):
         candles = [
