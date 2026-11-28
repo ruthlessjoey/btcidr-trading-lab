@@ -1,0 +1,162 @@
+"""Offline market-order availability mask for versioned historical research.
+
+This module consumes a complete, independently verified SPOT status timeline.
+It performs no I/O or source authentication itself. Callers must not pass
+unverified, partial, or inferred intervals.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+INTERVAL_SECONDS = 3600
+
+
+class MarketOrderAvailabilityError(ValueError):
+    """Status timeline is incomplete, malformed, or unsuitable for market orders."""
+
+
+def _timestamp(value: object, field: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise MarketOrderAvailabilityError(
+            f"{field} must be a nonnegative integer timestamp"
+        )
+    return value
+
+
+def build_market_order_availability_mask(
+    candles: list[dict[str, Any]],
+    status_intervals: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Return market-order availability at every exact one-hour candle open.
+
+    Status intervals must completely and contiguously cover the candle window.
+    A fill is allowed only when SPOT order entry, matching, and instant/market
+    orders are all Enabled at the exact candle open timestamp.
+    """
+    if not isinstance(candles, list) or not candles:
+        raise MarketOrderAvailabilityError("candles must be a non-empty list")
+    if not isinstance(status_intervals, list) or not status_intervals:
+        raise MarketOrderAvailabilityError(
+            "a complete status interval timeline is required"
+        )
+
+    opens: list[int] = []
+    previous_close: int | None = None
+    for index, candle in enumerate(candles):
+        if not isinstance(candle, dict):
+            raise MarketOrderAvailabilityError(f"candle {index} must be an object")
+        opened = _timestamp(
+            candle.get("open_timestamp"), f"candle[{index}].open_timestamp"
+        )
+        closed = _timestamp(
+            candle.get("timestamp"), f"candle[{index}].timestamp"
+        )
+        if opened % INTERVAL_SECONDS:
+            raise MarketOrderAvailabilityError(
+                f"candle {index} open is not aligned to the UTC hourly boundary"
+            )
+        if closed != opened + INTERVAL_SECONDS:
+            raise MarketOrderAvailabilityError(
+                f"candle {index} does not have an exact one-hour close boundary"
+            )
+        if previous_close is not None and opened != previous_close:
+            raise MarketOrderAvailabilityError(
+                "candle opens must form an exact contiguous UTC schedule"
+            )
+        opens.append(opened)
+        previous_close = closed
+
+    required = {
+        "start_timestamp", "end_timestamp", "market_type", "trading",
+        "matching", "instant_and_market_orders", "source_ids",
+    }
+    cursor = opens[0]
+    normalized: list[dict[str, Any]] = []
+    allowed_states = {"Enabled", "Disabled"}
+    for index, interval in enumerate(status_intervals):
+        if not isinstance(interval, dict) or set(interval) != required:
+            raise MarketOrderAvailabilityError(
+                f"status interval {index} schema is invalid"
+            )
+        start = _timestamp(
+            interval["start_timestamp"], f"interval[{index}].start_timestamp"
+        )
+        end = _timestamp(
+            interval["end_timestamp"], f"interval[{index}].end_timestamp"
+        )
+        if start != cursor or end <= start:
+            raise MarketOrderAvailabilityError(
+                "status intervals have a gap, overlap, or invalid boundary"
+            )
+        if interval["market_type"] != "SPOT":
+            raise MarketOrderAvailabilityError(
+                "only SPOT status intervals are supported"
+            )
+        for field in ("trading", "matching", "instant_and_market_orders"):
+            if interval[field] not in allowed_states:
+                raise MarketOrderAvailabilityError(
+                    f"interval {index} has an unknown {field} state"
+                )
+        source_ids = interval["source_ids"]
+        if (
+            not isinstance(source_ids, list)
+            or not source_ids
+            or any(
+                not isinstance(source_id, str) or not source_id.strip()
+                for source_id in source_ids
+            )
+            or len(set(source_ids)) != len(source_ids)
+        ):
+            raise MarketOrderAvailabilityError(
+                f"interval {index} needs unique source evidence IDs"
+            )
+        normalized.append({
+            "start_timestamp": start,
+            "end_timestamp": end,
+            "trading": interval["trading"],
+            "matching": interval["matching"],
+            "instant_and_market_orders": interval["instant_and_market_orders"],
+        })
+        cursor = end
+
+    if previous_close != cursor:
+        raise MarketOrderAvailabilityError(
+            "status timeline must cover the exact first-open to last-close candle window"
+        )
+
+    availability: list[bool] = []
+    interval_index = 0
+    for opened in opens:
+        while (
+            interval_index < len(normalized)
+            and opened >= normalized[interval_index]["end_timestamp"]
+        ):
+            interval_index += 1
+        if interval_index >= len(normalized):
+            raise MarketOrderAvailabilityError(
+                "a candle open is outside verified status coverage"
+            )
+        interval = normalized[interval_index]
+        if not interval["start_timestamp"] <= opened < interval["end_timestamp"]:
+            raise MarketOrderAvailabilityError(
+                "a candle open is not covered by exactly one status interval"
+            )
+        availability.append(
+            interval["trading"] == "Enabled"
+            and interval["matching"] == "Enabled"
+            and interval["instant_and_market_orders"] == "Enabled"
+        )
+
+    blocked = [
+        opened for opened, allowed in zip(opens, availability)
+        if not allowed
+    ]
+    return {
+        "status": "VERIFIED_MARKET_ORDER_AVAILABILITY_MASK_V1",
+        "candle_count": len(candles),
+        "status_interval_count": len(normalized),
+        "coverage_start_timestamp": opens[0],
+        "coverage_end_timestamp": previous_close,
+        "execution_allowed_at_open": availability,
+        "blocked_open_timestamps": blocked,
+    }
