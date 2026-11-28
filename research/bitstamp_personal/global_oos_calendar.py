@@ -75,6 +75,8 @@ def build_global_oos_calendar(
     interval_seconds = _timestamp(interval_seconds, "interval_seconds")
     if interval_seconds <= 0:
         raise GlobalOOSCalendarError("interval_seconds must be positive")
+    if end_timestamp % interval_seconds:
+        raise GlobalOOSCalendarError("end_timestamp must align to the UTC interval boundary")
     if not isinstance(market_datasets, list) or not market_datasets:
         raise GlobalOOSCalendarError("at least one market dataset is required")
 
@@ -94,6 +96,10 @@ def build_global_oos_calendar(
                 raise GlobalOOSCalendarError(f"{symbol} candle {index} is not an object")
             opened = _timestamp(candle.get("open_timestamp"), f"{symbol}[{index}].open_timestamp")
             closed = _timestamp(candle.get("timestamp"), f"{symbol}[{index}].timestamp")
+            if opened % interval_seconds:
+                raise GlobalOOSCalendarError(
+                    f"{symbol} candle {index} open timestamp is not UTC interval-aligned"
+                )
             if closed != opened + interval_seconds:
                 raise GlobalOOSCalendarError(f"{symbol} candle {index} has an invalid close boundary")
             if previous_close is not None and opened != previous_close:
