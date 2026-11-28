@@ -184,3 +184,12 @@ A separate offline verifier, market_order_status_evidence.py, now defines a fail
 The expected digest is deliberately unset (EXPECTED_STATUS_TIMELINE_SHA256 = None) and no actual status-timeline manifest is committed. The module therefore fails closed by default. Its tests use synthetic fixtures only. The finite Statuspage incident extract remains insufficient to populate any real per-market continuous timeline. This verifier is not wired into frozen V2, does not approve existing status evidence, and does not enable data retrieval or trading.
 
 The market-order mask now labels its output as a structurally built mask, not a verified evidence result; it explicitly reports that source authentication is not performed by the mask module. The separate timeline verifier must succeed first. Exact PR #258 head CI run #378 passed 162/162 offline tests on Python 3.11 and 162/162 on Python 3.13; append-only ledger check passed; public-research job was skipped.
+
+
+## Full walk-forward and sensitivity propagation for caller-supplied status masks
+
+The optional `execution_allowed_at_open` mask is now propagated through every per-fold execution path: strategy base costs, 2x costs, same-cost buy-and-hold, the 20-case fee/spread/slippage × participation grid, and the 20-case additive impact × participation grid. Each result reports whether a mask was applied and the number of blocked execution opens. The overall research output records a SHA-256 of the mask values and the explicit status `CALLER_SUPPLIED_MASK_APPLIED_SOURCE_AUTHENTICATION_EXTERNAL`.
+
+Supplying this mask intentionally blocks the existing V2 promotion screen with `BLOCKED_STATISTICAL_EVIDENCE_INCOMPLETE`. The current promotion contract does not authenticate or bind the new status timeline evidence, so mask-aware metrics cannot be promoted by V2. Without a mask, the frozen V2 path and output label are unchanged. This optional path remains a future-version research utility and does not enable public data requests, PAPER execution or LIVE trading.
+
+Exact PR #258 head run #387 passed 165/165 tests on Python 3.11 and 165/165 on Python 3.13. Append-only trial-registry verification passed; public research job skipped.
