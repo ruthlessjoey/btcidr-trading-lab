@@ -972,3 +972,10 @@ No proposed tracker weights were changed or approved by this update. Whole-proje
 - The capability is deliberately NOT wired into frozen V2. The current V2 verifier still requires uninterrupted all-enabled intervals and the accepted point-in-time evidence gate is still blocked. A future version requires a reviewed schema and preregistration amendment that can represent both enabled and disabled interval states and bind complete source evidence.
 - Exact PR #258 PR-synchronization run #346 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46196465812) passed append-only registry verification plus 144/144 tests on Python 3.11 and 144/144 on Python 3.13. Public-research job was skipped; no provider candles were fetched.
 - PR #258 remains open/draft/unmerged. This update does not enable public data retrieval, PAPER execution or LIVE trading, and it provides no profitability evidence. Overall project completion remains UNRATED.
+
+
+### 29 November — exact-head confirmation after V1 docs
+
+- PR #258 current head is c8ec54f3f5c93335bf6374db9a967965c4f16c01, open/draft/unmerged and mergeable. The README and historical-evidence note document the isolated optional V1 mask; frozen V2 remains unchanged.
+- Exact PR-synchronization workflow run #349 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46196567794): append-only registry verification passed; 144/144 offline tests passed on Python 3.11 and 144/144 on Python 3.13; public-research job skipped.
+- No public candle request, dataset, backtest result, paper order, or live order. Profitability remains NOT ESTABLISHED. Overall completion remains UNRATED.
