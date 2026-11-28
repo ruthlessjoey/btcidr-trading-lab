@@ -70,6 +70,32 @@ class MarketOrderAvailabilityTests(unittest.TestCase):
         )
         self.assertEqual(result["execution_allowed_at_open"], [True, False, True])
 
+    def test_accepts_timeline_that_starts_before_and_ends_after_the_candle_slice(self):
+        rows = make_candles(2)
+        rows[0]["open_timestamp"] = 3600
+        rows[0]["timestamp"] = 7200
+        rows[1]["open_timestamp"] = 7200
+        rows[1]["timestamp"] = 10800
+        result = build_market_order_availability_mask(
+            rows,
+            [
+                interval(0, 3600, matching="Disabled"),
+                interval(3600, 7200),
+                interval(7200, 10800, matching="Disabled"),
+                interval(10800, 14400),
+            ],
+        )
+        self.assertEqual(result["execution_allowed_at_open"], [True, False])
+        self.assertEqual(result["coverage_start_timestamp"], 3600)
+        self.assertEqual(result["coverage_end_timestamp"], 10800)
+
+    def test_rejects_timeline_whose_first_interval_starts_after_the_candle_slice(self):
+        with self.assertRaisesRegex(MarketOrderAvailabilityError, "starts after the first candle"):
+            build_market_order_availability_mask(
+                make_candles(2),
+                [interval(3600, 7200), interval(7200, 10800)],
+            )
+
     def test_status_timeline_must_cover_entire_window_without_gaps(self):
         with self.assertRaisesRegex(MarketOrderAvailabilityError, "gap, overlap"):
             build_market_order_availability_mask(
