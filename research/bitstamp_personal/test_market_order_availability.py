@@ -42,7 +42,7 @@ class MarketOrderAvailabilityTests(unittest.TestCase):
                 interval(3600, 7200, matching="Disabled"),
                 interval(7200, 10800, market_orders="Disabled"),
                 interval(10800, 14400),
-            ],,
+            ],
                 market_symbol="btcusd",
                 pair="BTC/USD",
                 status_timeline_sha256="a" * 64,
@@ -99,7 +99,7 @@ class MarketOrderAvailabilityTests(unittest.TestCase):
                 interval(0, 3600),
                 interval(3600, 7200, market_orders="Disabled"),
                 interval(7200, 10800),
-            ],,
+            ],
                 market_symbol="btcusd",
                 pair="BTC/USD",
                 status_timeline_sha256="a" * 64,
@@ -118,7 +118,7 @@ class MarketOrderAvailabilityTests(unittest.TestCase):
                 interval(3600, 7200),
                 interval(7200, 10800, matching="Disabled"),
                 interval(10800, 14400),
-            ],,
+            ],
                 market_symbol="btcusd",
                 pair="BTC/USD",
                 status_timeline_sha256="a" * 64,
@@ -130,7 +130,7 @@ class MarketOrderAvailabilityTests(unittest.TestCase):
     def test_rejects_timeline_whose_first_interval_starts_after_the_candle_slice(self):
         with self.assertRaisesRegex(MarketOrderAvailabilityError, "starts after the first candle"):
             build_market_order_availability_mask(                make_candles(2),
-                [interval(3600, 7200), interval(7200, 10800)],,
+                [interval(3600, 7200), interval(7200, 10800)],
                 market_symbol="btcusd",
                 pair="BTC/USD",
                 status_timeline_sha256="a" * 64,
@@ -139,14 +139,14 @@ class MarketOrderAvailabilityTests(unittest.TestCase):
     def test_status_timeline_must_cover_entire_window_without_gaps(self):
         with self.assertRaisesRegex(MarketOrderAvailabilityError, "gap, overlap"):
             build_market_order_availability_mask(                make_candles(),
-                [interval(0, 3600), interval(7200, 14400)],,
+                [interval(0, 3600), interval(7200, 14400)],
                 market_symbol="btcusd",
                 pair="BTC/USD",
                 status_timeline_sha256="a" * 64,
             )
         with self.assertRaisesRegex(MarketOrderAvailabilityError, "does not cover"):
             build_market_order_availability_mask(                make_candles(),
-                [interval(0, 3600), interval(3600, 10800)],,
+                [interval(0, 3600), interval(3600, 10800)],
                 market_symbol="btcusd",
                 pair="BTC/USD",
                 status_timeline_sha256="a" * 64,
@@ -158,7 +158,7 @@ class MarketOrderAvailabilityTests(unittest.TestCase):
                 interval(0, 3600),
                 interval(3600, 7200, matching="Disabled"),
                 interval(7200, 14400),
-            ],,
+            ],
                 market_symbol="btcusd",
                 pair="BTC/USD",
                 status_timeline_sha256="a" * 64,
@@ -169,7 +169,7 @@ class MarketOrderAvailabilityTests(unittest.TestCase):
     def test_overlapping_intervals_are_rejected(self):
         with self.assertRaisesRegex(MarketOrderAvailabilityError, "gap, overlap"):
             build_market_order_availability_mask(                make_candles(),
-                [interval(0, 7200), interval(3600, 14400)],,
+                [interval(0, 7200), interval(3600, 14400)],
                 market_symbol="btcusd",
                 pair="BTC/USD",
                 status_timeline_sha256="a" * 64,
@@ -256,7 +256,7 @@ class MarketOrderAvailabilityTests(unittest.TestCase):
             [
                 interval(0, 3600, trading="Disabled"),
                 interval(3600, 7200),
-            ],,
+            ],
                 market_symbol="btcusd",
                 pair="BTC/USD",
                 status_timeline_sha256="a" * 64,
