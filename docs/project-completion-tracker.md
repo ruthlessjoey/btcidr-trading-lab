@@ -905,3 +905,61 @@ Observed retrieval:
 - Exact commit `1886eb1d7a69e8fa89cfbc342ed609691af14443`, Python 3.11.2: **58/58 crypto_engine tests passed**, `compileall` passed. The later PR #105 commits are documentation-only; this test evidence is for the stated code SHA. No GitHub Actions run/status is claimed.
 - The gateway is a testable trust-boundary contract, not an operational paper account. Production ledger, owner-policy/reset services, external audit anchor, isolated agent runtime, brokerless paper-account integration, and gross/per-market/per-asset/liquidity policy integration remain unimplemented. The tests use synthetic fakes for trust dependencies.
 - Independent disposition remains **NOT APPROVED for multi-market PAPER**. No broker, exchange, network, credentials, account, PAPER or LIVE activity. PR #105 remains draft and unmerged. Profitability is **NOT PROVEN**; security and profitability remain top acceptance priorities.
+
+
+## 29 November 2026 — Bitstamp research evidence and calendar security update (PR #258)
+
+### Current repository and review state
+
+- Default branch `main` is at `0426e1ecd5bd01913a568272792c355c4b7059c7` (Q0.8 trusted-main manual-only workflow update).
+- The Bitstamp research integration chain is still draft and unmerged. PRs #253, #254, #255 and #256 are open/draft; PR #258 is stacked on PR #256's exact head `fe309c31b17337af6ca35753b072f5e8b36d1c26`. PR #257 remains a separate open/draft genesis branch; its immutable genesis check was carried into PR #258 rather than relying on the divergent #257 base.
+- PR #258 current reviewed head: `5cdae8f812c4e90f80158f7b693722d9c6afbb0b`. State: open/draft/unmerged; GitHub reports mergeable true. No merge is requested or recorded.
+- PR #73 remains this tracker document's open/draft/unmerged delivery vehicle. Updating this file does not approve or merge the tracker PR.
+
+### Verified engineering work
+
+- **PR #258 — versioned per-market inception / common UTC OOS calendar.** The approved date policy retains each asset's own verified inception history for training and warm-up while requiring all selected markets to share exactly matching UTC OOS folds, next-open liquidation boundaries and an untouched final holdout. This approval is only for date-policy design; it is not data-rights approval, evidence acceptance or trading authorization.
+- **Calendar boundary hardening.** `global_oos_calendar.py` now independently rejects any candle open timestamp or common end boundary not aligned to the requested UTC interval. Regression coverage includes offset first-candle timestamps and misaligned end timestamps.
+- **Source-evidence integrity.** The point-in-time verifier now requires a corresponding committed evidence-capture file beneath `evidence/source_captures/`, rejects path traversal and symlinks, enforces a 64 KiB size cap, and recomputes SHA-256. Fourteen official-source extracts are referenced by the manifest. Capture hashes bind the structured extract bytes; they do not authenticate the origin website or replace independent review.
+- **Official Statuspage research.** The public Bitstamp Statuspage API response inspected on 29 November exposed 50 recent incidents spanning 2024-03-02 through 2026-11-04 (page metadata last updated 2026-11-28). Five selected updates explicitly document exchange-wide trading halts or a platform-wide no-matching period. Derivative-only incidents, a TRUF-only halt, and a deposits/withdrawals incident stated not to affect trading are separately classified. The returned incident window is not established as exhaustive and is not a per-market status ledger.
+
+### Exact-head CI evidence
+
+- PR #258 exact-head workflow run [#333](https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46195607851) passed the append-only trial-registry verification and the full offline test discovery:
+  - Python 3.11: **131 passed, 0 failed**.
+  - Python 3.13: **131 passed, 0 failed**.
+  - Public-research job: **skipped**. No candle-data requests or dataset artifacts were produced.
+- This is exact-head offline engineering evidence only. It is not evidence that provider rights are approved, that historical statuses are complete, that strategy research has been run, or that any strategy is profitable.
+
+### Remaining hard blockers
+
+- `data_rights.status = NOT_VERIFIED`. Bitstamp's API page directs commercial use by companies to a Data License Agreement; the reviewed documentation does not affirm personal noncommercial public-API OHLC retention or retention of derived research artifacts. Bitstamp Ltd Terms define Site Materials and restrict copying/scraping/collection, but do not expressly settle public API market-data retention. The applicable contracting entity for this user is not established. No legal permission is inferred.
+- All seven frozen markets (`btcusd`, `ethusd`, `xrpusd`, `dogeusd`, `shibusd`, `pepeusd`, `solusd`) still lack complete exact full-market-order enablement evidence and continuous historical trading/matching status intervals. The manifest's status intervals remain empty; the accepted evidence digest is unpinned; two independent reviewer attestations are absent.
+- The current Statuspage extract confirms specific no-trading periods but cannot establish that every unreported hour was eligible. It cannot be promoted into a continuous pair-specific status ledger.
+- No market candles were fetched, no dataset was formed, no backtest was run, and no net profitability or high win rate is established.
+- This branch is a research-only evaluation path, not a complete installable or operating AI trading automation system. PAPER execution remains disabled and LIVE remains unavailable.
+
+### Current disposition
+
+| Requirement | Current evidence-backed status |
+|---|---|
+| Research calendar | Implemented; exact-head CI passed |
+| Source-evidence file integrity | Implemented; exact-head CI passed |
+| Append-only trial history | CI check passed on PR #258 head |
+| Data rights | NOT VERIFIED |
+| Full per-market historical order/status evidence | INCOMPLETE for all seven markets |
+| Independent evidence review | NOT VERIFIED |
+| Actual historical strategy evaluation | BLOCKED; no dataset request made |
+| Positive net profitability / high win rate | NOT ESTABLISHED |
+| PAPER operational readiness | NOT VERIFIED / disabled |
+| LIVE trading | Disabled / unavailable |
+| Overall project completion | **UNRATED** — proposed scope weights remain unapproved |
+
+### Next priorities
+
+1. Obtain written Bitstamp clarification covering personal noncommercial public-API candle use, raw candle retention, derived research outputs and private backups; record the response as a source capture without interpreting silence as permission.
+2. Obtain complete authoritative market-order and historical status evidence for every frozen pair. Model explicitly recorded disabled/no-matching intervals rather than treating gaps in the public incident feed as operational time.
+3. Require two distinct independent reviewers to attest to the same immutable evidence digest before pinning acceptance.
+4. Only then consider any manually approved public-data run. Continue to keep data retrieval, PAPER execution and LIVE execution separate, with no execution activation from a research pass.
+
+No proposed tracker weights were changed or approved by this update. Whole-project completion remains **UNRATED**.
