@@ -168,7 +168,8 @@ def _verify_capture_file(
             raise MarketOrderStatusEvidenceError(
                 f"source {source_id} capture escapes the evidence root"
             )
-        raw = resolved.read_bytes()
+        with resolved.open("rb") as handle:
+            raw = handle.read(MAX_CAPTURE_BYTES + 1)
     except MarketOrderStatusEvidenceError:
         raise
     except OSError as exc:
@@ -688,7 +689,8 @@ def load_verified_market_order_status_timeline(
         else Path(__file__).with_name(EVIDENCE_FILENAME)
     )
     try:
-        raw = manifest_path.read_bytes()
+        with manifest_path.open("rb") as handle:
+            raw = handle.read(MAX_EVIDENCE_BYTES + 1)
     except OSError as exc:
         raise MarketOrderStatusEvidenceError(
             "market-order status timeline manifest is unavailable"
