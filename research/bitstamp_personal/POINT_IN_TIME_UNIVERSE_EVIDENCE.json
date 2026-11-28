@@ -149,6 +149,15 @@
       "claim": "The Bitstamp Ltd Terms define Materials as Site content and permit limited personal/informational/noncommercial use, while restricting copying, scraping, collection, and distribution. They do not expressly address public API OHLC retention or derived research output retention.",
       "snapshot_path": "evidence/source_captures/bitstamp_ltd_terms.json",
       "snapshot_sha256": "d99c4bef4a29bae26ece2f6536a1620239b7c4ced77c6eb6cbfe3bb21394de68"
+    },
+    {
+      "source_id": "bitstamp_statuspage_market_incidents",
+      "evidence_type": "EXCHANGE_STATUSPAGE_INCIDENT_HISTORY",
+      "url": "https://status.bitstamp.net/api/v2/incidents.json",
+      "published_date": null,
+      "claim": "The Bitstamp public Statuspage API exposes a finite incident history containing several explicit all-market trading halts and a no-matching period. It is supporting evidence of specific interruptions, not a per-market continuous market-order status ledger.",
+      "snapshot_path": "evidence/source_captures/bitstamp_statuspage_market_incidents.json",
+      "snapshot_sha256": "5954fee3e907b21158162bd8db9131d04538605b499ea92042f1add69081649e"
     }
   ],
   "markets": [
@@ -164,11 +173,13 @@
       "eligible_start_timestamp": null,
       "limit_only_matching_from_timestamp": null,
       "jurisdictional_notes": [
-        "BTC/ETH maintenance notice records a no-matching event; the complete 2024-2026 market-wide matching ledger is not available in the located sources."
+        "BTC/ETH maintenance notice records a no-matching event; the complete 2024-2026 market-wide matching ledger is not available in the located sources.",
+        "The official Statuspage incident extract records specific exchange-wide trading interruptions, but is not a continuous per-market market-order ledger and its returned history is not proven exhaustive."
       ],
       "source_ids": [
         "btc_eth_tick_size_notice",
-        "bitstamp_api_status_semantics"
+        "bitstamp_api_status_semantics",
+        "bitstamp_statuspage_market_incidents"
       ],
       "status_intervals": []
     },
@@ -184,11 +195,13 @@
       "eligible_start_timestamp": null,
       "limit_only_matching_from_timestamp": null,
       "jurisdictional_notes": [
-        "BTC/ETH maintenance notice records a no-matching event; the complete 2024-2026 market-wide matching ledger is not available in the located sources."
+        "BTC/ETH maintenance notice records a no-matching event; the complete 2024-2026 market-wide matching ledger is not available in the located sources.",
+        "The official Statuspage incident extract records specific exchange-wide trading interruptions, but is not a continuous per-market market-order ledger and its returned history is not proven exhaustive."
       ],
       "source_ids": [
         "btc_eth_tick_size_notice",
-        "bitstamp_api_status_semantics"
+        "bitstamp_api_status_semantics",
+        "bitstamp_statuspage_market_incidents"
       ],
       "status_intervals": []
     },
@@ -204,12 +217,14 @@
       "eligible_start_timestamp": null,
       "limit_only_matching_from_timestamp": null,
       "jurisdictional_notes": [
-        "US-specific 2021-2023 restrictions are not applied to the global market. Global market-wide matching history in 2024-2026 is not established."
+        "US-specific 2021-2023 restrictions are not applied to the global market. Global market-wide matching history in 2024-2026 is not established.",
+        "The official Statuspage incident extract records specific exchange-wide trading interruptions, but is not a continuous per-market market-order ledger and its returned history is not proven exhaustive."
       ],
       "source_ids": [
         "xrp_listing_notice",
         "xrp_us_halt_notice",
-        "xrp_us_resume_notice"
+        "xrp_us_resume_notice",
+        "bitstamp_statuspage_market_incidents"
       ],
       "status_intervals": []
     },
@@ -225,11 +240,13 @@
       "eligible_start_timestamp": null,
       "limit_only_matching_from_timestamp": null,
       "jurisdictional_notes": [
-        "Listing notice describes DOGE as launched and tradable, but not the exact market-order-enable timestamp or subsequent matching history."
+        "Listing notice describes DOGE as launched and tradable, but not the exact market-order-enable timestamp or subsequent matching history.",
+        "The official Statuspage incident extract records specific exchange-wide trading interruptions, but is not a continuous per-market market-order ledger and its returned history is not proven exhaustive."
       ],
       "source_ids": [
         "doge_listing_notice",
-        "bitstamp_api_status_semantics"
+        "bitstamp_api_status_semantics",
+        "bitstamp_statuspage_market_incidents"
       ],
       "status_intervals": []
     },
@@ -247,11 +264,13 @@
       "jurisdictional_notes": [
         "Limit-only matching began 2022-06-07 11:00 UTC; full order types were deferred until sufficient liquidity, with no exact enable timestamp in the located notice.",
         "Launch exclusions included US and Singapore.",
-        "Official listing schedule: post-only order entry began 2022-06-07 07:00 UTC; limit-only matching began 11:00 UTC. Full market-order enablement was deferred until sufficient liquidity and remains undated."
+        "Official listing schedule: post-only order entry began 2022-06-07 07:00 UTC; limit-only matching began 11:00 UTC. Full market-order enablement was deferred until sufficient liquidity and remains undated.",
+        "The official Statuspage incident extract records specific exchange-wide trading interruptions, but is not a continuous per-market market-order ledger and its returned history is not proven exhaustive."
       ],
       "source_ids": [
         "shib_listing_notice",
-        "shib_earlier_schedule_notice"
+        "shib_earlier_schedule_notice",
+        "bitstamp_statuspage_market_incidents"
       ],
       "status_intervals": []
     },
@@ -268,11 +287,13 @@
       "limit_only_matching_from_timestamp": null,
       "jurisdictional_notes": [
         "PEPE was not listed at the frozen V2 common start of 2024-01-01. The exact first full market-order timestamp is not established by the announcement.",
-        "Initial global listing excluded US and Singapore; US listing was announced separately in November 2024."
+        "Initial global listing excluded US and Singapore; US listing was announced separately in November 2024.",
+        "The official Statuspage incident extract records specific exchange-wide trading interruptions, but is not a continuous per-market market-order ledger and its returned history is not proven exhaustive."
       ],
       "source_ids": [
         "pepe_global_listing_notice",
-        "pepe_us_listing_notice"
+        "pepe_us_listing_notice",
+        "bitstamp_statuspage_market_incidents"
       ],
       "status_intervals": []
     },
@@ -290,11 +311,13 @@
       "jurisdictional_notes": [
         "Limit-only matching began 2022-08-23 11:00 UTC; full order types were deferred until sufficient liquidity, with no exact enable timestamp in the located notice.",
         "Initial global listing excluded Singapore; US availability was announced later.",
-        "Official listing schedule: post-only order entry began 2022-08-23 07:00 UTC; limit-only matching began 11:00 UTC. Full market-order enablement was deferred until sufficient liquidity and remains undated. The separate 2023 US-only halt is jurisdictional, not evidence of a global market halt."
+        "Official listing schedule: post-only order entry began 2022-08-23 07:00 UTC; limit-only matching began 11:00 UTC. Full market-order enablement was deferred until sufficient liquidity and remains undated. The separate 2023 US-only halt is jurisdictional, not evidence of a global market halt.",
+        "The official Statuspage incident extract records specific exchange-wide trading interruptions, but is not a continuous per-market market-order ledger and its returned history is not proven exhaustive."
       ],
       "source_ids": [
         "sol_listing_notice",
-        "pepe_us_listing_notice"
+        "pepe_us_listing_notice",
+        "bitstamp_statuspage_market_incidents"
       ],
       "status_intervals": []
     }
