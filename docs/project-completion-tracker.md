@@ -996,3 +996,12 @@ No proposed tracker weights were changed or approved by this update. Whole-proje
 - The availability-mask helper now reports that it builds a structural mask and does not itself authenticate evidence; it returns the source IDs rather than claiming evidence verification.
 - Exact PR #258 run #378 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46197497041) passed append-only trial-ledger verification and 162/162 offline tests on Python 3.11 and 162/162 on Python 3.13. Public-research job skipped.
 - PR #258 remains open/draft/unmerged. No market candles, datasets, backtests, PAPER orders or LIVE orders were produced. Profitability remains NOT ESTABLISHED; overall completion remains UNRATED.
+
+
+## 29 November 2026 — propagate status mask through all walk-forward replays
+
+- Extended the optional caller-supplied market-order availability mask through the full per-market walk-forward evaluation: strategy base-cost and 2×-cost results, buy-and-hold benchmarks, all 20 cost/participation sensitivity cases, and all 20 additive impact/participation sensitivity cases. The exact same full-history mask is mapped to each fold's candle segment; no stress replay silently falls back to an always-executable assumption.
+- Each backtest result records whether the mask was applied and the count of blocked execution opens. The market summary stores a SHA-256 of the Boolean mask values and labels source authentication as external to the mask helper.
+- Any masked evaluation automatically blocks the existing V2 promotion screen (`BLOCKED_STATISTICAL_EVIDENCE_INCOMPLETE`) because the current promotion contract does not bind accepted status-timeline evidence and independent attestations. The walk-forward status label explicitly says promotion is blocked. The no-mask frozen V2 path remains unchanged.
+- Exact PR #258 CI run #387 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46197857371) passed append-only trial-ledger verification and 165/165 offline tests on Python 3.11 and 165/165 on Python 3.13. Public-research job skipped.
+- No candles fetched, no dataset/backtest results produced from real market data, no PAPER/LIVE trading. PR #258 remains draft/unmerged; profitability is NOT ESTABLISHED and overall completion remains UNRATED.
