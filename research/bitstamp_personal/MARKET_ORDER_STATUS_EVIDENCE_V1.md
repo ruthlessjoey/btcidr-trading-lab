@@ -39,3 +39,8 @@ The research runner accepts the V1 mask only as an explicit optional argument an
 ## Additional evidence field validation
 
 Source publication dates are checked with calendar-date parsing after the `YYYY-MM-DD` shape check; impossible dates are rejected. Captured JSON must contain schema version 1 as an actual integer, not a Boolean that compares equal to integer 1. Negative tests cover both cases.
+
+
+## Market identity binding at the mask boundary
+
+Normalized status intervals now carry the verified `market_symbol` and exact `pair`. The availability mask requires these same values and an explicit status timeline digest, and rejects an interval list from another market. The runner then requires the structured mask object and validates its market identity, timeline digest syntax, candle count, start/end coverage and blocked-open index against the target dataset. This is an additional cross-market contamination guard; the mask builder still does not perform source authentication itself.
