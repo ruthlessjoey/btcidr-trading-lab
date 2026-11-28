@@ -23,10 +23,6 @@ from research_runner import (
     _epoch,
     main,
 )
-from market_order_availability import (
-    MarketOrderAvailabilityError,
-    build_market_order_availability_mask,
-)
 
 
 def candle(open_price="100", close_price="100", volume="10000", low_price=None):
@@ -658,6 +654,30 @@ class WalkForwardFoldTests(unittest.TestCase):
                 "BLOCKED_STATISTICAL_EVIDENCE_INCOMPLETE",
                 "ELIGIBLE_FOR_INDEPENDENT_HUMAN_REVIEW_NOT_PROVEN_PROFITABLE",
             })
+
+    def test_fold_backtest_maps_full_history_availability_mask_to_segment(self):
+        candles = [candle("100", "100") for _ in range(6)]
+        availability = [True, True, False, False, True, True]
+        result = _backtest_walk_forward_fold(
+            candles, 1, 4, [1, 0, 0], initial_target=1,
+            fee_bps=Decimal("0"), half_spread_bps=Decimal("0"),
+            slippage_bps=Decimal("0"),
+            execution_allowed_at_open=availability,
+        )
+        self.assertEqual(result["fill_count"], 2)
+        self.assertEqual(result["closed_cycles"], 1)
+        self.assertEqual(result["terminal_position_status"], "FLAT")
+        self.assertEqual(result["final_equity"], "10000.00")
+
+    def test_fold_backtest_rejects_mask_for_different_full_history_length(self):
+        candles = [candle() for _ in range(30)]
+        with self.assertRaisesRegex(ValueError, "full candle history"):
+            _backtest_walk_forward_fold(
+                candles, 10, 20, [0] * 10, initial_target=0,
+                fee_bps=Decimal("16"), half_spread_bps=Decimal("5"),
+                slippage_bps=Decimal("10"),
+                execution_allowed_at_open=[True] * 29,
+            )
 
     def test_fold_backtest_rejects_missing_liquidation_bar_or_bad_signal_count(self):
         candles = [candle() for _ in range(30)]
