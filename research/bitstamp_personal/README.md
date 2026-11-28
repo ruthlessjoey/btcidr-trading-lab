@@ -175,3 +175,12 @@ Exact PR #258 head CI run #346 passed 144 tests on Python 3.11 and 144 tests on 
 ### Exact documentation-head CI confirmation — 29 November 2026
 
 The latest PR #258 head after the README and historical-evidence note were updated is c8ec54f3f5c93335bf6374db9a967965c4f16c01. PR #258 PR-synchronization run #349 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46196567794) passed append-only registry verification and all offline test discovery: 144/144 on Python 3.11 and 144/144 on Python 3.13. The public-research job remained skipped. PR #258 remains open/draft/unmerged.
+
+
+## Future-version full market-order status timeline verifier V1
+
+A separate offline verifier, market_order_status_evidence.py, now defines a fail-closed evidence contract for a future research version whose historical status timelines contain both Enabled and Disabled intervals. It checks the frozen seven-market universe and pair identity; per-market first listing, matching and first market-order enable times; hourly eligible-start calculation; contiguous interval coverage through the frozen end; explicit SPOT trading/matching/instant-market-order state; official evidence type and host; bounded local source-capture files with SHA-256 and capture identity; approved personal noncommercial rights; and two distinct reviewers attesting to the same digest and each required review dimension.
+
+The expected digest is deliberately unset (EXPECTED_STATUS_TIMELINE_SHA256 = None) and no actual status-timeline manifest is committed. The module therefore fails closed by default. Its tests use synthetic fixtures only. The finite Statuspage incident extract remains insufficient to populate any real per-market continuous timeline. This verifier is not wired into frozen V2, does not approve existing status evidence, and does not enable data retrieval or trading.
+
+The market-order mask now labels its output as a structurally built mask, not a verified evidence result; it explicitly reports that source authentication is not performed by the mask module. The separate timeline verifier must succeed first. Exact PR #258 head CI run #378 passed 162/162 offline tests on Python 3.11 and 162/162 on Python 3.13; append-only ledger check passed; public-research job was skipped.
