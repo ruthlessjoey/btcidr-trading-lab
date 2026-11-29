@@ -235,3 +235,12 @@ Current PR #258 head `719d7d970ec516c4ee139509e580369d519308b5` passed run #469 
 ## New official Bitstamp historical market-state API research
 
 A separate API research note inspects the official GET /api/v2/markets/ and POST /api/v2/order_data/ contracts. /markets/ documents current trading and instant/market-order state fields, not historical transitions. /order_data/ documents historical public order events for WebSocket gap recovery via since_id/until_id, but the API docs do not establish retention, full-history coverage or any market-status transition events. Order events and absence of order events cannot prove venue availability. No endpoints were called. See BITSTAMP_HISTORICAL_MARKET_STATE_API_RESEARCH_2026-11-29.md.
+
+
+## Exact-head CI — pinned trust anchors and runner input hardening (29 November 2026)
+
+PR #258 current head `0041b2daad8f2ac8033ede9cfe90e851be469cbf` passed exact-head run #491 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46207009089): 193/193 offline tests on Python 3.11 and 193/193 on Python 3.13; append-only trial-ledger verification passed; public-research job skipped.
+
+Both evidence acceptance pins are now verifier-controlled: EXPECTED_STATUS_TIMELINE_SHA256 and EXPECTED_REVIEWER_REGISTRY_SHA256. The public verifier accepts neither as a caller argument. The production loader rejects if either pin is unset. Canonical Base64 is required for trusted Ed25519 public keys and reviewer signatures. Synthetic tests patch the constants only in-process.
+
+The per-market runner now rejects whitespace-only mask source IDs, Boolean/invalid coverage timestamps, Boolean interval counts, and Boolean or malformed blocked-open timestamp lists. These are additional checks at the structured mask boundary; the mask still does not authenticate the source itself and masked V2 promotion remains blocked.
