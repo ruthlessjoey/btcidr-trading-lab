@@ -55,3 +55,10 @@ The public-key registry is separate from the evidence manifest, has its own stri
 `EXPECTED_REVIEWER_REGISTRY_SHA256` remains `None`; no real reviewer registry, identities or public keys are committed. The loader and verifier therefore fail closed. The registry cannot be enabled until two independent reviewer identities are verified out-of-band, their public keys are approved, a canonical registry file is committed, and its hash is pinned through a reviewed code change. Throwaway keys used in tests are synthetic and must never be used for evidence acceptance.
 
 OpenSSL is a runtime requirement for Ed25519 verification. The tested GitHub Actions Ubuntu runner provides it; other execution environments must verify that `openssl pkeyutl` supports Ed25519 before using the future gate.
+
+
+## Production trust-root readiness checkpoint
+
+The public verifier reads the separately supplied trusted-key registry bytes but derives the expected registry digest only from verifier constant `EXPECTED_REVIEWER_REGISTRY_SHA256`. There is no caller parameter for this trust pin. The default loader also rejects operation while the constant is `None`, and a dedicated test covers this production-entrypoint behavior. Synthetic unit tests can temporarily set the module constant only within their test process.
+
+No real reviewer registry or public keys exist in the repository. This is intentionally not usable for evidence acceptance yet: real reviewer identities and keys must be authenticated out-of-band and approved before the exact registry digest is committed to the verifier constant. The current status-timeline digest is also unset.
