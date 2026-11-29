@@ -38,7 +38,15 @@ def _capture_bytes(source):
 
 
 def _interval(start, end, *, trading="Enabled", matching="Enabled",
-              market_orders="Enabled"):
+              market_orders="Enabled",
+              status_semantics_version="BITSTAMP_MARKETS_API_V2_PRE_2026_11_09_EXPLICIT"):
+    legacy_state_evidence = None
+    if status_semantics_version == "BITSTAMP_MARKETS_API_V2_PRE_2026_11_09_EXPLICIT":
+        legacy_state_evidence = {
+            "trading_source_ids": ["legacy-order-entry"],
+            "matching_source_ids": ["legacy-matching"],
+            "instant_and_market_orders_source_ids": ["legacy-market-orders"],
+        }
     return {
         "start_timestamp": start,
         "end_timestamp": end,
@@ -47,6 +55,9 @@ def _interval(start, end, *, trading="Enabled", matching="Enabled",
         "matching": matching,
         "instant_and_market_orders": market_orders,
         "source_ids": ["status-ledger"],
+        "status_semantics_version": status_semantics_version,
+        "semantics_source_ids": ["market-state-semantics"],
+        "legacy_state_evidence": legacy_state_evidence,
     }
 
 
@@ -94,6 +105,42 @@ def valid_manifest():
             "published_date": "2026-11-01",
             "claim": "Synthetic written personal noncommercial rights clarification fixture.",
             "snapshot_path": "evidence/source_captures/rights.json",
+            "snapshot_sha256": "0" * 64,
+        },
+        {
+            "source_id": "market-state-semantics",
+            "evidence_type": "MARKET_STATE_SEMANTICS",
+            "url": "https://www.bitstamp.net/api/",
+            "published_date": "2026-11-09",
+            "claim": "Official 2026-11-09 API changelog defines trading as order entry and adds a separate matching field; the entire UTC change date is treated as ambiguous for historical reconstruction.",
+            "snapshot_path": "evidence/source_captures/market-state-semantics.json",
+            "snapshot_sha256": "0" * 64,
+        },
+        {
+            "source_id": "legacy-order-entry",
+            "evidence_type": "LEGACY_ORDER_ENTRY_STATE",
+            "url": "https://status.bitstamp.net/synthetic-legacy-order-entry",
+            "published_date": "2026-11-01",
+            "claim": "Synthetic independent evidence explicitly establishing legacy historical order-entry state.",
+            "snapshot_path": "evidence/source_captures/legacy-order-entry.json",
+            "snapshot_sha256": "0" * 64,
+        },
+        {
+            "source_id": "legacy-matching",
+            "evidence_type": "LEGACY_MATCHING_STATE",
+            "url": "https://status.bitstamp.net/synthetic-legacy-matching",
+            "published_date": "2026-11-01",
+            "claim": "Synthetic independent evidence explicitly establishing legacy historical matching state.",
+            "snapshot_path": "evidence/source_captures/legacy-matching.json",
+            "snapshot_sha256": "0" * 64,
+        },
+        {
+            "source_id": "legacy-market-orders",
+            "evidence_type": "LEGACY_MARKET_ORDER_STATE",
+            "url": "https://status.bitstamp.net/synthetic-legacy-market-orders",
+            "published_date": "2026-11-01",
+            "claim": "Synthetic independent evidence explicitly establishing legacy historical instant and market order availability.",
+            "snapshot_path": "evidence/source_captures/legacy-market-orders.json",
             "snapshot_sha256": "0" * 64,
         },
     ]
@@ -223,6 +270,7 @@ def verify_fixture(
                         "reviewed_order_enable_times": True,
                         "reviewed_interval_coverage": True,
                         "reviewed_disabled_intervals": True,
+                        "reviewed_status_semantics": True,
                         "reviewed_data_rights": True,
                     }
                     for reviewer_id in ("reviewer-alpha", "reviewer-beta")
@@ -380,6 +428,50 @@ class MarketOrderStatusEvidenceTests(unittest.TestCase):
         shib = result["status_intervals_by_symbol"]["shibusd"]
         self.assertEqual(shib[1]["matching"], "Disabled")
         self.assertEqual(shib[1]["instant_and_market_orders"], "Disabled")
+
+    def test_legacy_status_requires_separate_explicit_evidence_for_each_state(self):
+        manifest = valid_manifest()
+        interval_row = manifest["markets"][0]["status_intervals"][0]
+        interval_row["legacy_state_evidence"]["matching_source_ids"] = ["legacy-order-entry"]
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "not LEGACY_MATCHING_STATE"):
+            verify_fixture(manifest)
+
+    def test_legacy_status_without_matching_evidence_cannot_be_reconstructed(self):
+        manifest = valid_manifest()
+        interval_row = manifest["markets"][0]["status_intervals"][0]
+        interval_row["legacy_state_evidence"] = None
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "separate explicit evidence"):
+            verify_fixture(manifest)
+
+    def test_legacy_status_interval_cannot_cross_ambiguous_change_date(self):
+        manifest = valid_manifest()
+        interval_row = manifest["markets"][0]["status_intervals"][0]
+        interval_row["end_timestamp"] = 1794182401
+        manifest["markets"][0]["status_intervals"][1]["start_timestamp"] = 1794182401
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "ambiguous 2026-11-09"):
+            verify_fixture(manifest)
+
+    def test_current_status_semantics_are_not_applied_before_november_10_utc(self):
+        manifest = valid_manifest()
+        interval_row = manifest["markets"][0]["status_intervals"][0]
+        interval_row["status_semantics_version"] = "BITSTAMP_MARKETS_API_V2_POST_2026_11_09"
+        interval_row["legacy_state_evidence"] = None
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "cannot be applied before"):
+            verify_fixture(manifest)
+
+    def test_semantics_version_requires_official_bitstamp_changelog_source(self):
+        manifest = valid_manifest()
+        interval_row = manifest["markets"][0]["status_intervals"][0]
+        interval_row["semantics_source_ids"] = ["status-ledger"]
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "not MARKET_STATE_SEMANTICS"):
+            verify_fixture(manifest)
+
+    def test_each_reviewer_must_attest_status_semantics_interpretation(self):
+        manifest = valid_manifest()
+        verify_fixture(manifest)
+        manifest["independent_review"]["reviewers"][0]["reviewed_status_semantics"] = False
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "reviewed_status_semantics"):
+            verify_fixture(manifest)
 
     def test_verified_timeline_can_feed_the_market_order_mask(self):
         result = verify_fixture(valid_manifest())
