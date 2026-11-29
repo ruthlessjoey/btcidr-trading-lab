@@ -50,10 +50,26 @@ PAIR_BY_SYMBOL = {
 FROZEN_START_TIMESTAMP = 1704067200
 FROZEN_END_TIMESTAMP = 1793491200
 INTERVAL_SECONDS = 3600
+# Bitstamp's 2026-11-09 changelog date has no documented effective timestamp.
+# Treat the entire UTC date as ambiguous: old semantics may end before it;
+# new semantics may begin only after it has fully elapsed.
+LEGACY_SEMANTICS_VERSION = "BITSTAMP_MARKETS_API_V2_PRE_2026_11_09_EXPLICIT"
+CURRENT_SEMANTICS_VERSION = "BITSTAMP_MARKETS_API_V2_POST_2026_11_09"
+LEGACY_SEMANTICS_END_EXCLUSIVE = 1794182400  # 2026-11-09T00:00:00Z
+CURRENT_SEMANTICS_START_INCLUSIVE = 1794268800  # 2026-11-10T00:00:00Z
+LEGACY_STATE_EVIDENCE_FIELDS = {
+    "trading_source_ids",
+    "matching_source_ids",
+    "instant_and_market_orders_source_ids",
+}
 OFFICIAL_HOSTS_BY_TYPE = {
     "LISTING_NOTICE": frozenset({"blog.bitstamp.net"}),
     "MARKET_STATUS_LEDGER": frozenset({"status.bitstamp.net", "www.bitstamp.net"}),
     "DATA_RIGHTS": frozenset({"www.bitstamp.net"}),
+    "MARKET_STATE_SEMANTICS": frozenset({"www.bitstamp.net"}),
+    "LEGACY_ORDER_ENTRY_STATE": frozenset({"status.bitstamp.net", "www.bitstamp.net"}),
+    "LEGACY_MATCHING_STATE": frozenset({"status.bitstamp.net", "www.bitstamp.net"}),
+    "LEGACY_MARKET_ORDER_STATE": frozenset({"status.bitstamp.net", "www.bitstamp.net"}),
 }
 _HASH = re.compile(r"^[0-9a-f]{64}$")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -339,6 +355,7 @@ def _review_attestation_message(digest: str, reviewer: dict[str, Any]) -> bytes:
             "reviewed_order_enable_times": reviewer["reviewed_order_enable_times"],
             "reviewed_interval_coverage": reviewer["reviewed_interval_coverage"],
             "reviewed_disabled_intervals": reviewer["reviewed_disabled_intervals"],
+            "reviewed_status_semantics": reviewer["reviewed_status_semantics"],
             "reviewed_data_rights": reviewer["reviewed_data_rights"],
         },
         "evidence_digest": digest,
@@ -534,7 +551,8 @@ def _verify_review(
         "reviewer_id", "status", "reviewed_evidence_sha256",
         "reviewed_market_identity", "reviewed_order_enable_times",
         "reviewed_interval_coverage", "reviewed_disabled_intervals",
-        "reviewed_data_rights", "signature_ed25519_b64",
+        "reviewed_status_semantics", "reviewed_data_rights",
+        "signature_ed25519_b64",
     }
     openssl_verified = []
     for index, reviewer in enumerate(reviewers):
@@ -572,7 +590,7 @@ def _verify_review(
         for flag in (
             "reviewed_market_identity", "reviewed_order_enable_times",
             "reviewed_interval_coverage", "reviewed_disabled_intervals",
-            "reviewed_data_rights",
+            "reviewed_status_semantics", "reviewed_data_rights",
         ):
             if reviewer[flag] is not True:
                 raise MarketOrderStatusEvidenceError(
@@ -697,6 +715,8 @@ def _verify_market(
     required_interval_fields = {
         "start_timestamp", "end_timestamp", "market_type", "trading",
         "matching", "instant_and_market_orders", "source_ids",
+        "status_semantics_version", "semantics_source_ids",
+        "legacy_state_evidence",
     }
     cursor = eligible
     normalized = []
@@ -724,6 +744,62 @@ def _verify_market(
         if interval["market_type"] != "SPOT":
             raise MarketOrderStatusEvidenceError(
                 f"{symbol} status interval {interval_index} is not SPOT"
+            )
+        semantics_version = interval["status_semantics_version"]
+        if not isinstance(semantics_version, str):
+            raise MarketOrderStatusEvidenceError(
+                f"{symbol} status interval {interval_index} has no status semantics version"
+            )
+        _referenced_sources(
+            interval["semantics_source_ids"], sources,
+            f"{symbol}.status_intervals[{interval_index}].semantics_source_ids",
+            "MARKET_STATE_SEMANTICS",
+        )
+        if semantics_version == LEGACY_SEMANTICS_VERSION:
+            if end > LEGACY_SEMANTICS_END_EXCLUSIVE:
+                raise MarketOrderStatusEvidenceError(
+                    f"{symbol} legacy status interval intersects the ambiguous 2026-11-09 semantics-change date"
+                )
+            legacy_evidence = interval["legacy_state_evidence"]
+            if (
+                not isinstance(legacy_evidence, dict)
+                or set(legacy_evidence) != LEGACY_STATE_EVIDENCE_FIELDS
+            ):
+                raise MarketOrderStatusEvidenceError(
+                    f"{symbol} legacy interval must provide separate explicit evidence for all three market states"
+                )
+            _referenced_sources(
+                legacy_evidence["trading_source_ids"], sources,
+                f"{symbol}.status_intervals[{interval_index}].legacy_state_evidence.trading_source_ids",
+                "LEGACY_ORDER_ENTRY_STATE",
+            )
+            _referenced_sources(
+                legacy_evidence["matching_source_ids"], sources,
+                f"{symbol}.status_intervals[{interval_index}].legacy_state_evidence.matching_source_ids",
+                "LEGACY_MATCHING_STATE",
+            )
+            _referenced_sources(
+                legacy_evidence["instant_and_market_orders_source_ids"], sources,
+                f"{symbol}.status_intervals[{interval_index}].legacy_state_evidence.instant_and_market_orders_source_ids",
+                "LEGACY_MARKET_ORDER_STATE",
+            )
+            normalized_legacy_evidence = {
+                key: list(legacy_evidence[key])
+                for key in sorted(LEGACY_STATE_EVIDENCE_FIELDS)
+            }
+        elif semantics_version == CURRENT_SEMANTICS_VERSION:
+            if start < CURRENT_SEMANTICS_START_INCLUSIVE:
+                raise MarketOrderStatusEvidenceError(
+                    f"{symbol} current status semantics cannot be applied before 2026-11-10T00:00:00Z"
+                )
+            if interval["legacy_state_evidence"] is not None:
+                raise MarketOrderStatusEvidenceError(
+                    f"{symbol} current semantics interval must not include legacy reconstruction evidence"
+                )
+            normalized_legacy_evidence = None
+        else:
+            raise MarketOrderStatusEvidenceError(
+                f"{symbol} status interval {interval_index} has an unknown semantics version"
             )
         states = {}
         for field in ("trading", "matching", "instant_and_market_orders"):
@@ -758,6 +834,9 @@ def _verify_market(
             "matching": states["matching"],
             "instant_and_market_orders": states["instant_and_market_orders"],
             "source_ids": list(interval["source_ids"]),
+            "status_semantics_version": semantics_version,
+            "semantics_source_ids": list(interval["semantics_source_ids"]),
+            "legacy_state_evidence": normalized_legacy_evidence,
         })
         cursor = end
 
