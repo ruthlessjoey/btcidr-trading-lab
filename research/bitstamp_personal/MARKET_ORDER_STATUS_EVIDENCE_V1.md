@@ -67,3 +67,10 @@ No real reviewer registry or public keys exist in the repository. This is intent
 ## Verified production-loader fail-closed behavior
 
 The production loader-level test creates a candidate manifest file but leaves `EXPECTED_REVIEWER_REGISTRY_SHA256` unset. Loading is rejected before a status timeline can be accepted. The verifier also has no public parameter for the expected trust-registry hash: it reads the value only from the module constant. Unit tests temporarily patch the constant in process only, using throwaway keys that are never committed. The same suite tests that missing OpenSSL and noncanonical trust-registry JSON fail closed.
+
+
+## Verifier-owned digest pins and canonical cryptographic encodings
+
+The expected status-timeline evidence hash and expected trusted-reviewer-registry hash are both module constants. The public verify function has no argument to choose either expected digest. The production loader requires the reviewer-registry pin and then invokes the verifier, which independently requires the status-manifest pin. Both constants remain None. A loader-level regression test proves failure when the registry pin is unset and another proves failure when only the registry pin is temporarily present while the status pin is unset.
+
+Trusted Ed25519 public-key Base64 and detached signature Base64 must be canonical: strict decode followed by Base64 re-encoding must reproduce the exact input string. Noncanonical encodings that decode to the same bytes are rejected. Both new negative cases pass under CI.
