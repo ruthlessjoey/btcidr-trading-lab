@@ -156,3 +156,12 @@ See BITSTAMP_HISTORICAL_MARKET_STATE_API_RESEARCH_2026-11-29.md. No API endpoint
 See BITSTAMP_HISTORICAL_MARKET_STATE_API_RESEARCH_2026-11-29.md for the official Bitstamp /markets and /order_data API documentation findings. Neither documented surface establishes a complete historical market-status timeline; no endpoint was called.
 
 PR #258 current head `0041b2daad8f2ac8033ede9cfe90e851be469cbf` passed run #491 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46207009089): 193/193 on Python 3.11 and 193/193 on Python 3.13; append-only registry PASS; public-research SKIPPED.
+
+
+## 2026-11-09 semantics change requires versioning of historical states
+
+The official Bitstamp API changelog entry dated 2026-11-09 says GET /api/v2/markets/ gained `matching` and `trading` now reports order entry. Under current docs, no matching means trading Enabled / matching Disabled, with instant and market orders rejected. Before that change, `trading` was Disabled during no-matching trade halts as well as full halts. Therefore a historical single `trading=Disabled` value is ambiguous and cannot be used to infer matching or market-order state. This matters to the frozen window ending 2026-11-01, which is entirely pre-change.
+
+The future V1 verifier now requires `status_semantics_version`, an official market-state semantics source, and three separate field-specific source references for each legacy interval (order entry, matching, instant/market orders). Reviewers sign the `reviewed_status_semantics` flag. The full 9 November UTC date is conservatively blocked due to the absent exact rollout time; post-change semantics start no earlier than 2026-11-10T00:00Z. Missing state evidence is never inferred. See `BITSTAMP_MARKET_STATE_SEMANTICS_CHANGE_2026-11-09.md`.
+
+PR #258 exact-head run #517 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46207722813) passed 206/206 tests on Python 3.11 and 206/206 on Python 3.13; append-only registry PASS; public research SKIPPED.
