@@ -11,6 +11,15 @@ from typing import Any
 
 INTERVAL_SECONDS = 3600
 MAX_UNIX_TIMESTAMP = 253402300799
+LEGACY_SEMANTICS_VERSION = "BITSTAMP_MARKETS_API_V2_PRE_2026_11_09_EXPLICIT"
+CURRENT_SEMANTICS_VERSION = "BITSTAMP_MARKETS_API_V2_POST_2026_11_09"
+LEGACY_SEMANTICS_END_EXCLUSIVE = 1794182400
+CURRENT_SEMANTICS_START_INCLUSIVE = 1794268800
+LEGACY_STATE_EVIDENCE_FIELDS = {
+    "trading_source_ids",
+    "matching_source_ids",
+    "instant_and_market_orders_source_ids",
+}
 MAX_SOURCE_IDS_PER_INTERVAL = 32
 MAX_SOURCE_ID_LENGTH = 128
 _MARKET_PAIRS = {
@@ -99,7 +108,8 @@ def build_market_order_availability_mask(
     required = {
         "market_symbol", "pair", "start_timestamp", "end_timestamp",
         "market_type", "trading", "matching", "instant_and_market_orders",
-        "source_ids",
+        "source_ids", "status_semantics_version", "semantics_source_ids",
+        "legacy_state_evidence",
     }
     cursor: int | None = None
     timeline_start: int | None = None
@@ -139,6 +149,61 @@ def build_market_order_availability_mask(
             raise MarketOrderAvailabilityError(
                 "only SPOT status intervals are supported"
             )
+        semantics_version = interval["status_semantics_version"]
+        if not isinstance(semantics_version, str):
+            raise MarketOrderAvailabilityError(
+                f"interval {index} has no status semantics version"
+            )
+        semantics_source_ids = interval["semantics_source_ids"]
+        if (
+            not isinstance(semantics_source_ids, list)
+            or not semantics_source_ids
+            or len(semantics_source_ids) > MAX_SOURCE_IDS_PER_INTERVAL
+            or any(not isinstance(source_id, str) or not source_id.strip()
+                   or len(source_id) > MAX_SOURCE_ID_LENGTH
+                   for source_id in semantics_source_ids)
+            or len(set(semantics_source_ids)) != len(semantics_source_ids)
+        ):
+            raise MarketOrderAvailabilityError(
+                f"interval {index} semantics source IDs are invalid"
+            )
+        legacy_evidence = interval["legacy_state_evidence"]
+        if semantics_version == LEGACY_SEMANTICS_VERSION:
+            if end > LEGACY_SEMANTICS_END_EXCLUSIVE:
+                raise MarketOrderAvailabilityError(
+                    "legacy status interval intersects the ambiguous 2026-11-09 semantics-change date"
+                )
+            if not isinstance(legacy_evidence, dict) or set(legacy_evidence) != LEGACY_STATE_EVIDENCE_FIELDS:
+                raise MarketOrderAvailabilityError(
+                    "legacy interval needs separate explicit evidence for each market state"
+                )
+            for field in LEGACY_STATE_EVIDENCE_FIELDS:
+                evidence_ids = legacy_evidence[field]
+                if (
+                    not isinstance(evidence_ids, list)
+                    or not evidence_ids
+                    or len(evidence_ids) > MAX_SOURCE_IDS_PER_INTERVAL
+                    or any(not isinstance(source_id, str) or not source_id.strip()
+                           or len(source_id) > MAX_SOURCE_ID_LENGTH
+                           for source_id in evidence_ids)
+                    or len(set(evidence_ids)) != len(evidence_ids)
+                ):
+                    raise MarketOrderAvailabilityError(
+                        f"legacy interval {field} is invalid"
+                    )
+        elif semantics_version == CURRENT_SEMANTICS_VERSION:
+            if start < CURRENT_SEMANTICS_START_INCLUSIVE:
+                raise MarketOrderAvailabilityError(
+                    "current status semantics cannot be used before 2026-11-10T00:00:00Z"
+                )
+            if legacy_evidence is not None:
+                raise MarketOrderAvailabilityError(
+                    "current semantics interval must not include legacy state reconstruction evidence"
+                )
+        else:
+            raise MarketOrderAvailabilityError(
+                f"interval {index} has an unknown status semantics version"
+            )
         states = {}
         for field in ("trading", "matching", "instant_and_market_orders"):
             state = interval[field]
@@ -174,6 +239,9 @@ def build_market_order_availability_mask(
             "trading": interval["trading"],
             "matching": interval["matching"],
             "instant_and_market_orders": interval["instant_and_market_orders"],
+            "status_semantics_version": semantics_version,
+            "semantics_source_ids": list(semantics_source_ids),
+            "legacy_state_evidence": legacy_evidence,
         })
         cursor = end
 
@@ -223,6 +291,9 @@ def build_market_order_availability_mask(
         "status_evidence_source_ids": evidence_source_ids,
         "candle_count": len(candles),
         "status_interval_count": len(normalized),
+        "status_semantics_versions": sorted({
+            interval["status_semantics_version"] for interval in normalized
+        }),
         "coverage_start_timestamp": opens[0],
         "coverage_end_timestamp": previous_close,
         "execution_allowed_at_open": availability,
