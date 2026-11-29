@@ -733,29 +733,46 @@ def evaluate_market(
         source_ids = execution_availability_mask["status_evidence_source_ids"]
         if (not isinstance(source_ids, list) or not source_ids
                 or len(source_ids) > 32
-                or any(not isinstance(source_id, str) or not source_id or len(source_id) > 128
-                       for source_id in source_ids)
+                or any(not isinstance(source_id, str) or not source_id.strip()
+                       or len(source_id) > 128 for source_id in source_ids)
                 or len(set(source_ids)) != len(source_ids)):
             raise ValueError("execution availability mask source IDs are invalid")
         if (type(execution_availability_mask["candle_count"]) is not int
                 or execution_availability_mask["candle_count"] != len(candles)
                 or type(execution_availability_mask["status_interval_count"]) is not int
-                or execution_availability_mask["status_interval_count"] < 1):
+                or not 1 <= execution_availability_mask["status_interval_count"] <= 100000):
             raise ValueError("execution availability mask counts do not match dataset")
-        if (execution_availability_mask["coverage_start_timestamp"] != dataset["first_open_timestamp"]
-                or execution_availability_mask["coverage_end_timestamp"] != dataset["last_close_timestamp"]):
+        coverage_start = execution_availability_mask["coverage_start_timestamp"]
+        coverage_end = execution_availability_mask["coverage_end_timestamp"]
+        if (type(coverage_start) is not int or type(coverage_end) is not int
+                or not 0 <= coverage_start <= 253402300799
+                or not 0 <= coverage_end <= 253402300799):
+            raise ValueError("execution availability mask coverage timestamps are invalid")
+        if (coverage_start != dataset["first_open_timestamp"]
+                or coverage_end != dataset["last_close_timestamp"]):
             raise ValueError("execution availability mask coverage does not match dataset window")
         execution_allowed_at_open = execution_availability_mask["execution_allowed_at_open"]
         if (not isinstance(execution_allowed_at_open, list)
                 or len(execution_allowed_at_open) != len(candles)
                 or any(type(allowed) is not bool for allowed in execution_allowed_at_open)):
             raise ValueError("execution availability mask must contain exact booleans for the full market history")
+        candle_open_timestamps = [candle["open_timestamp"] for candle in candles]
+        if any(
+            type(timestamp) is not int or not 0 <= timestamp <= 253402300799
+            for timestamp in candle_open_timestamps
+        ):
+            raise ValueError("dataset candle open timestamps are invalid")
         expected_blocked = [
-            candle["open_timestamp"]
-            for candle, allowed in zip(candles, execution_allowed_at_open)
+            timestamp
+            for timestamp, allowed in zip(candle_open_timestamps, execution_allowed_at_open)
             if not allowed
         ]
-        if execution_availability_mask["blocked_open_timestamps"] != expected_blocked:
+        blocked_timestamps = execution_availability_mask["blocked_open_timestamps"]
+        if (not isinstance(blocked_timestamps, list)
+                or any(type(timestamp) is not int
+                       or not 0 <= timestamp <= 253402300799
+                       for timestamp in blocked_timestamps)
+                or blocked_timestamps != expected_blocked):
             raise ValueError("execution availability mask blocked-open index does not match candle data")
         execution_mask_sha256 = hashlib.sha256(
             json.dumps(execution_allowed_at_open, separators=(",", ":")).encode("ascii")
