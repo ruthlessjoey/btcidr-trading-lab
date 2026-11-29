@@ -179,7 +179,8 @@ def valid_manifest():
             "eligible_start_timestamp": eligible,
             "coverage_end_timestamp": FROZEN_END_TIMESTAMP,
             "listing_source_ids": ["listing"],
-            "market_order_source_ids": ["status-ledger"],
+            "first_matching_source_ids": ["legacy-matching"],
+            "market_order_source_ids": ["legacy-market-orders"],
             "status_intervals": intervals,
         })
     manifest = {
@@ -729,6 +730,18 @@ class MarketOrderStatusEvidenceTests(unittest.TestCase):
         manifest = valid_manifest()
         manifest["markets"][0]["first_listing_timestamp"] = 253402300800
         with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "supported Unix timestamp"):
+            verify_fixture(manifest)
+
+    def test_first_matching_timestamp_requires_matching_specific_evidence_type(self):
+        manifest = valid_manifest()
+        manifest["markets"][0]["first_matching_source_ids"] = ["legacy-order-entry"]
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "not LEGACY_MATCHING_STATE"):
+            verify_fixture(manifest)
+
+    def test_first_market_order_timestamp_requires_market_order_specific_evidence_type(self):
+        manifest = valid_manifest()
+        manifest["markets"][0]["market_order_source_ids"] = ["legacy-matching"]
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "not LEGACY_MARKET_ORDER_STATE"):
             verify_fixture(manifest)
 
     def test_market_order_enable_time_must_map_to_eligible_hour(self):
