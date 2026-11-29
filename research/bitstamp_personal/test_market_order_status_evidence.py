@@ -143,6 +143,7 @@ def verify_fixture(
     manifest, *, update_review=True, corrupt_source_id=None,
     omit_source_id=None, expected_override=None,
     capture_claim_mismatch_source_id=None,
+    capture_schema_boolean_source_id=None,
     tamper_signature_for=None, omit_signature_for=None,
     omit_registry_reviewer=None, same_key_for_second=False,
     expected_registry_override=None,
@@ -162,9 +163,15 @@ def verify_fixture(
                 if source["source_id"] != omit_source_id:
                     target.parent.mkdir(parents=True, exist_ok=True)
                     capture = _capture_bytes(source)
-                    if source["source_id"] == capture_claim_mismatch_source_id:
+                    if (
+                        source["source_id"] == capture_claim_mismatch_source_id
+                        or source["source_id"] == capture_schema_boolean_source_id
+                    ):
                         capture_payload = json.loads(capture.decode("utf-8"))
-                        capture_payload["claim"] = "Different claim from manifest"
+                        if source["source_id"] == capture_claim_mismatch_source_id:
+                            capture_payload["claim"] = "Different claim from manifest"
+                        if source["source_id"] == capture_schema_boolean_source_id:
+                            capture_payload["capture_schema_version"] = True
                         capture = json.dumps(
                             capture_payload, sort_keys=True, separators=(",", ":"),
                             ensure_ascii=False,
@@ -174,6 +181,7 @@ def verify_fixture(
                     if (
                         source.get("snapshot_sha256") == "0" * 64
                         or source["source_id"] == capture_claim_mismatch_source_id
+                        or source["source_id"] == capture_schema_boolean_source_id
                     ):
                         source["snapshot_sha256"] = hashlib.sha256(capture).hexdigest()
         digest = evidence_payload_sha256(manifest)
@@ -206,8 +214,11 @@ def verify_fixture(
         private_keys = {}
         for index, reviewer in enumerate(reviewers):
             reviewer_id = reviewer["reviewer_id"]
-            if same_key_for_second and index == 1:
+            if reviewer_id in private_keys:
+                private_key = private_keys[reviewer_id]
+            elif same_key_for_second and index == 1:
                 private_key = private_keys[reviewers[0]["reviewer_id"]]
+                private_keys[reviewer_id] = private_key
             else:
                 private_key = root / f"{reviewer_id}-{index}.private.pem"
                 subprocess.run(
@@ -225,11 +236,12 @@ def verify_fixture(
                 stderr=subprocess.PIPE, check=True, timeout=5,
             )
             public_der = public_der_path.read_bytes()
-            registry_reviewers.append({
-                "reviewer_id": reviewer_id,
-                "status": "ACTIVE",
-                "public_key_ed25519_der_b64": base64.b64encode(public_der).decode("ascii"),
-            })
+            if reviewer_id not in {row["reviewer_id"] for row in registry_reviewers}:
+                registry_reviewers.append({
+                    "reviewer_id": reviewer_id,
+                    "status": "ACTIVE",
+                    "public_key_ed25519_der_b64": base64.b64encode(public_der).decode("ascii"),
+                })
             message_path = root / f"{reviewer_id}-{index}.message.bin"
             signature_path = root / f"{reviewer_id}-{index}.signature.bin"
             message_path.write_bytes(_review_attestation_message(digest, reviewer))
@@ -250,8 +262,9 @@ def verify_fixture(
             "schema_version": 1,
             "registry_id": "BITSTAMP_SPOT_REVIEWER_TRUST_ROOT_V1",
             "reviewers": [
-                row for row in registry_reviewers
-                if row["reviewer_id"] != omit_registry_reviewer
+                ({**row, "reviewer_id": "reviewer-gamma"}
+                 if row["reviewer_id"] == omit_registry_reviewer else row)
+                for row in registry_reviewers
             ],
         }
         registry_raw = json.dumps(
@@ -356,7 +369,7 @@ class MarketOrderStatusEvidenceTests(unittest.TestCase):
             verify_fixture(valid_manifest(), expected_registry_override="0" * 64)
 
     def test_two_reviewer_ids_cannot_share_one_public_key(self):
-        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "distinct trusted public keys"):
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "duplicate Ed25519 public keys"):
             verify_fixture(valid_manifest(), same_key_for_second=True)
 
     def test_every_reviewer_must_attest_disabled_interval_review(self):
@@ -424,42 +437,11 @@ class MarketOrderStatusEvidenceTests(unittest.TestCase):
             verify_fixture(manifest)
 
     def test_boolean_capture_schema_version_cannot_equal_integer_one(self):
-        manifest = valid_manifest()
-        # The fixture verifier creates captures; mutate the generated capture
-        # while preserving a self-consistent snapshot hash to exercise schema typing.
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            for source in manifest["source_evidence"]:
-                target = root / source["snapshot_path"]
-                target.parent.mkdir(parents=True, exist_ok=True)
-                capture = json.loads(_capture_bytes(source).decode("utf-8"))
-                if source["source_id"] == "status-ledger":
-                    capture["capture_schema_version"] = True
-                payload = json.dumps(
-                    capture, sort_keys=True, separators=(",", ":"), ensure_ascii=False
-                ).encode("utf-8")
-                target.write_bytes(payload)
-                source["snapshot_sha256"] = hashlib.sha256(payload).hexdigest()
-            digest = evidence_payload_sha256(manifest)
-            reviewers = []
-            for reviewer_id in ("reviewer-alpha", "reviewer-beta"):
-                reviewers.append({
-                    "reviewer_id": reviewer_id, "status": "ACCEPTED",
-                    "reviewed_evidence_sha256": digest,
-                    "reviewed_market_identity": True,
-                    "reviewed_order_enable_times": True,
-                    "reviewed_interval_coverage": True,
-                    "reviewed_disabled_intervals": True,
-                    "reviewed_data_rights": True,
-                })
-            manifest["independent_review"] = {"status": "ACCEPTED", "reviewers": reviewers}
-            raw = json.dumps(
-                manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False
-            ).encode("utf-8")
-            with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "capture identity does not match"):
-                verify_market_order_status_timeline(
-                    raw, expected_sha256=digest, snapshot_root=root
-                )
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "capture identity does not match"):
+            verify_fixture(
+                valid_manifest(),
+                capture_schema_boolean_source_id="status-ledger",
+            )
 
     def test_capture_claim_must_match_the_manifest_record(self):
         with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "capture identity does not match"):
