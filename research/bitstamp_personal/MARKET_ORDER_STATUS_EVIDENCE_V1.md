@@ -74,3 +74,10 @@ The production loader-level test creates a candidate manifest file but leaves `E
 The expected status-timeline evidence hash and expected trusted-reviewer-registry hash are both module constants. The public verify function has no argument to choose either expected digest. The production loader requires the reviewer-registry pin and then invokes the verifier, which independently requires the status-manifest pin. Both constants remain None. A loader-level regression test proves failure when the registry pin is unset and another proves failure when only the registry pin is temporarily present while the status pin is unset.
 
 Trusted Ed25519 public-key Base64 and detached signature Base64 must be canonical: strict decode followed by Base64 re-encoding must reproduce the exact input string. Noncanonical encodings that decode to the same bytes are rejected. Both new negative cases pass under CI.
+
+
+## Temporal semantics version is required for every status interval
+
+The Bitstamp API docs changelog dated 2026-11-09 changed `trading` to mean order entry and added a separate `matching` field. The previous `trading` field semantics could not distinguish a no-matching halt from a full trade halt. Every timeline interval must now cite a status_semantics_version and an official semantics source. Legacy intervals require three different, independently sourced state references: order entry, matching and instant/market-order availability. Each has a dedicated evidence type; no field can be reconstructed from the old trading value alone. Reviewers cryptographically attest to reviewed_status_semantics.
+
+Because the official changelog gives no rollout time, the full 2026-11-09 UTC date is blocked: legacy intervals must end at/before 2026-11-09T00:00:00Z, while post-change intervals may begin at/after 2026-11-10T00:00:00Z. Any interval touching that date fails closed. The fixed V1 window ends 2026-11-01 and therefore requires the legacy explicit evidence version for every interval.
