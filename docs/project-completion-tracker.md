@@ -1094,3 +1094,13 @@ No proposed tracker weights were changed or approved by this update. Whole-proje
 - Official Bitstamp API research note documents GET /api/v2/markets current-state fields and POST /api/v2/order_data historical order events. It confirms these documentation pages do not establish a complete historical market-status transition ledger or retention range; no API calls were made.
 - Exact PR #258 head `0041b2daad8f2ac8033ede9cfe90e851be469cbf`; exact-head run #491 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46207009089) passed **193/193 on Python 3.11 and 193/193 on Python 3.13**, append-only ledger PASS, public-research SKIPPED.
 - PR #258 remains OPEN/DRAFT/UNMERGED. Rights NOT VERIFIED; all seven continuous market histories INCOMPLETE; no candles/backtest/orders. Profitability NOT ESTABLISHED; PAPER/LIVE disabled; overall completion UNRATED.
+
+
+## 29 November 2026 — version Bitstamp state semantics across the 2026-11-09 API change
+
+- Official Bitstamp API docs changelog 2026-11-09: GET /api/v2/markets/ now returns a distinct `matching` field; `trading` now means order entry. During no-matching halt current semantics are trading Enabled / matching Disabled; instant/market orders rejected. Before this change the old trading field was Disabled during both no-matching and full halts, so it cannot distinguish those states.
+- The future status timeline verifier and standalone mask now require per-interval `status_semantics_version`, official semantics source IDs, and explicit evidence for legacy order-entry, matching and instant/market-order states. The three legacy state claims use separate evidence types. The Ed25519 signed reviewer attestation includes `reviewed_status_semantics`.
+- Because the changelog gives a date but no exact rollout time, the whole 2026-11-09 UTC date is treated as ambiguous. Legacy intervals end no later than 2026-11-09T00:00:00Z; post-change semantics begin no earlier than 2026-11-10T00:00:00Z. The frozen research window ends 2026-11-01; all of it requires the legacy explicit evidence version.
+- Mask outputs now preserve all generic, semantics and field-specific legacy evidence source IDs and expose `status_semantics_versions`; the runner validates and records these versions.
+- Exact PR #258 run #517 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46207722813) passed **206/206 tests on Python 3.11 and 206/206 on Python 3.13**, append-only registry PASS, public-research SKIPPED.
+- PR #258 remains OPEN/DRAFT/UNMERGED. Rights NOT VERIFIED; seven continuous status histories INCOMPLETE. No candles/backtest. Profitability NOT ESTABLISHED; PAPER/LIVE disabled; completion UNRATED.
