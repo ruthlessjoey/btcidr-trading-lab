@@ -149,3 +149,10 @@ PR #258 head `719d7d970ec516c4ee139509e580369d519308b5` passed workflow run #469
 The official API docs now inspected for this question describe GET /api/v2/markets/ as a current market list exposing trading, instant_and_market_orders, and market_type fields; no historical state timeline is described. The same docs describe POST /api/v2/order_data/ as historical public order events for WebSocket gap recovery, with inclusive since_id and exclusive until_id; omitted since_id defaults to 24 hours before until_id, and omitted until_id defaults to now. The response sample contains orderbook order events and order timestamps, not an explicit market-status transition schema. Retention, arbitrary archive coverage and market-state event support are undocumented. Error codes 500.010, 500.011 and 500.012 describe instant trading disabled, market trading disabled, and matching blocked, but provide no historical observations.
 
 See BITSTAMP_HISTORICAL_MARKET_STATE_API_RESEARCH_2026-11-29.md. No API endpoint was called. The official docs are a lead for a written support/export request; no status timeline is inferred from order events.
+
+
+## API research and exact-head verifier test confirmation
+
+See BITSTAMP_HISTORICAL_MARKET_STATE_API_RESEARCH_2026-11-29.md for the official Bitstamp /markets and /order_data API documentation findings. Neither documented surface establishes a complete historical market-status timeline; no endpoint was called.
+
+PR #258 current head `0041b2daad8f2ac8033ede9cfe90e851be469cbf` passed run #491 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46207009089): 193/193 on Python 3.11 and 193/193 on Python 3.13; append-only registry PASS; public-research SKIPPED.
