@@ -121,3 +121,12 @@ Added a separate offline verifier for complete per-market status timelines that 
 The expected evidence digest is intentionally unpinned and no actual manifest or status data is supplied. The new verifier is a future-version contract only; synthetic unit fixtures do not attest to any Bitstamp market. The V2 point-in-time gate and current research runner are unchanged and continue to block public candle requests. The availability mask output itself now explicitly says it does not authenticate source evidence and must not be treated as verified without the separate verifier.
 
 PR #258 exact-head run #378 passed append-only registry verification and 162/162 offline tests on Python 3.11 and 162/162 on Python 3.13. Public-research job skipped.
+
+
+## Independent reviewer cryptographic trust-root correction (29 November 2026)
+
+The future status-timeline verifier now rejects unsigned reviewer names/checkboxes. Each reviewer signs a canonical, domain-separated message binding their reviewer ID, the exact evidence digest, ACCEPTED status and all required review dimensions with Ed25519. Signatures are verified by OpenSSL `pkeyutl`. Two reviewer IDs must resolve to distinct trusted public-key fingerprints.
+
+Trusted public keys are stored separately from the evidence manifest in a canonical `TRUSTED_REVIEWERS_V1.json` trust registry. Its SHA-256 is compared against verifier constant `EXPECTED_REVIEWER_REGISTRY_SHA256`; the public verifier no longer accepts caller-selected expected registry hashes. This constant remains unset, no real keys or registry are committed, and the verifier fails closed until identities and keys are verified and approved out-of-band. Unit tests generate ephemeral test-only keys and temporarily pin their registry in-process. The live loader never accepts those keys.
+
+PR #258 exact-head workflow run #453 passed 182/182 offline tests on Python 3.11 and 182/182 on Python 3.13. Append-only registry check passed; public research skipped.
