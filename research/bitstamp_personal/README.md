@@ -230,3 +230,8 @@ See `BITSTAMP_STATUSPAGE_HISTORY_COVERAGE_RESEARCH_2026-11-29.md`. All seven pai
 ### Exact-head verifier and Statuspage coverage confirmation — 29 November 2026
 
 Current PR #258 head `719d7d970ec516c4ee139509e580369d519308b5` passed run #469 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46206272087): 185/185 offline tests on Python 3.11 and 185/185 on Python 3.13; append-only ledger check passed; public-research job skipped. The test suite now covers the production loader failing closed when the separately pinned reviewer trust-root digest is unset, as well as OpenSSL absence and noncanonical reviewer-registry bytes.
+
+
+## New official Bitstamp historical market-state API research
+
+A separate API research note inspects the official GET /api/v2/markets/ and POST /api/v2/order_data/ contracts. /markets/ documents current trading and instant/market-order state fields, not historical transitions. /order_data/ documents historical public order events for WebSocket gap recovery via since_id/until_id, but the API docs do not establish retention, full-history coverage or any market-status transition events. Order events and absence of order events cannot prove venue availability. No endpoints were called. See BITSTAMP_HISTORICAL_MARKET_STATE_API_RESEARCH_2026-11-29.md.
