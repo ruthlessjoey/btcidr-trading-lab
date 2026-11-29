@@ -34,6 +34,7 @@ def structured_availability_mask(candles, *, availability=None, source_ids=None)
         "market_symbol": "btcusd",
         "pair": "BTC/USD",
         "status_timeline_sha256": "c" * 64,
+        "status_semantics_versions": ["BITSTAMP_MARKETS_API_V2_PRE_2026_11_09_EXPLICIT"],
         "status_evidence_source_ids": ["official-status-ledger"] if source_ids is None else source_ids,
         "candle_count": len(candles),
         "status_interval_count": 1,
@@ -786,6 +787,10 @@ class CostSensitivityTests(unittest.TestCase):
         )
         self.assertEqual(len(result["execution_availability_mask_sha256"]), 64)
         self.assertEqual(result["execution_status_timeline_sha256"], "c" * 64)
+        self.assertEqual(
+            result["execution_status_semantics_versions"],
+            ["BITSTAMP_MARKETS_API_V2_PRE_2026_11_09_EXPLICIT"],
+        )
         self.assertEqual(result["execution_mask_market_symbol"], "btcusd")
         self.assertEqual(result["execution_mask_pair"], "BTC/USD")
         self.assertEqual(
@@ -943,6 +948,30 @@ class CostSensitivityTests(unittest.TestCase):
         mask = structured_availability_mask(candles)
         mask["status_interval_count"] = True
         with self.assertRaisesRegex(ValueError, "counts do not match"):
+            evaluate_market({"market_symbol": "btcusd"}, dataset,
+                            execution_availability_mask=mask)
+
+    def test_evaluate_market_rejects_unknown_or_missing_status_semantics_version(self):
+        candles = [candle() for _ in range(30)]
+        for index, row in enumerate(candles):
+            row["open_timestamp"] = index * 3600
+            row["timestamp"] = (index + 1) * 3600
+        dataset = {
+            "market_symbol": "btcusd", "pair": "BTC/USD",
+            "row_count": len(candles), "first_open_timestamp": 0,
+            "last_close_timestamp": len(candles) * 3600,
+            "dataset_sha256": "a" * 64, "raw_page_sha256": "b" * 64,
+            "page_count": 1, "coverage_status": "CONTIGUOUS",
+            "gap_count": 0, "candles": candles,
+        }
+        mask = structured_availability_mask(candles)
+        mask["status_semantics_versions"] = ["LEGACY_GUESS"]
+        with self.assertRaisesRegex(ValueError, "semantics versions are invalid"):
+            evaluate_market({"market_symbol": "btcusd"}, dataset,
+                            execution_availability_mask=mask)
+        mask = structured_availability_mask(candles)
+        mask.pop("status_semantics_versions")
+        with self.assertRaisesRegex(ValueError, "schema is invalid"):
             evaluate_market({"market_symbol": "btcusd"}, dataset,
                             execution_availability_mask=mask)
 
