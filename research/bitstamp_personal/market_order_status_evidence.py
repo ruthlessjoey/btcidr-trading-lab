@@ -507,7 +507,6 @@ def _verify_review(
     digest: str,
     *,
     trusted_reviewer_registry_raw: bytes | None,
-    expected_reviewer_registry_sha256: str | None,
 ) -> dict[str, Any]:
     if not isinstance(review, dict) or set(review) != {"status", "reviewers"}:
         raise MarketOrderStatusEvidenceError(
@@ -518,7 +517,7 @@ def _verify_review(
             "independent status timeline review is not accepted"
         )
     registry, registry_digest = _trusted_reviewer_index(
-        trusted_reviewer_registry_raw, expected_reviewer_registry_sha256
+        trusted_reviewer_registry_raw, EXPECTED_REVIEWER_REGISTRY_SHA256
     )
     reviewers = review["reviewers"]
     if not isinstance(reviewers, list) or len(reviewers) < 2:
@@ -776,7 +775,6 @@ def verify_market_order_status_timeline(
     expected_sha256: str | None,
     snapshot_root: Path | None,
     trusted_reviewer_registry_raw: bytes | None,
-    expected_reviewer_registry_sha256: str | None,
 ) -> dict[str, Any]:
     """Verify a future-version full status timeline and return per-market intervals."""
     if not isinstance(raw, bytes) or not raw:
@@ -885,7 +883,6 @@ def verify_market_order_status_timeline(
         manifest["independent_review"],
         digest,
         trusted_reviewer_registry_raw=trusted_reviewer_registry_raw,
-        expected_reviewer_registry_sha256=expected_reviewer_registry_sha256,
     )
 
     markets = manifest["markets"]
@@ -961,5 +958,4 @@ def load_verified_market_order_status_timeline(
         expected_sha256=EXPECTED_STATUS_TIMELINE_SHA256,
         snapshot_root=manifest_path.parent,
         trusted_reviewer_registry_raw=reviewer_registry_raw,
-        expected_reviewer_registry_sha256=EXPECTED_REVIEWER_REGISTRY_SHA256,
     )
