@@ -442,6 +442,25 @@ class MarketOrderStatusEvidenceTests(unittest.TestCase):
             with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "registry digest is not pinned"):
                 load_verified_market_order_status_timeline(manifest_path)
 
+    def test_production_loader_requires_status_digest_even_when_reviewer_registry_is_pinned(self):
+        self.assertIsNone(status_evidence.EXPECTED_STATUS_TIMELINE_SHA256)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest_path = root / "MARKET_ORDER_STATUS_TIMELINE_V1.json"
+            registry_path = root / "TRUSTED_REVIEWERS_V1.json"
+            manifest_path.write_bytes(b"{}")
+            registry_raw = b"{}"
+            registry_path.write_bytes(registry_raw)
+            with mock.patch.object(
+                status_evidence,
+                "EXPECTED_REVIEWER_REGISTRY_SHA256",
+                hashlib.sha256(registry_raw).hexdigest(),
+            ):
+                with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "accepted status timeline digest is not pinned"):
+                    load_verified_market_order_status_timeline(
+                        manifest_path, registry_path
+                    )
+
     def test_caller_cannot_choose_its_own_status_timeline_trust_pin(self):
         with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "digest is not pinned"):
             verify_fixture(valid_manifest(), apply_status_test_pin=False)
