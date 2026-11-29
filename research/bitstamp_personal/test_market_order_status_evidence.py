@@ -205,6 +205,7 @@ def verify_fixture(
                     for reviewer_id in ("reviewer-alpha", "reviewer-beta")
                 ]
             review["status"] = "ACCEPTED"
+            review["reviewers"] = reviewers
             for reviewer in reviewers:
                 reviewer["reviewed_evidence_sha256"] = digest
             manifest["independent_review"] = review
@@ -404,7 +405,13 @@ class MarketOrderStatusEvidenceTests(unittest.TestCase):
             manifest["independent_review"] = {"status": "ACCEPTED", "reviewers": reviewers}
             raw = json.dumps(manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
             with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "capture must be 1 byte to 64 KiB"):
-                verify_market_order_status_timeline(raw, expected_sha256=digest, snapshot_root=root)
+                verify_market_order_status_timeline(
+                    raw,
+                    expected_sha256=digest,
+                    snapshot_root=root,
+                    trusted_reviewer_registry_raw=b"{}",
+                    expected_reviewer_registry_sha256=hashlib.sha256(b"{}").hexdigest(),
+                )
 
     def test_tampered_or_missing_source_capture_fails(self):
         manifest = valid_manifest()
