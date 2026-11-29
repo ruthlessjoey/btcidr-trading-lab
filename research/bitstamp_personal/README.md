@@ -244,3 +244,12 @@ PR #258 current head `0041b2daad8f2ac8033ede9cfe90e851be469cbf` passed exact-hea
 Both evidence acceptance pins are now verifier-controlled: EXPECTED_STATUS_TIMELINE_SHA256 and EXPECTED_REVIEWER_REGISTRY_SHA256. The public verifier accepts neither as a caller argument. The production loader rejects if either pin is unset. Canonical Base64 is required for trusted Ed25519 public keys and reviewer signatures. Synthetic tests patch the constants only in-process.
 
 The per-market runner now rejects whitespace-only mask source IDs, Boolean/invalid coverage timestamps, Boolean interval counts, and Boolean or malformed blocked-open timestamp lists. These are additional checks at the structured mask boundary; the mask still does not authenticate the source itself and masked V2 promotion remains blocked.
+
+
+## Bitstamp 2026-11-09 API status semantics change — mandatory historical versioning
+
+Bitstamp's official changelog says the markets endpoint now exposes `matching`, and `trading` now reports order entry rather than the older combined trading state. During a no-matching halt, current semantics are `trading=Enabled`, `matching=Disabled`, while instant/market orders are rejected. Under the older behavior, `trading=Disabled` could mean no matching or full trade halt. The frozen research window ends 2026-11-01, so all historical intervals are legacy and require separate independent evidence for order-entry, matching and instant/market-order states. See `BITSTAMP_MARKET_STATE_SEMANTICS_CHANGE_2026-11-09.md`.
+
+The future V1 verifier, mask and runner now preserve `status_semantics_version`; the reviewers sign `reviewed_status_semantics`. The entire 9 November UTC date is deliberately treated as ambiguous because the official changelog supplies a date but no exact effective time. Legacy intervals must end by 2026-11-09T00:00Z; post-change intervals may begin only at 2026-11-10T00:00Z. No status transition is inferred from one legacy `trading` field.
+
+Exact PR #258 run #517 passed 206/206 offline tests on Python 3.11 and 206/206 on Python 3.13; append-only ledger passed; public research skipped.
