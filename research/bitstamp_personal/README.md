@@ -225,3 +225,8 @@ The trust root is not yet operational: reviewer identities and keys still requir
 A separate research note records the historical-coverage limit. The previously captured Bitstamp Statuspage response contained 50 incident objects and spanned 2024-03-02 through 2026-11-04. Atlassian's official generic Statuspage API documentation describes `incidents.json` as returning the 50 most recent incidents; it is contextual documentation, not a Bitstamp-specific contractual statement. The observed Bitstamp response is consistent with this limit but does not prove that the exchange has no other historical export. The frozen window starts 2024-01-01, so the observed feed misses the first two months and cannot prove that intervening status events are complete. Missing incidents must never be interpreted as uninterrupted market availability.
 
 See `BITSTAMP_STATUSPAGE_HISTORY_COVERAGE_RESEARCH_2026-11-29.md`. All seven pair-specific status ledgers remain INCOMPLETE / NOT VERIFIED.
+
+
+### Exact-head verifier and Statuspage coverage confirmation — 29 November 2026
+
+Current PR #258 head `719d7d970ec516c4ee139509e580369d519308b5` passed run #469 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46206272087): 185/185 offline tests on Python 3.11 and 185/185 on Python 3.13; append-only ledger check passed; public-research job skipped. The test suite now covers the production loader failing closed when the separately pinned reviewer trust-root digest is unset, as well as OpenSSL absence and noncanonical reviewer-registry bytes.
