@@ -277,11 +277,15 @@ def build_market_order_availability_mask(
         opened for opened, allowed in zip(opens, availability)
         if not allowed
     ]
-    evidence_source_ids = sorted({
-        source_id
-        for interval in status_intervals
-        for source_id in interval["source_ids"]
-    })
+    evidence_source_ids_set: set[str] = set()
+    for interval in status_intervals:
+        evidence_source_ids_set.update(interval["source_ids"])
+        evidence_source_ids_set.update(interval["semantics_source_ids"])
+        legacy_evidence = interval["legacy_state_evidence"]
+        if legacy_evidence is not None:
+            for field in LEGACY_STATE_EVIDENCE_FIELDS:
+                evidence_source_ids_set.update(legacy_evidence[field])
+    evidence_source_ids = sorted(evidence_source_ids_set)
     return {
         "status": "MARKET_ORDER_AVAILABILITY_MASK_BUILT_V1",
         "source_evidence_authentication": "NOT_PERFORMED_BY_MASK_MODULE",
