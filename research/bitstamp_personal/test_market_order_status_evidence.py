@@ -2,10 +2,12 @@ import base64
 import hashlib
 import json
 import tempfile
+from unittest import mock
 import subprocess
 import unittest
 from pathlib import Path
 
+import market_order_status_evidence as status_evidence
 from market_order_status_evidence import (
     FROZEN_END_TIMESTAMP,
     FROZEN_START_TIMESTAMP,
@@ -146,7 +148,7 @@ def verify_fixture(
     capture_schema_boolean_source_id=None,
     tamper_signature_for=None, omit_signature_for=None,
     omit_registry_reviewer=None, same_key_for_second=False,
-    expected_registry_override=None,
+    expected_registry_override=None, apply_registry_test_pin=True,
 ):
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
@@ -302,13 +304,17 @@ def verify_fixture(
             registry_digest if expected_registry_override is None
             else expected_registry_override
         )
-        return verify_market_order_status_timeline(
-            raw,
-            expected_sha256=expected,
-            snapshot_root=root,
-            trusted_reviewer_registry_raw=registry_raw,
-            expected_reviewer_registry_sha256=expected_registry,
-        )
+        with mock.patch.object(
+            status_evidence,
+            "EXPECTED_REVIEWER_REGISTRY_SHA256",
+            expected_registry if apply_registry_test_pin else None,
+        ):
+            return verify_market_order_status_timeline(
+                raw,
+                expected_sha256=expected,
+                snapshot_root=root,
+                trusted_reviewer_registry_raw=registry_raw,
+            )
 
 
 class MarketOrderStatusEvidenceTests(unittest.TestCase):
@@ -387,6 +393,10 @@ class MarketOrderStatusEvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "not in the independently pinned trust registry"):
             verify_fixture(valid_manifest(), omit_registry_reviewer="reviewer-beta")
 
+    def test_caller_cannot_choose_its_own_reviewer_registry_trust_pin(self):
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "registry digest is not pinned"):
+            verify_fixture(valid_manifest(), apply_registry_test_pin=False)
+
     def test_trusted_reviewer_registry_digest_must_match_its_independent_pin(self):
         with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "registry SHA-256 does not match"):
             verify_fixture(valid_manifest(), expected_registry_override="0" * 64)
@@ -426,14 +436,18 @@ class MarketOrderStatusEvidenceTests(unittest.TestCase):
             } for reviewer_id in ("reviewer-alpha", "reviewer-beta")]
             manifest["independent_review"] = {"status": "ACCEPTED", "reviewers": reviewers}
             raw = json.dumps(manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
-            with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "capture must be 1 byte to 64 KiB"):
-                verify_market_order_status_timeline(
-                    raw,
-                    expected_sha256=digest,
-                    snapshot_root=root,
-                    trusted_reviewer_registry_raw=b"{}",
-                    expected_reviewer_registry_sha256=hashlib.sha256(b"{}").hexdigest(),
-                )
+            with mock.patch.object(
+                status_evidence,
+                "EXPECTED_REVIEWER_REGISTRY_SHA256",
+                hashlib.sha256(b"{}").hexdigest(),
+            ):
+                with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "capture must be 1 byte to 64 KiB"):
+                    verify_market_order_status_timeline(
+                        raw,
+                        expected_sha256=digest,
+                        snapshot_root=root,
+                        trusted_reviewer_registry_raw=b"{}",
+                    )
 
     def test_tampered_or_missing_source_capture_fails(self):
         manifest = valid_manifest()
