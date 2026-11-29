@@ -29,6 +29,7 @@ def _capture_bytes(source):
         "capture_schema_version": 1,
         "capture_kind": "SYNTHETIC_STATUS_TIMELINE_TEST_FIXTURE",
         "source_id": source["source_id"],
+        "evidence_type": source["evidence_type"],
         "source_url": source["url"],
         "claim": source["claim"],
     }
@@ -211,6 +212,7 @@ def verify_fixture(
     omit_source_id=None, expected_override=None,
     capture_claim_mismatch_source_id=None,
     capture_schema_boolean_source_id=None,
+    capture_evidence_type_mismatch_source_id=None,
     tamper_signature_for=None, omit_signature_for=None,
     omit_registry_reviewer=None, same_key_for_second=False,
     expected_registry_override=None, apply_registry_test_pin=True,
@@ -236,12 +238,15 @@ def verify_fixture(
                     if (
                         source["source_id"] == capture_claim_mismatch_source_id
                         or source["source_id"] == capture_schema_boolean_source_id
+                        or source["source_id"] == capture_evidence_type_mismatch_source_id
                     ):
                         capture_payload = json.loads(capture.decode("utf-8"))
                         if source["source_id"] == capture_claim_mismatch_source_id:
                             capture_payload["claim"] = "Different claim from manifest"
                         if source["source_id"] == capture_schema_boolean_source_id:
                             capture_payload["capture_schema_version"] = True
+                        if source["source_id"] == capture_evidence_type_mismatch_source_id:
+                            capture_payload["evidence_type"] = "LEGACY_MATCHING_STATE"
                         capture = json.dumps(
                             capture_payload, sort_keys=True, separators=(",", ":"),
                             ensure_ascii=False,
@@ -704,6 +709,13 @@ class MarketOrderStatusEvidenceTests(unittest.TestCase):
             verify_fixture(
                 valid_manifest(),
                 capture_schema_boolean_source_id="status-ledger",
+            )
+
+    def test_source_capture_evidence_type_must_match_manifest(self):
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "capture identity does not match"):
+            verify_fixture(
+                valid_manifest(),
+                capture_evidence_type_mismatch_source_id="status-ledger",
             )
 
     def test_capture_claim_must_match_the_manifest_record(self):
