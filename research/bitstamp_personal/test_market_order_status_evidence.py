@@ -150,7 +150,8 @@ def verify_fixture(
     tamper_signature_for=None, omit_signature_for=None,
     omit_registry_reviewer=None, same_key_for_second=False,
     expected_registry_override=None, apply_registry_test_pin=True,
-    noncanonical_registry=False, openssl_unavailable=False,
+    apply_status_test_pin=True, noncanonical_registry=False,
+    openssl_unavailable=False,
 ):
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
@@ -311,23 +312,26 @@ def verify_fixture(
         )
         with mock.patch.object(
             status_evidence,
-            "EXPECTED_REVIEWER_REGISTRY_SHA256",
-            expected_registry if apply_registry_test_pin else None,
+            "EXPECTED_STATUS_TIMELINE_SHA256",
+            expected if apply_status_test_pin else None,
         ):
-            if openssl_unavailable:
-                with mock.patch.object(status_evidence.shutil, "which", return_value=None):
-                    return verify_market_order_status_timeline(
-                        raw,
-                        expected_sha256=expected,
-                        snapshot_root=root,
-                        trusted_reviewer_registry_raw=registry_raw,
-                    )
-            return verify_market_order_status_timeline(
-                raw,
-                expected_sha256=expected,
-                snapshot_root=root,
-                trusted_reviewer_registry_raw=registry_raw,
-            )
+            with mock.patch.object(
+                status_evidence,
+                "EXPECTED_REVIEWER_REGISTRY_SHA256",
+                expected_registry if apply_registry_test_pin else None,
+            ):
+                if openssl_unavailable:
+                    with mock.patch.object(status_evidence.shutil, "which", return_value=None):
+                        return verify_market_order_status_timeline(
+                            raw,
+                            snapshot_root=root,
+                            trusted_reviewer_registry_raw=registry_raw,
+                        )
+                return verify_market_order_status_timeline(
+                    raw,
+                    snapshot_root=root,
+                    trusted_reviewer_registry_raw=registry_raw,
+                )
 
 
 class MarketOrderStatusEvidenceTests(unittest.TestCase):
@@ -414,6 +418,10 @@ class MarketOrderStatusEvidenceTests(unittest.TestCase):
             with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "registry digest is not pinned"):
                 load_verified_market_order_status_timeline(manifest_path)
 
+    def test_caller_cannot_choose_its_own_status_timeline_trust_pin(self):
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "digest is not pinned"):
+            verify_fixture(valid_manifest(), apply_status_test_pin=False)
+
     def test_caller_cannot_choose_its_own_reviewer_registry_trust_pin(self):
         with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "registry digest is not pinned"):
             verify_fixture(valid_manifest(), apply_registry_test_pin=False)
@@ -467,16 +475,20 @@ class MarketOrderStatusEvidenceTests(unittest.TestCase):
             raw = json.dumps(manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
             with mock.patch.object(
                 status_evidence,
-                "EXPECTED_REVIEWER_REGISTRY_SHA256",
-                hashlib.sha256(b"{}").hexdigest(),
+                "EXPECTED_STATUS_TIMELINE_SHA256",
+                digest,
             ):
-                with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "capture must be 1 byte to 64 KiB"):
-                    verify_market_order_status_timeline(
-                        raw,
-                        expected_sha256=digest,
-                        snapshot_root=root,
-                        trusted_reviewer_registry_raw=b"{}",
-                    )
+                with mock.patch.object(
+                    status_evidence,
+                    "EXPECTED_REVIEWER_REGISTRY_SHA256",
+                    hashlib.sha256(b"{}").hexdigest(),
+                ):
+                    with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "capture must be 1 byte to 64 KiB"):
+                        verify_market_order_status_timeline(
+                            raw,
+                            snapshot_root=root,
+                            trusted_reviewer_registry_raw=b"{}",
+                        )
 
     def test_tampered_or_missing_source_capture_fails(self):
         manifest = valid_manifest()
