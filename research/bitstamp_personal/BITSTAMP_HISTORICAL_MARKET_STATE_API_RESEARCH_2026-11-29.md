@@ -76,3 +76,8 @@ Written clarification of personal noncommercial OHLC API use and raw/derived art
 ## Current conclusion
 
 The official API documentation supplies better leads than the Statuspage 50-incident feed, but it does not yet prove complete historical per-market market-order availability. The seven status ledgers remain INCOMPLETE / NOT VERIFIED, the accepted status digest stays unset, and public candle requests remain blocked.
+
+
+## Status evidence conclusion
+
+The official current-markets and historical order-events APIs are useful leads, not a substitute for full historical per-market trading/matching/market-order state. Until Bitstamp confirms whether order_data exposes market-state transitions and specifies retention/range limits, the event data must not be converted into Enabled/Disabled status intervals. No endpoint has been called.
