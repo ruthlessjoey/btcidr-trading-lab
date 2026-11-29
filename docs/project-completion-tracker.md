@@ -1046,3 +1046,13 @@ No proposed tracker weights were changed or approved by this update. Whole-proje
 - Exact PR-synchronization run #439 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46199692528) passed append-only trial-ledger verification and **176/176 offline tests on Python 3.11 and 176/176 on Python 3.13**. Public-research job skipped.
 - Mask status intervals now preserve verified symbol/pair identity. Mask builder requires exact market identity plus status timeline SHA-256; per-market runner consumes the structured mask and checks identity, digest, dataset candle count/window, Boolean values and blocked-open positions. Cross-market masks are rejected.
 - No market data fetched; the future status timeline digest remains unset and unverified, Bitstamp data rights remain NOT VERIFIED, promotion remains blocked for masked runs, PAPER disabled and LIVE disabled.
+
+
+## 29 November 2026 — cryptographic independent-review trust root
+
+- Replaced the future status verifier's unsigned reviewer-name/Boolean attestation model with detached Ed25519 signatures. Each signature covers a domain-separated canonical message binding reviewer ID, exact evidence SHA-256, ACCEPTED status and every required review flag.
+- Reviewer keys must be listed in a separate canonical `TRUSTED_REVIEWERS_V1.json` registry, not supplied by the evidence manifest. The registry must match `EXPECTED_REVIEWER_REGISTRY_SHA256`, a verifier-owned constant; the public verification function no longer accepts caller-supplied expected registry hashes. Reviewer IDs and Ed25519 public-key fingerprints must both be distinct.
+- OpenSSL `pkeyutl` verifies the signatures. The GitHub Actions Ubuntu CI runner successfully exercised synthetic Ed25519 keys; no new Python crypto package was added.
+- **Fail-closed status remains:** `EXPECTED_REVIEWER_REGISTRY_SHA256` is `None`, and no real reviewer identities, keys or registry are committed. The verifier cannot accept real evidence until identities and public keys are independently authenticated out-of-band, owner-approved, added to a separate registry and its exact hash pinned in a reviewed code change. Synthetic keys are test-only.
+- Exact PR #258 exact-head workflow run #453 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46205921948) passed append-only trial-ledger verification plus **182/182 offline tests on Python 3.11 and 182/182 on Python 3.13**. Public-research job skipped.
+- PR #258 remains open/draft/unmerged. No public candles or trading actions. Data rights and actual market status remain unresolved; profitability NOT ESTABLISHED; PAPER disabled; LIVE disabled; overall project completion UNRATED.
