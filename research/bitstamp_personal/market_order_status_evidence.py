@@ -8,19 +8,31 @@ network access and does not enable data retrieval or trading.
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import re
-from pathlib import Path
+import shutil
+import subprocess
+import tempfile
 from datetime import date
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
 MAX_EVIDENCE_BYTES = 512 * 1024
 MAX_CAPTURE_BYTES = 64 * 1024
 MAX_UNIX_TIMESTAMP = 253402300799
+MAX_REVIEWER_REGISTRY_BYTES = 32 * 1024
+MAX_TRUSTED_REVIEWERS = 16
 EXPECTED_STATUS_TIMELINE_SHA256: str | None = None
+# Must be pinned only after reviewer identities/public keys are independently
+# authenticated and approved. None intentionally disables the future V1 gate.
+EXPECTED_REVIEWER_REGISTRY_SHA256: str | None = None
 EVIDENCE_FILENAME = "MARKET_ORDER_STATUS_TIMELINE_V1.json"
+TRUSTED_REVIEWER_REGISTRY_FILENAME = "TRUSTED_REVIEWERS_V1.json"
+REVIEW_SIGNATURE_DOMAIN = "TWIN_MONEY_MAKER_BITSTAMP_SPOT_STATUS_REVIEW_V1"
+_ED25519_SPKI_PREFIX = bytes.fromhex("302a300506032b6570032100")
 
 PREREGISTRATION_ID = "BITSTAMP_PERSONAL_SPOT_STATUS_TIMELINE_V1_2026-11-29"
 FROZEN_SYMBOLS = (
@@ -315,7 +327,188 @@ def _referenced_sources(
             )
 
 
-def _verify_review(review: object, digest: str) -> None:
+def _review_attestation_message(digest: str, reviewer: dict[str, Any]) -> bytes:
+    """Canonical, domain-separated message signed by each independent reviewer."""
+    payload = {
+        "domain": REVIEW_SIGNATURE_DOMAIN,
+        "reviewer_id": reviewer["reviewer_id"],
+        "status": reviewer["status"],
+        "reviewed_evidence_sha256": reviewer["reviewed_evidence_sha256"],
+        "attestations": {
+            "reviewed_market_identity": reviewer["reviewed_market_identity"],
+            "reviewed_order_enable_times": reviewer["reviewed_order_enable_times"],
+            "reviewed_interval_coverage": reviewer["reviewed_interval_coverage"],
+            "reviewed_disabled_intervals": reviewer["reviewed_disabled_intervals"],
+            "reviewed_data_rights": reviewer["reviewed_data_rights"],
+        },
+        "evidence_digest": digest,
+    }
+    return _canonical_bytes(payload)
+
+
+def _trusted_reviewer_index(
+    raw: bytes | None,
+    expected_sha256: str | None,
+) -> tuple[dict[str, dict[str, Any]], str]:
+    """Load a separately pinned trust registry; never trust keys from the manifest."""
+    if expected_sha256 is None:
+        raise MarketOrderStatusEvidenceError(
+            "trusted reviewer registry digest is not pinned"
+        )
+    expected = _sha(expected_sha256, "expected_reviewer_registry_sha256")
+    if not isinstance(raw, bytes) or not raw or len(raw) > MAX_REVIEWER_REGISTRY_BYTES:
+        raise MarketOrderStatusEvidenceError(
+            "trusted reviewer registry must be 1 byte to 32 KiB"
+        )
+    actual = hashlib.sha256(raw).hexdigest()
+    if actual != expected:
+        raise MarketOrderStatusEvidenceError(
+            "trusted reviewer registry SHA-256 does not match its independent pin"
+        )
+    try:
+        registry = json.loads(
+            raw.decode("utf-8", errors="strict"),
+            object_pairs_hook=_unique_object,
+            parse_constant=_reject_constant,
+        )
+    except MarketOrderStatusEvidenceError:
+        raise
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
+        raise MarketOrderStatusEvidenceError(
+            "trusted reviewer registry is not strict UTF-8 JSON"
+        ) from exc
+    if not isinstance(registry, dict) or set(registry) != {
+        "schema_version", "registry_id", "reviewers",
+    }:
+        raise MarketOrderStatusEvidenceError(
+            "trusted reviewer registry schema is invalid"
+        )
+    if type(registry["schema_version"]) is not int or registry["schema_version"] != 1:
+        raise MarketOrderStatusEvidenceError(
+            "unsupported trusted reviewer registry schema version"
+        )
+    if registry["registry_id"] != "BITSTAMP_SPOT_REVIEWER_TRUST_ROOT_V1":
+        raise MarketOrderStatusEvidenceError(
+            "trusted reviewer registry identity is invalid"
+        )
+    if _canonical_bytes(registry) != raw:
+        raise MarketOrderStatusEvidenceError(
+            "trusted reviewer registry must use canonical JSON encoding"
+        )
+    reviewers = registry["reviewers"]
+    if (
+        not isinstance(reviewers, list)
+        or len(reviewers) < 2
+        or len(reviewers) > MAX_TRUSTED_REVIEWERS
+    ):
+        raise MarketOrderStatusEvidenceError(
+            "trusted reviewer registry must contain 2 to 16 reviewers"
+        )
+    index: dict[str, dict[str, Any]] = {}
+    fingerprints: set[str] = set()
+    for position, row in enumerate(reviewers):
+        if not isinstance(row, dict) or set(row) != {
+            "reviewer_id", "status", "public_key_ed25519_der_b64",
+        }:
+            raise MarketOrderStatusEvidenceError(
+                f"trusted reviewer registry reviewers[{position}] schema is invalid"
+            )
+        reviewer_id = _bounded_string(
+            row["reviewer_id"], f"trusted reviewer[{position}].reviewer_id", 128
+        )
+        if reviewer_id in index:
+            raise MarketOrderStatusEvidenceError(
+                "trusted reviewer IDs must be unique"
+            )
+        if row["status"] != "ACTIVE":
+            raise MarketOrderStatusEvidenceError(
+                f"trusted reviewer {reviewer_id} is not ACTIVE"
+            )
+        encoded = row["public_key_ed25519_der_b64"]
+        if not isinstance(encoded, str) or len(encoded) > 256:
+            raise MarketOrderStatusEvidenceError(
+                f"trusted reviewer {reviewer_id} public key encoding is invalid"
+            )
+        try:
+            public_der = base64.b64decode(encoded, validate=True)
+        except (ValueError, base64.binascii.Error) as exc:
+            raise MarketOrderStatusEvidenceError(
+                f"trusted reviewer {reviewer_id} public key is not valid base64"
+            ) from exc
+        if (
+            len(public_der) != len(_ED25519_SPKI_PREFIX) + 32
+            or not public_der.startswith(_ED25519_SPKI_PREFIX)
+        ):
+            raise MarketOrderStatusEvidenceError(
+                f"trusted reviewer {reviewer_id} key is not an Ed25519 public key"
+            )
+        fingerprint = hashlib.sha256(public_der).hexdigest()
+        if fingerprint in fingerprints:
+            raise MarketOrderStatusEvidenceError(
+                "trusted reviewer registry contains duplicate Ed25519 public keys"
+            )
+        fingerprints.add(fingerprint)
+        index[reviewer_id] = {
+            "public_key_der": public_der,
+            "public_key_sha256": fingerprint,
+        }
+    return index, actual
+
+
+def _verify_ed25519_signature(
+    public_key_der: bytes,
+    message: bytes,
+    signature: bytes,
+) -> None:
+    """Verify Ed25519 using OpenSSL CLI without a new Python package dependency."""
+    if len(signature) != 64:
+        raise MarketOrderStatusEvidenceError(
+            "reviewer Ed25519 signature must be exactly 64 bytes"
+        )
+    executable = shutil.which("openssl")
+    if executable is None:
+        raise MarketOrderStatusEvidenceError(
+            "OpenSSL is required to verify independent reviewer signatures"
+        )
+    try:
+        with tempfile.TemporaryDirectory(prefix="tmm-review-") as directory:
+            root = Path(directory)
+            public_path = root / "reviewer-public.der"
+            message_path = root / "review-message.bin"
+            signature_path = root / "review-signature.bin"
+            public_path.write_bytes(public_key_der)
+            message_path.write_bytes(message)
+            signature_path.write_bytes(signature)
+            result = subprocess.run(
+                [
+                    executable, "pkeyutl", "-verify", "-pubin",
+                    "-inkey", str(public_path), "-keyform", "DER",
+                    "-rawin", "-in", str(message_path),
+                    "-sigfile", str(signature_path),
+                ],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+                timeout=5,
+            )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise MarketOrderStatusEvidenceError(
+            "OpenSSL reviewer signature verification failed to execute safely"
+        ) from exc
+    if result.returncode != 0:
+        raise MarketOrderStatusEvidenceError(
+            "independent reviewer Ed25519 signature is invalid"
+        )
+
+
+def _verify_review(
+    review: object,
+    digest: str,
+    *,
+    trusted_reviewer_registry_raw: bytes | None,
+    expected_reviewer_registry_sha256: str | None,
+) -> dict[str, Any]:
     if not isinstance(review, dict) or set(review) != {"status", "reviewers"}:
         raise MarketOrderStatusEvidenceError(
             "independent_review schema is invalid"
@@ -324,18 +517,23 @@ def _verify_review(review: object, digest: str) -> None:
         raise MarketOrderStatusEvidenceError(
             "independent status timeline review is not accepted"
         )
+    registry, registry_digest = _trusted_reviewer_index(
+        trusted_reviewer_registry_raw, expected_reviewer_registry_sha256
+    )
     reviewers = review["reviewers"]
     if not isinstance(reviewers, list) or len(reviewers) < 2:
         raise MarketOrderStatusEvidenceError(
             "at least two independent reviewers are required"
         )
-    seen = set()
+    seen_ids: set[str] = set()
+    seen_fingerprints: set[str] = set()
     required = {
         "reviewer_id", "status", "reviewed_evidence_sha256",
         "reviewed_market_identity", "reviewed_order_enable_times",
         "reviewed_interval_coverage", "reviewed_disabled_intervals",
-        "reviewed_data_rights",
+        "reviewed_data_rights", "signature_ed25519_b64",
     }
+    openssl_verified = []
     for index, reviewer in enumerate(reviewers):
         if not isinstance(reviewer, dict) or set(reviewer) != required:
             raise MarketOrderStatusEvidenceError(
@@ -344,11 +542,22 @@ def _verify_review(review: object, digest: str) -> None:
         reviewer_id = _bounded_string(
             reviewer["reviewer_id"], f"reviewer[{index}].reviewer_id", 128
         )
-        if reviewer_id in seen:
+        if reviewer_id in seen_ids:
             raise MarketOrderStatusEvidenceError(
                 "independent reviewers must be distinct"
             )
-        seen.add(reviewer_id)
+        seen_ids.add(reviewer_id)
+        trusted = registry.get(reviewer_id)
+        if trusted is None:
+            raise MarketOrderStatusEvidenceError(
+                f"reviewer {reviewer_id} is not in the independently pinned trust registry"
+            )
+        fingerprint = trusted["public_key_sha256"]
+        if fingerprint in seen_fingerprints:
+            raise MarketOrderStatusEvidenceError(
+                "independent reviewers must use distinct trusted public keys"
+            )
+        seen_fingerprints.add(fingerprint)
         if reviewer["status"] != "ACCEPTED":
             raise MarketOrderStatusEvidenceError(
                 f"reviewer[{index}] has not accepted the timeline"
@@ -366,6 +575,30 @@ def _verify_review(review: object, digest: str) -> None:
                 raise MarketOrderStatusEvidenceError(
                     f"reviewer[{index}] did not attest {flag}"
                 )
+        signature_text = reviewer["signature_ed25519_b64"]
+        if not isinstance(signature_text, str) or len(signature_text) > 128:
+            raise MarketOrderStatusEvidenceError(
+                f"reviewer[{index}] signature encoding is invalid"
+            )
+        try:
+            signature = base64.b64decode(signature_text, validate=True)
+        except (ValueError, base64.binascii.Error) as exc:
+            raise MarketOrderStatusEvidenceError(
+                f"reviewer[{index}] signature is not valid base64"
+            ) from exc
+        _verify_ed25519_signature(
+            trusted["public_key_der"],
+            _review_attestation_message(digest, reviewer),
+            signature,
+        )
+        openssl_verified.append({
+            "reviewer_id": reviewer_id,
+            "public_key_sha256": fingerprint,
+        })
+    return {
+        "reviewer_registry_sha256": registry_digest,
+        "reviewers": openssl_verified,
+    }
 
 
 def _verify_market(
@@ -542,6 +775,8 @@ def verify_market_order_status_timeline(
     *,
     expected_sha256: str | None,
     snapshot_root: Path | None,
+    trusted_reviewer_registry_raw: bytes | None,
+    expected_reviewer_registry_sha256: str | None,
 ) -> dict[str, Any]:
     """Verify a future-version full status timeline and return per-market intervals."""
     if not isinstance(raw, bytes) or not raw:
@@ -646,7 +881,12 @@ def verify_market_order_status_timeline(
     _referenced_sources(
         rights["source_ids"], sources, "data_rights.source_ids", "DATA_RIGHTS"
     )
-    _verify_review(manifest["independent_review"], digest)
+    reviewer_result = _verify_review(
+        manifest["independent_review"],
+        digest,
+        trusted_reviewer_registry_raw=trusted_reviewer_registry_raw,
+        expected_reviewer_registry_sha256=expected_reviewer_registry_sha256,
+    )
 
     markets = manifest["markets"]
     if not isinstance(markets, list) or len(markets) != len(FROZEN_SYMBOLS):
@@ -679,11 +919,14 @@ def verify_market_order_status_timeline(
         "status_intervals_by_symbol": timelines,
         "rights_verified": True,
         "independent_review_accepted": True,
+        "reviewer_registry_sha256": reviewer_result["reviewer_registry_sha256"],
+        "verified_reviewers": reviewer_result["reviewers"],
     }
 
 
 def load_verified_market_order_status_timeline(
     path: Path | None = None,
+    reviewer_registry_path: Path | None = None,
 ) -> dict[str, Any]:
     """Load a committed V1 manifest; fail closed until an exact digest is pinned."""
     manifest_path = (
@@ -697,8 +940,26 @@ def load_verified_market_order_status_timeline(
         raise MarketOrderStatusEvidenceError(
             "market-order status timeline manifest is unavailable"
         ) from exc
+    registry_path = (
+        Path(reviewer_registry_path)
+        if reviewer_registry_path is not None
+        else manifest_path.with_name(TRUSTED_REVIEWER_REGISTRY_FILENAME)
+    )
+    if EXPECTED_REVIEWER_REGISTRY_SHA256 is None:
+        raise MarketOrderStatusEvidenceError(
+            "trusted reviewer registry digest is not pinned"
+        )
+    try:
+        with registry_path.open("rb") as handle:
+            reviewer_registry_raw = handle.read(MAX_REVIEWER_REGISTRY_BYTES + 1)
+    except OSError as exc:
+        raise MarketOrderStatusEvidenceError(
+            "trusted reviewer registry is unavailable"
+        ) from exc
     return verify_market_order_status_timeline(
         raw,
         expected_sha256=EXPECTED_STATUS_TIMELINE_SHA256,
         snapshot_root=manifest_path.parent,
+        trusted_reviewer_registry_raw=reviewer_registry_raw,
+        expected_reviewer_registry_sha256=EXPECTED_REVIEWER_REGISTRY_SHA256,
     )
