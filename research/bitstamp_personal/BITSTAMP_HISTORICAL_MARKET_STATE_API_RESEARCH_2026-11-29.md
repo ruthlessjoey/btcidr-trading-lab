@@ -81,3 +81,8 @@ The official API documentation supplies better leads than the Statuspage 50-inci
 ## Status evidence conclusion
 
 The official current-markets and historical order-events APIs are useful leads, not a substitute for full historical per-market trading/matching/market-order state. Until Bitstamp confirms whether order_data exposes market-state transitions and specifies retention/range limits, the event data must not be converted into Enabled/Disabled status intervals. No endpoint has been called.
+
+
+## 2026-11-09 market state semantics changelog
+
+The current official API page changelog says the markets endpoint now exposes `matching`, and `trading` now means order entry. This explains why the pre-change `trading=Disabled` value cannot distinguish no-matching from full halts. The historical research verifier therefore uses explicit versioned semantics, separate legacy per-state evidence and a conservative full-day ambiguity window for 9 November 2026. No API calls were made.
