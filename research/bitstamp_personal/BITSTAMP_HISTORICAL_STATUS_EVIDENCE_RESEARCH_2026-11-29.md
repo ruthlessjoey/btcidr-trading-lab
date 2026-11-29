@@ -130,3 +130,10 @@ The future status-timeline verifier now rejects unsigned reviewer names/checkbox
 Trusted public keys are stored separately from the evidence manifest in a canonical `TRUSTED_REVIEWERS_V1.json` trust registry. Its SHA-256 is compared against verifier constant `EXPECTED_REVIEWER_REGISTRY_SHA256`; the public verifier no longer accepts caller-selected expected registry hashes. This constant remains unset, no real keys or registry are committed, and the verifier fails closed until identities and keys are verified and approved out-of-band. Unit tests generate ephemeral test-only keys and temporarily pin their registry in-process. The live loader never accepts those keys.
 
 PR #258 exact-head workflow run #453 passed 182/182 offline tests on Python 3.11 and 182/182 on Python 3.13. Append-only registry check passed; public research skipped.
+
+
+## Historical Statuspage feed coverage boundary (29 November 2026)
+
+The captured Bitstamp public Statuspage response contains 50 incident records and its returned time span runs from 2024-03-02 to 2026-11-04. Atlassian's official generic Statuspage API documentation describes the `/api/v2/incidents.json` endpoint as returning the 50 most recent incidents, not an exhaustive archive (https://status.atlassian.com/api, “Incidents” → “All incidents”). This is contextual Statuspage documentation and not a Bitstamp-specific contractual claim; the Bitstamp response is consistent with it. See `BITSTAMP_STATUSPAGE_HISTORY_COVERAGE_RESEARCH_2026-11-29.md`.
+
+The frozen research window begins 2024-01-01, before the oldest returned incident. No documented date-range pagination or exhaustive history endpoint has been established. The existing five exchange-wide halt/no-matching events prove specific interruptions only; absence of other returned incidents is not evidence of continuous pair availability. All seven pair-specific continuous ledgers remain INCOMPLETE / NOT VERIFIED.
