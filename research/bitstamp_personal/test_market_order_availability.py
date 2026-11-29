@@ -81,7 +81,13 @@ class MarketOrderAvailabilityTests(unittest.TestCase):
         )
         self.assertEqual(
             result["status_evidence_source_ids"],
-            ["official-status-ledger"],
+            [
+                "legacy-market-orders",
+                "legacy-matching",
+                "legacy-order-entry",
+                "market-state-semantics",
+                "official-status-ledger",
+            ],
         )
         self.assertEqual(result["blocked_open_timestamps"], [3600, 7200])
         self.assertEqual(result["coverage_start_timestamp"], 0)
@@ -154,6 +160,31 @@ class MarketOrderAvailabilityTests(unittest.TestCase):
                 market_symbol="btcusd", pair="BTC/USD",
                 status_timeline_sha256="a" * 64,
             )
+
+    def test_current_semantics_mask_does_not_require_legacy_reconstruction_evidence(self):
+        row = interval(
+            1794268800, 1794268800 + 4 * 3600,
+            status_semantics_version="BITSTAMP_MARKETS_API_V2_POST_2026_11_09",
+            legacy_state_evidence=None,
+        )
+        candles = [
+            {
+                "open_timestamp": 1794268800 + i * 3600,
+                "timestamp": 1794268800 + (i + 1) * 3600,
+                "open": "100", "high": "101", "low": "99",
+                "close": "100", "volume": "1000",
+            }
+            for i in range(4)
+        ]
+        result = build_market_order_availability_mask(
+            candles, [row],
+            market_symbol="btcusd", pair="BTC/USD",
+            status_timeline_sha256="a" * 64,
+        )
+        self.assertEqual(result["status_semantics_versions"], [
+            "BITSTAMP_MARKETS_API_V2_POST_2026_11_09"
+        ])
+        self.assertEqual(result["execution_allowed_at_open"], [True] * 4)
 
     def test_mask_rejects_unknown_status_semantics_version(self):
         row = interval(0, 14400, status_semantics_version="LEGACY_GUESS")
