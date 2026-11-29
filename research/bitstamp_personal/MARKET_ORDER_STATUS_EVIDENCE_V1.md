@@ -44,3 +44,14 @@ Source publication dates are checked with calendar-date parsing after the `YYYY-
 ## Market identity binding at the mask boundary
 
 Normalized status intervals now carry the verified `market_symbol` and exact `pair`. The availability mask requires these same values and an explicit status timeline digest, and rejects an interval list from another market. The runner then requires the structured mask object and validates its market identity, timeline digest syntax, candle count, start/end coverage and blocked-open index against the target dataset. This is an additional cross-market contamination guard; the mask builder still does not perform source authentication itself.
+
+
+## Cryptographic reviewer authenticity and immutable trust root
+
+Reviewer checkboxes and reviewer names in the manifest are not accepted as independent proof. Each attestation carries a detached Ed25519 signature over canonical, domain-separated bytes containing the evidence digest, reviewer ID, ACCEPTED status and every required review flag. The verifier uses OpenSSL `pkeyutl` to verify the 64-byte signature against a trusted Ed25519 public key.
+
+The public-key registry is separate from the evidence manifest, has its own strict canonical schema and SHA-256, and can contain only ACTIVE reviewer keys. The registry hash must match `EXPECTED_REVIEWER_REGISTRY_SHA256`, a verifier-owned constant; the public verify function does not allow callers to supply or override that pin. It also requires distinct reviewer IDs and distinct public-key fingerprints.
+
+`EXPECTED_REVIEWER_REGISTRY_SHA256` remains `None`; no real reviewer registry, identities or public keys are committed. The loader and verifier therefore fail closed. The registry cannot be enabled until two independent reviewer identities are verified out-of-band, their public keys are approved, a canonical registry file is committed, and its hash is pinned through a reviewed code change. Throwaway keys used in tests are synthetic and must never be used for evidence acceptance.
+
+OpenSSL is a runtime requirement for Ed25519 verification. The tested GitHub Actions Ubuntu runner provides it; other execution environments must verify that `openssl pkeyutl` supports Ed25519 before using the future gate.
