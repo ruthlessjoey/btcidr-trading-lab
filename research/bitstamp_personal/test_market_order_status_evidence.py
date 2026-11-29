@@ -428,6 +428,35 @@ class MarketOrderStatusEvidenceTests(unittest.TestCase):
         shib = result["status_intervals_by_symbol"]["shibusd"]
         self.assertEqual(shib[1]["matching"], "Disabled")
         self.assertEqual(shib[1]["instant_and_market_orders"], "Disabled")
+        first_interval = shib[0]
+        self.assertEqual(
+            first_interval["status_semantics_version"],
+            "BITSTAMP_MARKETS_API_V2_PRE_2026_11_09_EXPLICIT",
+        )
+        self.assertEqual(
+            set(first_interval["legacy_state_evidence"]),
+            {
+                "trading_source_ids",
+                "matching_source_ids",
+                "instant_and_market_orders_source_ids",
+            },
+        )
+
+    def test_legacy_no_matching_state_keeps_order_entry_distinct_from_matching(self):
+        manifest = valid_manifest()
+        interval_row = manifest["markets"][0]["status_intervals"][0]
+        interval_row["trading"] = "Enabled"
+        interval_row["matching"] = "Disabled"
+        interval_row["instant_and_market_orders"] = "Disabled"
+        result = verify_fixture(manifest)
+        first_interval = result["status_intervals_by_symbol"]["btcusd"][0]
+        self.assertEqual(first_interval["trading"], "Enabled")
+        self.assertEqual(first_interval["matching"], "Disabled")
+        self.assertEqual(first_interval["instant_and_market_orders"], "Disabled")
+        self.assertEqual(
+            first_interval["status_semantics_version"],
+            "BITSTAMP_MARKETS_API_V2_PRE_2026_11_09_EXPLICIT",
+        )
 
     def test_legacy_status_requires_separate_explicit_evidence_for_each_state(self):
         manifest = valid_manifest()
@@ -618,6 +647,7 @@ class MarketOrderStatusEvidenceTests(unittest.TestCase):
                 "reviewed_order_enable_times": True,
                 "reviewed_interval_coverage": True,
                 "reviewed_disabled_intervals": True,
+                "reviewed_status_semantics": True,
                 "reviewed_data_rights": True,
             } for reviewer_id in ("reviewer-alpha", "reviewer-beta")]
             manifest["independent_review"] = {"status": "ACCEPTED", "reviewers": reviewers}
