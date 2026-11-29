@@ -23,6 +23,7 @@ from point_in_time_universe import (
 )
 from promotion_gate import PromotionEvidenceError, evaluate_promotion_gate
 from experiment_registry import TrialRegistryError, load_trial_registry
+from global_oos_calendar import GlobalOOSCalendarError, build_global_oos_calendar
 from statistical_evidence import (
     StatisticalEvidenceError, deflated_sharpe_probability,
     paired_moving_block_bootstrap_lower_bound,
@@ -165,10 +166,17 @@ def _validate_backtest_inputs(
     slippage_bps: Decimal,
     participation: Decimal,
     market_impact_bps: Decimal,
+    execution_allowed_at_open: list[bool] | None = None,
 ) -> None:
     """Reject malformed inputs before any portfolio arithmetic is performed."""
     if len(candles) != len(signals) or len(candles) < 2:
         raise ValueError("candles/signals length mismatch or insufficient bars")
+    if execution_allowed_at_open is not None:
+        if (not isinstance(execution_allowed_at_open, list)
+                or len(execution_allowed_at_open) != len(candles)):
+            raise ValueError("execution availability mask must match the candle count")
+        if any(type(allowed) is not bool for allowed in execution_allowed_at_open):
+            raise ValueError("execution availability mask must contain exact booleans")
     for index, signal in enumerate(signals):
         if type(signal) is not int or signal not in (0, 1):
             raise ValueError(f"signal at index {index} must be integer 0 or 1")
@@ -226,11 +234,13 @@ def _backtest(
     slippage_bps: Decimal,
     participation: Decimal,
     market_impact_bps: Decimal,
+    execution_allowed_at_open: list[bool] | None = None,
 ) -> dict:
     _validate_backtest_inputs(
         candles, signals, fee_bps=fee_bps,
         half_spread_bps=half_spread_bps, slippage_bps=slippage_bps,
         participation=participation, market_impact_bps=market_impact_bps,
+        execution_allowed_at_open=execution_allowed_at_open,
     )
     cash = INITIAL_CASH
     base = D("0")
@@ -257,7 +267,10 @@ def _backtest(
         desired_base = (equity_at_open * weight / open_price) if open_price > 0 else D("0")
         delta = desired_base - base
 
-        if delta > 0 and cash > 0 and max_qty > 0:
+        executable_at_open = (
+            execution_allowed_at_open is None or execution_allowed_at_open[index]
+        )
+        if executable_at_open and delta > 0 and cash > 0 and max_qty > 0:
             fill_price = open_price * (D(1) + cost_rate)
             affordable = cash / (fill_price * (D(1) + fee_rate))
             quantity = min(delta, max_qty, affordable).quantize(quantum, rounding=ROUND_DOWN)
@@ -271,7 +284,7 @@ def _backtest(
                 turnover += notional
                 fills += 1
 
-        elif delta < 0 and base > 0 and max_qty > 0:
+        elif executable_at_open and delta < 0 and base > 0 and max_qty > 0:
             quantity = min(-delta, base, max_qty).quantize(quantum, rounding=ROUND_DOWN)
             if quantity > 0:
                 fill_price = open_price * (D(1) - cost_rate)
@@ -368,6 +381,11 @@ def _backtest(
         "participation": str(participation),
         "market_impact_bps_per_side": str(market_impact_bps),
         "fill_count": fills,
+        "execution_availability_mask_applied": execution_allowed_at_open is not None,
+        "blocked_execution_open_count": (
+            sum(1 for allowed in execution_allowed_at_open[1:] if not allowed)
+            if execution_allowed_at_open is not None else None
+        ),
         "open_position_at_end": str(base.quantize(quantum)),
         "sample_status": "ADEQUATE_30_PLUS_CLOSED_CYCLES" if len(cycles) >= 30 else "INSUFFICIENT_CLOSED_CYCLES",
     }
@@ -382,6 +400,7 @@ def backtest(
     slippage_bps: Decimal,
     participation: Decimal = PARTICIPATION,
     market_impact_bps: Decimal = D("0"),
+    execution_allowed_at_open: list[bool] | None = None,
 ) -> dict:
     # One fixed precision policy for indicator-adjacent accounting, fee,
     # spread, slippage and cost-basis arithmetic. The caller's context is restored.
@@ -394,6 +413,7 @@ def backtest(
             slippage_bps=slippage_bps,
             participation=participation,
             market_impact_bps=market_impact_bps,
+            execution_allowed_at_open=execution_allowed_at_open,
         )
 
 
@@ -472,6 +492,7 @@ def _backtest_walk_forward_fold(
     slippage_bps: Decimal,
     participation: Decimal = PARTICIPATION,
     market_impact_bps: Decimal = D("0"),
+    execution_allowed_at_open: list[bool] | None = None,
 ) -> dict:
     """Backtest one OOS range, entering at its first open and liquidating next open."""
     if (test_start < 1 or test_end <= test_start or test_end >= len(all_candles)
@@ -482,18 +503,26 @@ def _backtest_walk_forward_fold(
     # embargo candle after the OOS range for explicit terminal liquidation.
     segment = all_candles[test_start - 1:test_end + 1]
     prepared_signals = [initial_target] + list(test_signals[:-1]) + [0, 0]
+    if execution_allowed_at_open is not None:
+        if len(execution_allowed_at_open) != len(all_candles):
+            raise ValueError("execution availability mask must match the full candle history")
+        segment_availability = execution_allowed_at_open[test_start - 1:test_end + 1]
+    else:
+        segment_availability = None
     return backtest(
         segment, prepared_signals, fee_bps=fee_bps,
         half_spread_bps=half_spread_bps, slippage_bps=slippage_bps,
         participation=participation, market_impact_bps=market_impact_bps,
+        execution_allowed_at_open=segment_availability,
     )
 
 
 def _cost_sensitivity_matrix(
     candles: list[dict], start: int, end: int, signals: list[int], *,
     base_spread: Decimal, base_slippage: Decimal,
+    execution_allowed_at_open: list[bool] | None = None,
 ) -> list[dict]:
-    """Replay identical signals across a frozen fee/spread/slippage × participation grid."""
+    """Replay identical signals and availability across the cost × participation grid."""
     results = []
     for multiplier in COST_SENSITIVITY_MULTIPLIERS:
         for participation in PARTICIPATION_SENSITIVITY_LEVELS:
@@ -503,6 +532,7 @@ def _cost_sensitivity_matrix(
                 half_spread_bps=base_spread * multiplier,
                 slippage_bps=base_slippage * multiplier,
                 participation=participation,
+                execution_allowed_at_open=execution_allowed_at_open,
             )
             results.append({
                 "cost_multiplier": str(multiplier),
@@ -515,6 +545,8 @@ def _cost_sensitivity_matrix(
                 "win_rate_pct": result["win_rate_pct"],
                 "fees_paid": result["fees_paid"],
                 "fill_count": result["fill_count"],
+                "execution_availability_mask_applied": result["execution_availability_mask_applied"],
+                "blocked_execution_open_count": result["blocked_execution_open_count"],
                 "terminal_position_status": result["terminal_position_status"],
             })
     return results
@@ -523,8 +555,9 @@ def _cost_sensitivity_matrix(
 def _market_impact_sensitivity_matrix(
     candles: list[dict], start: int, end: int, signals: list[int], *,
     base_spread: Decimal, base_slippage: Decimal,
+    execution_allowed_at_open: list[bool] | None = None,
 ) -> list[dict]:
-    """Add uncalibrated per-side impact surcharges to fixed base costs."""
+    """Add uncalibrated per-side impact surcharges using the same availability mask."""
     results = []
     for impact_bps in MARKET_IMPACT_SURCHARGE_BPS:
         for participation in PARTICIPATION_SENSITIVITY_LEVELS:
@@ -533,6 +566,7 @@ def _market_impact_sensitivity_matrix(
                 fee_bps=FEE_BPS, half_spread_bps=base_spread,
                 slippage_bps=base_slippage, participation=participation,
                 market_impact_bps=impact_bps,
+                execution_allowed_at_open=execution_allowed_at_open,
             )
             results.append({
                 "market_impact_surcharge_bps_per_side": str(impact_bps),
@@ -541,6 +575,8 @@ def _market_impact_sensitivity_matrix(
                 "max_drawdown_pct": result["max_drawdown_pct"],
                 "fees_paid": result["fees_paid"],
                 "fill_count": result["fill_count"],
+                "execution_availability_mask_applied": result["execution_availability_mask_applied"],
+                "blocked_execution_open_count": result["blocked_execution_open_count"],
                 "terminal_position_status": result["terminal_position_status"],
             })
     return results
@@ -664,8 +700,97 @@ def evaluate_market(
     trial_series_by_fold: list[list[list[float]]] | None = None,
     compute_promotion: bool = True,
     trial_registry_sha256: str | None = None,
+    fold_plan: list[dict] | None = None,
+    final_holdout: dict | None = None,
+    execution_availability_mask: dict | None = None,
 ) -> dict:
     candles = dataset["candles"]
+    execution_allowed_at_open = None
+    execution_mask_sha256 = None
+    execution_status_timeline_sha256 = None
+    execution_status_semantics_versions = None
+    if execution_availability_mask is not None:
+        required_mask_fields = {
+            "status", "source_evidence_authentication", "market_symbol", "pair",
+            "status_timeline_sha256", "status_evidence_source_ids",
+            "status_semantics_versions", "candle_count", "status_interval_count", "coverage_start_timestamp",
+            "coverage_end_timestamp", "execution_allowed_at_open",
+            "blocked_open_timestamps",
+        }
+        if (not isinstance(execution_availability_mask, dict)
+                or set(execution_availability_mask) != required_mask_fields):
+            raise ValueError("execution availability mask schema is invalid")
+        if execution_availability_mask["status"] != "MARKET_ORDER_AVAILABILITY_MASK_BUILT_V1":
+            raise ValueError("execution availability mask status is invalid")
+        if execution_availability_mask["source_evidence_authentication"] != "NOT_PERFORMED_BY_MASK_MODULE":
+            raise ValueError("execution mask source-authentication boundary is invalid")
+        if (execution_availability_mask["market_symbol"] != dataset["market_symbol"]
+                or execution_availability_mask["pair"] != dataset["pair"]):
+            raise ValueError("execution availability mask market identity does not match dataset")
+        execution_status_timeline_sha256 = execution_availability_mask["status_timeline_sha256"]
+        if (not isinstance(execution_status_timeline_sha256, str)
+                or re.fullmatch(r"[0-9a-f]{64}", execution_status_timeline_sha256) is None):
+            raise ValueError("execution availability mask status timeline digest is invalid")
+        semantics_versions = execution_availability_mask["status_semantics_versions"]
+        allowed_semantics_versions = {
+            "BITSTAMP_MARKETS_API_V2_PRE_2026_11_09_EXPLICIT",
+            "BITSTAMP_MARKETS_API_V2_POST_2026_11_09",
+        }
+        if (not isinstance(semantics_versions, list)
+                or not semantics_versions
+                or len(semantics_versions) > 2
+                or any(not isinstance(version, str) or version not in allowed_semantics_versions
+                       for version in semantics_versions)
+                or len(set(semantics_versions)) != len(semantics_versions)):
+            raise ValueError("execution availability mask status semantics versions are invalid")
+        execution_status_semantics_versions = list(semantics_versions)
+        source_ids = execution_availability_mask["status_evidence_source_ids"]
+        if (not isinstance(source_ids, list) or not source_ids
+                or len(source_ids) > 8192
+                or any(not isinstance(source_id, str) or not source_id.strip()
+                       or len(source_id) > 128 for source_id in source_ids)
+                or len(set(source_ids)) != len(source_ids)):
+            raise ValueError("execution availability mask source IDs are invalid")
+        if (type(execution_availability_mask["candle_count"]) is not int
+                or execution_availability_mask["candle_count"] != len(candles)
+                or type(execution_availability_mask["status_interval_count"]) is not int
+                or not 1 <= execution_availability_mask["status_interval_count"] <= 100000):
+            raise ValueError("execution availability mask counts do not match dataset")
+        coverage_start = execution_availability_mask["coverage_start_timestamp"]
+        coverage_end = execution_availability_mask["coverage_end_timestamp"]
+        if (type(coverage_start) is not int or type(coverage_end) is not int
+                or not 0 <= coverage_start <= 253402300799
+                or not 0 <= coverage_end <= 253402300799):
+            raise ValueError("execution availability mask coverage timestamps are invalid")
+        if (coverage_start != dataset["first_open_timestamp"]
+                or coverage_end != dataset["last_close_timestamp"]):
+            raise ValueError("execution availability mask coverage does not match dataset window")
+        execution_allowed_at_open = execution_availability_mask["execution_allowed_at_open"]
+        if (not isinstance(execution_allowed_at_open, list)
+                or len(execution_allowed_at_open) != len(candles)
+                or any(type(allowed) is not bool for allowed in execution_allowed_at_open)):
+            raise ValueError("execution availability mask must contain exact booleans for the full market history")
+        candle_open_timestamps = [candle["open_timestamp"] for candle in candles]
+        if any(
+            type(timestamp) is not int or not 0 <= timestamp <= 253402300799
+            for timestamp in candle_open_timestamps
+        ):
+            raise ValueError("dataset candle open timestamps are invalid")
+        expected_blocked = [
+            timestamp
+            for timestamp, allowed in zip(candle_open_timestamps, execution_allowed_at_open)
+            if not allowed
+        ]
+        blocked_timestamps = execution_availability_mask["blocked_open_timestamps"]
+        if (not isinstance(blocked_timestamps, list)
+                or any(type(timestamp) is not int
+                       or not 0 <= timestamp <= 253402300799
+                       for timestamp in blocked_timestamps)
+                or blocked_timestamps != expected_blocked):
+            raise ValueError("execution availability mask blocked-open index does not match candle data")
+        execution_mask_sha256 = hashlib.sha256(
+            json.dumps(execution_allowed_at_open, separators=(",", ":")).encode("ascii")
+        ).hexdigest()
     if dataset["gap_count"]:
         return {
             "market_symbol": dataset["market_symbol"],
@@ -700,7 +825,10 @@ def evaluate_market(
     # Five expanding-training OOS folds, each ending with a next-open
     # liquidation candle. OOS ranges are non-overlapping and embargoed.
     walk_forward_folds = []
-    for fold in plan_walk_forward_folds(len(candles)):
+    active_fold_plan = plan_walk_forward_folds(len(candles)) if fold_plan is None else fold_plan
+    if not isinstance(active_fold_plan, list) or len(active_fold_plan) != WALK_FORWARD_FOLD_COUNT:
+        raise ValueError("fold_plan must contain exactly five verified global-calendar folds")
+    for fold in active_fold_plan:
         start, end = fold["test_start"], fold["test_end"]
         fold_result = dict(fold)
         fold_result["strategies"] = {}
@@ -711,19 +839,23 @@ def evaluate_market(
                     candles, start, end, signals, initial_target=0,
                     fee_bps=FEE_BPS, half_spread_bps=base_spread,
                     slippage_bps=base_slippage,
+                    execution_allowed_at_open=execution_allowed_at_open,
                 ),
                 "two_x_costs": _backtest_walk_forward_fold(
                     candles, start, end, signals, initial_target=0,
                     fee_bps=two_x_fee, half_spread_bps=two_x_spread,
                     slippage_bps=two_x_slippage,
+                    execution_allowed_at_open=execution_allowed_at_open,
                 ),
                 "cost_sensitivity": _cost_sensitivity_matrix(
                     candles, start, end, signals,
                     base_spread=base_spread, base_slippage=base_slippage,
+                    execution_allowed_at_open=execution_allowed_at_open,
                 ),
                 "market_impact_sensitivity": _market_impact_sensitivity_matrix(
                     candles, start, end, signals,
                     base_spread=base_spread, base_slippage=base_slippage,
+                    execution_allowed_at_open=execution_allowed_at_open,
                 ),
             }
         buy_hold_signals = [1] * (end - start)
@@ -731,16 +863,19 @@ def evaluate_market(
             candles, start, end, buy_hold_signals, initial_target=1,
             fee_bps=FEE_BPS, half_spread_bps=base_spread,
             slippage_bps=base_slippage,
+            execution_allowed_at_open=execution_allowed_at_open,
         )
         fold_result["buy_hold_two_x_costs"] = _backtest_walk_forward_fold(
             candles, start, end, buy_hold_signals, initial_target=1,
             fee_bps=two_x_fee, half_spread_bps=two_x_spread,
             slippage_bps=two_x_slippage,
+            execution_allowed_at_open=execution_allowed_at_open,
         )
         walk_forward_folds.append(fold_result)
 
     results["walk_forward_folds"] = walk_forward_folds
 
+    execution_availability_mask_sha256 = execution_mask_sha256
     runner_source = Path(__file__).read_bytes()
     prereg_source = Path(__file__).with_name("STRATEGY_PREREGISTRATION.md").read_bytes()
     strategy_config_sha256 = hashlib.sha256(
@@ -759,6 +894,13 @@ def evaluate_market(
         "cost_sensitivity_multipliers": [str(x) for x in COST_SENSITIVITY_MULTIPLIERS],
         "participation_sensitivity_levels": [str(x) for x in PARTICIPATION_SENSITIVITY_LEVELS],
         "market_impact_surcharge_bps_per_side": [str(x) for x in MARKET_IMPACT_SURCHARGE_BPS],
+        "execution_availability_mask_sha256": execution_availability_mask_sha256,
+        "execution_status_timeline_sha256": execution_status_timeline_sha256,
+        "execution_status_semantics_versions": execution_status_semantics_versions,
+        "execution_mask_market_symbol": (
+            dataset["market_symbol"] if execution_allowed_at_open is not None else None
+        ),
+        "execution_mask_pair": dataset["pair"] if execution_allowed_at_open is not None else None,
         "initial_cash": str(INITIAL_CASH),
     }, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
 
@@ -778,8 +920,21 @@ def evaluate_market(
             trial_series_by_fold=trial_series_by_fold,
             bootstrap_replicates=bootstrap_replicates,
         )
-        if compute_promotion else {}
+        if compute_promotion and execution_allowed_at_open is None else {}
     )
+    if compute_promotion and execution_allowed_at_open is not None:
+        promotion_screens = {
+            strategy: {
+                "status": "BLOCKED_STATISTICAL_EVIDENCE_INCOMPLETE",
+                "reason": (
+                    "caller-supplied execution availability mask is not bound to "
+                    "the frozen V2 promotion evidence contract; a future version "
+                    "must bind accepted status-timeline evidence before promotion"
+                ),
+                "fold_statistics": [],
+            }
+            for strategy in STRATEGIES
+        }
     if compute_promotion:
         _strip_internal_period_returns(walk_forward_folds)
 
@@ -800,6 +955,20 @@ def evaluate_market(
         "cost_model_sha256": cost_model_sha256,
         "strategy_config_sha256": strategy_config_sha256,
         "promotion_screens": promotion_screens,
+        "execution_availability": (
+            "CALLER_SUPPLIED_MASK_APPLIED_SOURCE_AUTHENTICATION_EXTERNAL"
+            if execution_allowed_at_open is not None
+            else "NO_MASK_SUPPLIED_LEGACY_ALWAYS_EXECUTABLE_ASSUMPTION"
+        ),
+        "execution_availability_mask_sha256": execution_availability_mask_sha256,
+        "execution_status_timeline_sha256": execution_status_timeline_sha256,
+        "execution_status_semantics_versions": execution_status_semantics_versions,
+        "execution_mask_market_symbol": (
+            dataset["market_symbol"] if execution_allowed_at_open is not None else None
+        ),
+        "execution_mask_pair": (
+            dataset["pair"] if execution_allowed_at_open is not None else None
+        ),
         "preregistered_strategies": list(STRATEGIES),
         "cost_assumptions": {
             "taker_fee_bps_per_side": str(FEE_BPS),
@@ -816,8 +985,12 @@ def evaluate_market(
         },
         "results": results,
         "walk_forward_folds": walk_forward_folds,
-        "walk_forward_status": "FIVE_OOS_FOLDS_STATISTICAL_SCREEN_COMPUTED_FINAL_HOLDOUT_UNTOUCHED",
-        "final_holdout": {
+        "walk_forward_status": (
+            "FIVE_OOS_FOLDS_EXECUTION_MASK_APPLIED_PROMOTION_BLOCKED_FINAL_HOLDOUT_UNTOUCHED"
+            if execution_allowed_at_open is not None
+            else "FIVE_OOS_FOLDS_STATISTICAL_SCREEN_COMPUTED_FINAL_HOLDOUT_UNTOUCHED"
+        ),
+        "final_holdout": final_holdout if final_holdout is not None else {
             "start_index": len(candles) * WALK_FORWARD_HOLDOUT_START_NUMERATOR // WALK_FORWARD_HOLDOUT_START_DENOMINATOR,
             "end_index": len(candles),
             "status": "RESERVED_UNTOUCHED_NOT_EVALUATED",
@@ -827,11 +1000,7 @@ def evaluate_market(
 
 
 def assess_global_oos_calendar_alignment(market_datasets: list[tuple[dict, dict]]) -> dict:
-    """Require identical UTC OOS and terminal-liquidation boundaries across markets.
-
-    Fold indices are not a substitute for calendar alignment: per-market
-    inception dates can produce different UTC windows even when fold IDs match.
-    """
+    """Build one versioned common UTC OOS calendar over per-market inception data."""
     if not isinstance(market_datasets, list) or not market_datasets:
         return {
             "aligned": False,
@@ -839,71 +1008,32 @@ def assess_global_oos_calendar_alignment(market_datasets: list[tuple[dict, dict]
             "reason": "no market datasets are available for calendar alignment",
             "market_calendars": {},
         }
-    calendars = {}
-    reference = None
-    reference_market = None
-    for market, dataset in market_datasets:
-        symbol = market.get("market_symbol")
-        candles = dataset.get("candles")
-        if not isinstance(symbol, str) or not isinstance(candles, list):
-            return {
-                "aligned": False,
-                "status": "BLOCKED_GLOBAL_OOS_CALENDAR_INVALID",
-                "reason": "market identity or candle rows are unavailable",
-                "market_calendars": calendars,
-            }
-        try:
-            folds = plan_walk_forward_folds(len(candles))
-            intervals = []
-            for fold in folds:
-                start_index = fold["test_start"]
-                end_index = fold["test_end"]
-                liquidation_index = fold["liquidation_index"]
-                start_open = candles[start_index]["open_timestamp"]
-                end_close = candles[end_index - 1]["timestamp"]
-                liquidation_open = candles[liquidation_index]["open_timestamp"]
-                for value in (start_open, end_close, liquidation_open):
-                    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-                        raise ValueError("fold calendar timestamps must be nonnegative integers")
-                if end_close != liquidation_open:
-                    raise ValueError(
-                        f"{symbol} fold {fold['fold_id']} is not contiguous with its liquidation candle"
-                    )
-                intervals.append({
-                    "fold_id": fold["fold_id"],
-                    "oos_start_timestamp": start_open,
-                    "oos_end_timestamp_exclusive": end_close,
-                    "liquidation_open_timestamp": liquidation_open,
-                })
-        except (KeyError, TypeError, ValueError, IndexError) as exc:
-            calendars[symbol] = {"error": str(exc)}
-            return {
-                "aligned": False,
-                "status": "BLOCKED_GLOBAL_OOS_CALENDAR_INVALID",
-                "reason": f"{symbol} fold calendar could not be verified: {exc}",
-                "market_calendars": calendars,
-            }
-        calendars[symbol] = intervals
-        if reference is None:
-            reference = intervals
-            reference_market = symbol
-        elif intervals != reference:
-            return {
-                "aligned": False,
-                "status": "BLOCKED_GLOBAL_OOS_CALENDAR_MISMATCH",
-                "reason": (
-                    f"{symbol} OOS/terminal-liquidation UTC windows do not match "
-                    f"reference market {reference_market}; global DSR trial series are not time-aligned"
-                ),
-                "reference_market": reference_market,
-                "market_calendars": calendars,
-            }
-    return {
-        "aligned": True,
-        "status": "ALIGNED",
-        "reference_market": reference_market,
-        "market_calendars": calendars,
-    }
+    try:
+        first_candles = market_datasets[0][1]["candles"]
+        if not isinstance(first_candles, list) or not first_candles:
+            raise GlobalOOSCalendarError("reference market has no candle rows")
+        end_timestamp = first_candles[-1]["timestamp"]
+        return build_global_oos_calendar(
+            market_datasets,
+            end_timestamp=end_timestamp,
+            interval_seconds=3600,
+        )
+    except (GlobalOOSCalendarError, KeyError, TypeError, IndexError, ValueError) as exc:
+        message = str(exc)
+        mismatch = (
+            "common end boundary" in message
+            or "shared UTC evaluation calendar" in message
+            or "not time-aligned" in message
+        )
+        return {
+            "aligned": False,
+            "status": (
+                "BLOCKED_GLOBAL_OOS_CALENDAR_MISMATCH" if mismatch
+                else "BLOCKED_GLOBAL_OOS_CALENDAR_INVALID"
+            ),
+            "reason": message,
+            "market_calendars": {},
+        }
 
 
 def main(argv=None) -> int:
@@ -978,19 +1108,25 @@ def main(argv=None) -> int:
             dataset["point_in_time_eligible_start_timestamp"] = eligible_start
             market_datasets.append((market, dataset))
 
-        # First build every market's fold returns in memory. DSR then sees all
-        # registered market-strategy trials for each common fold, not only the
-        # two strategies of whichever market happened to be processed first.
+        # Plan the common UTC OOS calendar before evaluating any market. Each
+        # market keeps its own verified inception history for training/warmup,
+        # while all OOS folds, liquidation bars and the final holdout share dates.
+        global_oos_calendar = assess_global_oos_calendar_alignment(market_datasets)
+        output["global_oos_calendar_alignment"] = global_oos_calendar
+        fold_plans = global_oos_calendar.get("fold_plans_by_market", {})
+        holdouts = global_oos_calendar.get("holdouts_by_market", {})
+
+        # DSR sees all registered market-strategy trials for each common fold.
         market_results = [
             evaluate_market(
                 market, dataset, registered_trial_count=registered_trial_count,
                 trial_registry_sha256=trial_registry_sha256,
                 compute_promotion=False,
+                fold_plan=fold_plans.get(market["market_symbol"]),
+                final_holdout=holdouts.get(market["market_symbol"]),
             )
             for market, dataset in market_datasets
         ]
-        global_oos_calendar = assess_global_oos_calendar_alignment(market_datasets)
-        output["global_oos_calendar_alignment"] = global_oos_calendar
         complete_trial_universe = (
             len(selected) * len(STRATEGIES) == registered_trial_count
             and len(market_results) == len(selected)

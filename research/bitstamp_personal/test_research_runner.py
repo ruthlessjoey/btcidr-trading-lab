@@ -23,6 +23,29 @@ from research_runner import (
     _epoch,
     main,
 )
+from market_order_availability import build_market_order_availability_mask
+
+
+def structured_availability_mask(candles, *, availability=None, source_ids=None):
+    availability = [True] * len(candles) if availability is None else availability
+    return {
+        "status": "MARKET_ORDER_AVAILABILITY_MASK_BUILT_V1",
+        "source_evidence_authentication": "NOT_PERFORMED_BY_MASK_MODULE",
+        "market_symbol": "btcusd",
+        "pair": "BTC/USD",
+        "status_timeline_sha256": "c" * 64,
+        "status_semantics_versions": ["BITSTAMP_MARKETS_API_V2_PRE_2026_11_09_EXPLICIT"],
+        "status_evidence_source_ids": ["official-status-ledger"] if source_ids is None else source_ids,
+        "candle_count": len(candles),
+        "status_interval_count": 1,
+        "coverage_start_timestamp": candles[0]["open_timestamp"],
+        "coverage_end_timestamp": candles[-1]["timestamp"],
+        "execution_allowed_at_open": availability,
+        "blocked_open_timestamps": [
+            row["open_timestamp"] for row, allowed in zip(candles, availability)
+            if not allowed
+        ],
+    }
 
 
 def candle(open_price="100", close_price="100", volume="10000", low_price=None):
@@ -37,34 +60,49 @@ def candle(open_price="100", close_price="100", volume="10000", low_price=None):
 
 
 class ResearchRunnerTests(unittest.TestCase):
-    def test_global_oos_calendar_requires_identical_utc_windows_across_markets(self):
+    def test_global_oos_calendar_maps_per_market_inception_to_identical_utc_windows(self):
         start = 1704067200
         candles = [{
             "open_timestamp": start + index * 3600,
             "timestamp": start + (index + 1) * 3600,
             "open": "100", "high": "100", "low": "100",
             "close": "100", "volume": "10000",
-        } for index in range(6000)]
+        } for index in range(6200)]
+        later_market_candles = candles[100:]
         aligned = assess_global_oos_calendar_alignment([
             ({"market_symbol": "btcusd"}, {"candles": candles}),
-            ({"market_symbol": "ethusd"}, {"candles": candles}),
+            ({"market_symbol": "pepeusd"}, {"candles": later_market_candles}),
         ])
         self.assertTrue(aligned["aligned"])
-        self.assertEqual(aligned["status"], "ALIGNED")
+        self.assertEqual(
+            aligned["status"], "ALIGNED_PER_MARKET_INCEPTION_COMMON_UTC_OOS_V1"
+        )
+        self.assertEqual(aligned["common_start_timestamp"], start + 100 * 3600)
+        self.assertEqual(
+            aligned["market_calendars"]["btcusd"],
+            aligned["market_calendars"]["pepeusd"],
+        )
+        self.assertGreater(
+            aligned["fold_plans_by_market"]["btcusd"][0]["test_start"],
+            aligned["fold_plans_by_market"]["pepeusd"][0]["test_start"],
+        )
+        self.assertEqual(
+            aligned["holdouts_by_market"]["btcusd"]["start_timestamp"],
+            aligned["holdouts_by_market"]["pepeusd"]["start_timestamp"],
+        )
 
-        later_start = start + 24 * 3600
         shifted = [{
-            **candle,
-            "open_timestamp": candle["open_timestamp"] + 24 * 3600,
-            "timestamp": candle["timestamp"] + 24 * 3600,
-        } for candle in candles]
+            **row,
+            "open_timestamp": row["open_timestamp"] + 24 * 3600,
+            "timestamp": row["timestamp"] + 24 * 3600,
+        } for row in candles]
         mismatch = assess_global_oos_calendar_alignment([
             ({"market_symbol": "btcusd"}, {"candles": candles}),
             ({"market_symbol": "pepeusd"}, {"candles": shifted}),
         ])
         self.assertFalse(mismatch["aligned"])
         self.assertEqual(mismatch["status"], "BLOCKED_GLOBAL_OOS_CALENDAR_MISMATCH")
-        self.assertIn("not time-aligned", mismatch["reason"])
+        self.assertIn("common end boundary", mismatch["reason"])
 
     def test_global_oos_calendar_blocks_missing_or_noncontiguous_timestamps(self):
         candles = [{
@@ -83,6 +121,45 @@ class ResearchRunnerTests(unittest.TestCase):
         ])
         self.assertFalse(result["aligned"])
         self.assertEqual(result["status"], "BLOCKED_GLOBAL_OOS_CALENDAR_INVALID")
+
+    def test_evaluate_market_uses_mapped_global_fold_and_holdout_indices(self):
+        start = 1704067200
+        all_candles = [{
+            "open_timestamp": start + index * 3600,
+            "timestamp": start + (index + 1) * 3600,
+            "open": "100", "high": "101", "low": "99",
+            "close": "100", "volume": "10000",
+        } for index in range(6200)]
+        later_candles = all_candles[100:]
+        alignment = assess_global_oos_calendar_alignment([
+            ({"market_symbol": "btcusd"}, {"candles": all_candles}),
+            ({"market_symbol": "pepeusd"}, {"candles": later_candles}),
+        ])
+        plan = alignment["fold_plans_by_market"]["pepeusd"]
+        holdout = alignment["holdouts_by_market"]["pepeusd"]
+        dataset = {
+            "market_symbol": "pepeusd", "pair": "PEPE/USD",
+            "row_count": len(later_candles),
+            "first_open_timestamp": later_candles[0]["open_timestamp"],
+            "last_close_timestamp": later_candles[-1]["timestamp"],
+            "dataset_sha256": "a" * 64,
+            "raw_page_sha256": "b" * 64, "page_count": 1,
+            "coverage_status": "CONTIGUOUS", "gap_count": 0,
+            "candles": later_candles,
+        }
+        result = evaluate_market(
+            {"market_symbol": "pepeusd"}, dataset,
+            registered_trial_count=2, bootstrap_replicates=1000,
+            compute_promotion=False, fold_plan=plan, final_holdout=holdout,
+        )
+        self.assertEqual(result["walk_forward_folds"][0]["test_start"], plan[0]["test_start"])
+        self.assertEqual(result["walk_forward_folds"][-1]["test_end"], plan[-1]["test_end"])
+        self.assertEqual(result["final_holdout"]["start_index"], holdout["start_index"])
+        self.assertEqual(
+            result["final_holdout"]["start_timestamp"],
+            alignment["market_calendars"]["btcusd"][-1]["oos_end_timestamp_exclusive"]
+            + (holdout["start_index"] - plan[-1]["test_end"]) * 3600,
+        )
 
     def test_point_in_time_gate_blocks_before_any_public_request(self):
         output = io.StringIO()
@@ -204,6 +281,40 @@ class ResearchRunnerTests(unittest.TestCase):
             Decimal(result["final_equity"]),
             Decimal(free_cost_result["final_equity"]),
         )
+
+    def test_backtest_holds_position_through_halt_then_exits_when_available(self):
+        candles = [
+            candle("100", "100"),
+            candle("100", "100"),
+            candle("80", "80"),
+            candle("75", "75"),
+            candle("90", "90"),
+        ]
+        signals = [1, 0, 0, 0, 0]
+        availability = [True, True, False, False, True]
+        result = backtest(
+            candles, signals,
+            fee_bps=Decimal("0"),
+            half_spread_bps=Decimal("0"),
+            slippage_bps=Decimal("0"),
+            execution_allowed_at_open=availability,
+        )
+        self.assertEqual(result["fill_count"], 2)
+        self.assertEqual(result["closed_cycles"], 1)
+        self.assertEqual(result["terminal_position_status"], "FLAT")
+        self.assertEqual(result["final_equity"], "9000.00")
+
+    def test_backtest_rejects_malformed_market_order_availability_mask(self):
+        candles = [candle(), candle()]
+        costs = {
+            "fee_bps": Decimal("0"),
+            "half_spread_bps": Decimal("0"),
+            "slippage_bps": Decimal("0"),
+        }
+        with self.assertRaisesRegex(ValueError, "match the candle count"):
+            backtest(candles, [0, 1], execution_allowed_at_open=[True], **costs)
+        with self.assertRaisesRegex(ValueError, "exact booleans"):
+            backtest(candles, [0, 1], execution_allowed_at_open=[True, 1], **costs)
 
     def test_intrabar_low_drawdown_is_not_hidden_by_candle_close(self):
         candles = [
@@ -567,6 +678,30 @@ class WalkForwardFoldTests(unittest.TestCase):
                 "ELIGIBLE_FOR_INDEPENDENT_HUMAN_REVIEW_NOT_PROVEN_PROFITABLE",
             })
 
+    def test_fold_backtest_maps_full_history_availability_mask_to_segment(self):
+        candles = [candle("100", "100") for _ in range(6)]
+        availability = [True, True, False, False, True, True]
+        result = _backtest_walk_forward_fold(
+            candles, 1, 4, [1, 0, 0], initial_target=1,
+            fee_bps=Decimal("0"), half_spread_bps=Decimal("0"),
+            slippage_bps=Decimal("0"),
+            execution_allowed_at_open=availability,
+        )
+        self.assertEqual(result["fill_count"], 2)
+        self.assertEqual(result["closed_cycles"], 1)
+        self.assertEqual(result["terminal_position_status"], "FLAT")
+        self.assertEqual(result["final_equity"], "10000.00")
+
+    def test_fold_backtest_rejects_mask_for_different_full_history_length(self):
+        candles = [candle() for _ in range(30)]
+        with self.assertRaisesRegex(ValueError, "full candle history"):
+            _backtest_walk_forward_fold(
+                candles, 10, 20, [0] * 10, initial_target=0,
+                fee_bps=Decimal("16"), half_spread_bps=Decimal("5"),
+                slippage_bps=Decimal("10"),
+                execution_allowed_at_open=[True] * 29,
+            )
+
     def test_fold_backtest_rejects_missing_liquidation_bar_or_bad_signal_count(self):
         candles = [candle() for _ in range(30)]
         with self.assertRaisesRegex(ValueError, "bounds or signals"):
@@ -600,6 +735,309 @@ if __name__ == "__main__":
 
 
 class CostSensitivityTests(unittest.TestCase):
+    def test_masked_market_evaluation_uses_same_availability_in_all_replays_and_blocks_promotion(self):
+        candles = [candle() for _ in range(30)]
+        for index, row in enumerate(candles):
+            row["open_timestamp"] = index * 3600
+            row["timestamp"] = (index + 1) * 3600
+        # Each of five short folds receives a complete mask with one blocked
+        # OOS open and an executable liquidation open.
+        availability = [True] * len(candles)
+        availability[2] = False
+        fold_plan = [
+            {"fold_id": f"wf-{index + 1:02d}", "train_start": 0,
+             "train_end": max(0, start - 1), "test_start": start,
+             "test_end": start + 2, "liquidation_index": start + 2}
+            for index, start in enumerate((1, 5, 9, 13, 17))
+        ]
+        dataset = {
+            "market_symbol": "btcusd", "pair": "BTC/USD",
+            "row_count": len(candles), "first_open_timestamp": 0,
+            "last_close_timestamp": len(candles) * 3600,
+            "dataset_sha256": "a" * 64, "raw_page_sha256": "b" * 64,
+            "page_count": 1, "coverage_status": "CONTIGUOUS",
+            "gap_count": 0, "candles": candles,
+        }
+        mask = {
+            "status": "MARKET_ORDER_AVAILABILITY_MASK_BUILT_V1",
+            "source_evidence_authentication": "NOT_PERFORMED_BY_MASK_MODULE",
+            "market_symbol": "btcusd",
+            "pair": "BTC/USD",
+            "status_timeline_sha256": "c" * 64,
+            "status_semantics_versions": ["BITSTAMP_MARKETS_API_V2_PRE_2026_11_09_EXPLICIT"],
+            "status_evidence_source_ids": ["official-status-ledger"],
+            "candle_count": len(candles),
+            "status_interval_count": 1,
+            "coverage_start_timestamp": 0,
+            "coverage_end_timestamp": len(candles) * 3600,
+            "execution_allowed_at_open": availability,
+            "blocked_open_timestamps": [
+                row["open_timestamp"] for row, allowed in zip(candles, availability)
+                if not allowed
+            ],
+        }
+        result = evaluate_market(
+            {"market_symbol": "btcusd"}, dataset,
+            fold_plan=fold_plan,
+            execution_availability_mask=mask,
+            compute_promotion=True,
+        )
+        self.assertEqual(
+            result["execution_availability"],
+            "CALLER_SUPPLIED_MASK_APPLIED_SOURCE_AUTHENTICATION_EXTERNAL",
+        )
+        self.assertEqual(len(result["execution_availability_mask_sha256"]), 64)
+        self.assertEqual(result["execution_status_timeline_sha256"], "c" * 64)
+        self.assertEqual(
+            result["execution_status_semantics_versions"],
+            ["BITSTAMP_MARKETS_API_V2_PRE_2026_11_09_EXPLICIT"],
+        )
+        self.assertEqual(result["execution_mask_market_symbol"], "btcusd")
+        self.assertEqual(result["execution_mask_pair"], "BTC/USD")
+        self.assertEqual(
+            result["walk_forward_status"],
+            "FIVE_OOS_FOLDS_EXECUTION_MASK_APPLIED_PROMOTION_BLOCKED_FINAL_HOLDOUT_UNTOUCHED",
+        )
+        self.assertTrue(all(
+            screen["status"] == "BLOCKED_STATISTICAL_EVIDENCE_INCOMPLETE"
+            for screen in result["promotion_screens"].values()
+        ))
+        first_fold = result["walk_forward_folds"][0]
+        for costs in [
+            item["base_costs"] for item in first_fold["strategies"].values()
+        ] + [
+            item["two_x_costs"] for item in first_fold["strategies"].values()
+        ] + [first_fold["buy_hold_base_costs"], first_fold["buy_hold_two_x_costs"]]:
+            self.assertTrue(costs["execution_availability_mask_applied"])
+            self.assertEqual(costs["blocked_execution_open_count"], 1)
+        for strategy_result in first_fold["strategies"].values():
+            self.assertTrue(all(
+                row["execution_availability_mask_applied"]
+                and row["blocked_execution_open_count"] == 1
+                for row in strategy_result["cost_sensitivity"]
+            ))
+            self.assertTrue(all(
+                row["execution_availability_mask_applied"]
+                and row["blocked_execution_open_count"] == 1
+                for row in strategy_result["market_impact_sensitivity"]
+            ))
+
+    def test_evaluate_market_rejects_cross_market_availability_mask(self):
+        candles = [candle() for _ in range(30)]
+        availability = [True] * len(candles)
+        dataset = {
+            "market_symbol": "btcusd", "pair": "BTC/USD",
+            "row_count": len(candles), "first_open_timestamp": 0,
+            "last_close_timestamp": len(candles) * 3600,
+            "dataset_sha256": "a" * 64, "raw_page_sha256": "b" * 64,
+            "page_count": 1, "coverage_status": "CONTIGUOUS",
+            "gap_count": 0, "candles": candles,
+        }
+        mask = {
+            "status": "MARKET_ORDER_AVAILABILITY_MASK_BUILT_V1",
+            "source_evidence_authentication": "NOT_PERFORMED_BY_MASK_MODULE",
+            "market_symbol": "ethusd", "pair": "ETH/USD",
+            "status_timeline_sha256": "c" * 64,
+            "status_semantics_versions": ["BITSTAMP_MARKETS_API_V2_PRE_2026_11_09_EXPLICIT"],
+            "status_evidence_source_ids": ["official-status-ledger"],
+            "candle_count": len(candles), "status_interval_count": 1,
+            "coverage_start_timestamp": 0,
+            "coverage_end_timestamp": len(candles) * 3600,
+            "execution_allowed_at_open": availability,
+            "blocked_open_timestamps": [],
+        }
+        with self.assertRaisesRegex(ValueError, "market identity"):
+            evaluate_market({"market_symbol": "btcusd"}, dataset,
+                            execution_availability_mask=mask)
+
+    def test_evaluate_market_rejects_mask_with_wrong_candle_coverage(self):
+        candles = [candle() for _ in range(30)]
+        availability = [True] * len(candles)
+        dataset = {
+            "market_symbol": "btcusd", "pair": "BTC/USD",
+            "row_count": len(candles), "first_open_timestamp": 0,
+            "last_close_timestamp": len(candles) * 3600,
+            "dataset_sha256": "a" * 64, "raw_page_sha256": "b" * 64,
+            "page_count": 1, "coverage_status": "CONTIGUOUS",
+            "gap_count": 0, "candles": candles,
+        }
+        mask = {
+            "status": "MARKET_ORDER_AVAILABILITY_MASK_BUILT_V1",
+            "source_evidence_authentication": "NOT_PERFORMED_BY_MASK_MODULE",
+            "market_symbol": "btcusd", "pair": "BTC/USD",
+            "status_timeline_sha256": "c" * 64,
+            "status_semantics_versions": ["BITSTAMP_MARKETS_API_V2_PRE_2026_11_09_EXPLICIT"],
+            "status_evidence_source_ids": ["official-status-ledger"],
+            "candle_count": len(candles), "status_interval_count": 1,
+            "coverage_start_timestamp": 3600,
+            "coverage_end_timestamp": len(candles) * 3600,
+            "execution_allowed_at_open": availability,
+            "blocked_open_timestamps": [],
+        }
+        with self.assertRaisesRegex(ValueError, "coverage"):
+            evaluate_market({"market_symbol": "btcusd"}, dataset,
+                            execution_availability_mask=mask)
+
+    def test_evaluate_market_rejects_whitespace_only_mask_source_id(self):
+        candles = [candle() for _ in range(30)]
+        for index, row in enumerate(candles):
+            row["open_timestamp"] = index * 3600
+            row["timestamp"] = (index + 1) * 3600
+        dataset = {
+            "market_symbol": "btcusd", "pair": "BTC/USD",
+            "row_count": len(candles), "first_open_timestamp": 0,
+            "last_close_timestamp": len(candles) * 3600,
+            "dataset_sha256": "a" * 64, "raw_page_sha256": "b" * 64,
+            "page_count": 1, "coverage_status": "CONTIGUOUS",
+            "gap_count": 0, "candles": candles,
+        }
+        mask = structured_availability_mask(candles, source_ids=["   "])
+        with self.assertRaisesRegex(ValueError, "source IDs are invalid"):
+            evaluate_market({"market_symbol": "btcusd"}, dataset,
+                            execution_availability_mask=mask)
+
+    def test_evaluate_market_rejects_boolean_coverage_timestamp(self):
+        candles = [candle() for _ in range(30)]
+        for index, row in enumerate(candles):
+            row["open_timestamp"] = index * 3600
+            row["timestamp"] = (index + 1) * 3600
+        dataset = {
+            "market_symbol": "btcusd", "pair": "BTC/USD",
+            "row_count": len(candles), "first_open_timestamp": 0,
+            "last_close_timestamp": len(candles) * 3600,
+            "dataset_sha256": "a" * 64, "raw_page_sha256": "b" * 64,
+            "page_count": 1, "coverage_status": "CONTIGUOUS",
+            "gap_count": 0, "candles": candles,
+        }
+        mask = structured_availability_mask(candles)
+        mask["coverage_start_timestamp"] = False
+        with self.assertRaisesRegex(ValueError, "coverage timestamps are invalid"):
+            evaluate_market({"market_symbol": "btcusd"}, dataset,
+                            execution_availability_mask=mask)
+
+    def test_evaluate_market_rejects_boolean_blocked_open_timestamp(self):
+        candles = [candle() for _ in range(30)]
+        for index, row in enumerate(candles):
+            row["open_timestamp"] = index * 3600
+            row["timestamp"] = (index + 1) * 3600
+        dataset = {
+            "market_symbol": "btcusd", "pair": "BTC/USD",
+            "row_count": len(candles), "first_open_timestamp": 0,
+            "last_close_timestamp": len(candles) * 3600,
+            "dataset_sha256": "a" * 64, "raw_page_sha256": "b" * 64,
+            "page_count": 1, "coverage_status": "CONTIGUOUS",
+            "gap_count": 0, "candles": candles,
+        }
+        availability = [False] + [True] * (len(candles) - 1)
+        mask = structured_availability_mask(candles, availability=availability)
+        mask["blocked_open_timestamps"] = [False]
+        with self.assertRaisesRegex(ValueError, "blocked-open index"):
+            evaluate_market({"market_symbol": "btcusd"}, dataset,
+                            execution_availability_mask=mask)
+
+    def test_evaluate_market_rejects_boolean_status_interval_count(self):
+        candles = [candle() for _ in range(30)]
+        for index, row in enumerate(candles):
+            row["open_timestamp"] = index * 3600
+            row["timestamp"] = (index + 1) * 3600
+        dataset = {
+            "market_symbol": "btcusd", "pair": "BTC/USD",
+            "row_count": len(candles), "first_open_timestamp": 0,
+            "last_close_timestamp": len(candles) * 3600,
+            "dataset_sha256": "a" * 64, "raw_page_sha256": "b" * 64,
+            "page_count": 1, "coverage_status": "CONTIGUOUS",
+            "gap_count": 0, "candles": candles,
+        }
+        mask = structured_availability_mask(candles)
+        mask["status_interval_count"] = True
+        with self.assertRaisesRegex(ValueError, "counts do not match"):
+            evaluate_market({"market_symbol": "btcusd"}, dataset,
+                            execution_availability_mask=mask)
+
+    def test_runner_accepts_more_than_32_sources_across_multiple_status_intervals(self):
+        candles = [candle() for _ in range(30)]
+        for index, row in enumerate(candles):
+            row["open_timestamp"] = index * 3600
+            row["timestamp"] = (index + 1) * 3600
+        dataset = {
+            "market_symbol": "btcusd", "pair": "BTC/USD",
+            "row_count": len(candles), "first_open_timestamp": 0,
+            "last_close_timestamp": len(candles) * 3600,
+            "dataset_sha256": "a" * 64, "raw_page_sha256": "b" * 64,
+            "page_count": 1, "coverage_status": "CONTIGUOUS",
+            "gap_count": 0, "candles": candles,
+        }
+        mask = structured_availability_mask(
+            candles,
+            source_ids=[f"status-source-{index:02d}" for index in range(33)],
+        )
+        mask["status_interval_count"] = 2
+        fold_plan = [
+            {"fold_id": f"wf-{index + 1:02d}", "train_start": 0,
+             "train_end": max(0, start - 1), "test_start": start,
+             "test_end": start + 2, "liquidation_index": start + 2}
+            for index, start in enumerate((1, 5, 9, 13, 17))
+        ]
+        result = evaluate_market(
+            {"market_symbol": "btcusd"}, dataset,
+            fold_plan=fold_plan,
+            execution_availability_mask=mask,
+            compute_promotion=False,
+        )
+        self.assertEqual(
+            result["execution_availability"],
+            "CALLER_SUPPLIED_MASK_APPLIED_SOURCE_AUTHENTICATION_EXTERNAL",
+        )
+    def test_evaluate_market_rejects_unknown_or_missing_status_semantics_version(self):
+        candles = [candle() for _ in range(30)]
+        for index, row in enumerate(candles):
+            row["open_timestamp"] = index * 3600
+            row["timestamp"] = (index + 1) * 3600
+        dataset = {
+            "market_symbol": "btcusd", "pair": "BTC/USD",
+            "row_count": len(candles), "first_open_timestamp": 0,
+            "last_close_timestamp": len(candles) * 3600,
+            "dataset_sha256": "a" * 64, "raw_page_sha256": "b" * 64,
+            "page_count": 1, "coverage_status": "CONTIGUOUS",
+            "gap_count": 0, "candles": candles,
+        }
+        mask = structured_availability_mask(candles)
+        mask["status_semantics_versions"] = ["LEGACY_GUESS"]
+        with self.assertRaisesRegex(ValueError, "semantics versions are invalid"):
+            evaluate_market({"market_symbol": "btcusd"}, dataset,
+                            execution_availability_mask=mask)
+        mask = structured_availability_mask(candles)
+        mask.pop("status_semantics_versions")
+        with self.assertRaisesRegex(ValueError, "schema is invalid"):
+            evaluate_market({"market_symbol": "btcusd"}, dataset,
+                            execution_availability_mask=mask)
+
+    def test_cost_sensitivity_matrix_forwards_the_same_availability_mask(self):
+        candles = [candle() for _ in range(20)]
+        mask = [True] * 20
+        mask[4] = False
+        with patch("research_runner._backtest_walk_forward_fold", wraps=_backtest_walk_forward_fold) as mocked:
+            _cost_sensitivity_matrix(
+                candles, 2, 10, [0] * 8,
+                base_spread=Decimal("5"), base_slippage=Decimal("10"),
+                execution_allowed_at_open=mask,
+            )
+        self.assertEqual(mocked.call_count, 20)
+        self.assertTrue(all(call.kwargs["execution_allowed_at_open"] is mask for call in mocked.call_args_list))
+
+    def test_impact_sensitivity_matrix_forwards_the_same_availability_mask(self):
+        candles = [candle() for _ in range(20)]
+        mask = [True] * 20
+        mask[4] = False
+        with patch("research_runner._backtest_walk_forward_fold", wraps=_backtest_walk_forward_fold) as mocked:
+            _market_impact_sensitivity_matrix(
+                candles, 2, 10, [0] * 8,
+                base_spread=Decimal("5"), base_slippage=Decimal("10"),
+                execution_allowed_at_open=mask,
+            )
+        self.assertEqual(mocked.call_count, 20)
+        self.assertTrue(all(call.kwargs["execution_allowed_at_open"] is mask for call in mocked.call_args_list))
+
     def test_cost_sensitivity_grid_has_twenty_frozen_scenarios(self):
         candles = [candle() for _ in range(100)]
         signals = [1] * 40

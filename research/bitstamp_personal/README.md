@@ -129,3 +129,127 @@ The 16 bps fee is a public API example, not the user's actual fee tier; spread a
 ## Automated Git-history append-only enforcement
 
 The trial-registry parser validates current-ledger schema, the 14 preregistered trials and event order. CI now adds a base-to-head byte-prefix check: `experiment_registry.jsonl` must preserve the exact previous file bytes and may only add complete LF-delimited JSON events at the end. The check uses the PR base SHA on pull requests and the previous commit SHA on pushes, then passes the current full ledger through the existing semantic parser. Rewrites, deletions, reordering, partial events, CRLF changes and invalid appended entries fail offline CI. No provider requests are made.
+
+
+## Versioned per-market inception / common UTC OOS calendar
+
+The approved `PER_MARKET_INCEPTION_GLOBAL_UTC_OOS_V1` amendment is documented in `PER_MARKET_INCEPTION_GLOBAL_UTC_OOS_V1.md`. The common calendar planner retains each market's own verified inception history for expanding training and indicator warmup, then maps identical UTC OOS folds, next-open liquidation bars and the untouched final holdout into each market's own candle indices. The user's date-policy approval does not waive any rights, historical status, source-hash or independent-review gate.
+
+
+### Pinned append-only trial-ledger genesis
+
+The original 14 V2_5FOLD registrations are preserved in `experiment_registry.genesis.jsonl`. Its exact Git blob SHA-1 is `10dbeb52941c08cda1f7b1d724b543b41dd6fdc2` and its collision-resistant SHA-256 is `d461f624d8b4af01ec262952574d0e62457154e89614eb3364b3444a52d7ce1d`. Offline CI verifies both commitments, requires the PR base and head ledgers to preserve the exact genesis byte prefix, and then requires the head to preserve the complete base prefix. The original working ledger remains unchanged.
+
+
+## Historical market-status evidence research — 2026-11-29
+
+`BITSTAMP_HISTORICAL_STATUS_EVIDENCE_RESEARCH_2026-11-29.md` records the official API's current order-entry/matching semantics, the authenticated public-order-event gap-recovery endpoint, and the partial SHIB/SOL listing timestamps. The manifest now records SHIB post-only (07:00 UTC) and limit-only matching (11:00 UTC) on 2022-06-07, and SOL post-only (07:00 UTC) and limit-only matching (11:00 UTC) on 2022-08-23. Full market-order enablement and continuous historical status remain unverified; no provider request was made.
+
+
+## Public API data-rights terms research — 2026-11-29
+
+`BITSTAMP_PUBLIC_API_DATA_RIGHTS_TERMS_RESEARCH_2026-11-29.md` records the official API commercial-use licence statement and the Bitstamp Ltd Terms of Use. Neither source expressly resolves personal noncommercial retention of raw public API candles or derived research artifacts. `data_rights.status` therefore remains `NOT_VERIFIED`; no API request or data download is authorized.
+
+
+## Point-in-time evidence captures and data-rights gate
+
+Official-page research extracts are stored under `evidence/source_captures/`. They are small structured excerpts, not full page copies or raw market data. The manifest binds each capture to a relative path and SHA-256. The offline verifier rejects missing/tampered files, path traversal, symbolic links and captures larger than 64 KiB. This proves the committed evidence-extract bytes match the manifest; it does not authenticate the original website or replace independent review. Reviewers must follow the official URLs and validate the claims against the original pages.
+
+The official Bitstamp API documentation describes a commercial Data License Agreement for companies using exchange data commercially. The Bitstamp Ltd Terms separately define Site Materials and restrict copying/scraping/collection, but do not expressly resolve private retention of public API OHLC or derived research outputs. The applicable contracting entity is not established. Therefore `data_rights.status` remains `NOT_VERIFIED`, and no public market-data request or durable market-data storage is permitted by this candidate until written clarification is obtained and independently reviewed. No legal permission is inferred from the commercial-use clause.
+
+
+## Exchange-wide status incident evidence
+
+The official Bitstamp Statuspage API's returned 50-record incident window includes several explicit all-market trading halts and a platform-wide no-matching period. A normalized extract is stored at `evidence/source_captures/bitstamp_statuspage_market_incidents.json` and hash-bound in the point-in-time manifest. It also distinguishes spot-unaffected derivative incidents and non-trading events. This evidence confirms particular interruptions only; it is not an exhaustive archive or a per-pair continuous market-order ledger. It must not be used to infer trading availability during unreported hours.
+
+
+## Versioned market-order availability mask (isolated V1 capability)
+
+The separate V1 helper can map a complete, contiguous, source-referenced SPOT order-state timeline onto exact one-hour candle opens. A simulated fill is permitted only when trading, matching and instant/market orders are all explicitly Enabled at that open. The optional backtest mask blocks buys and sells at disabled/no-matching/post-only opens while keeping existing inventory marked and open until an eligible open.
+
+This capability is intentionally not wired into the frozen V2 runner or its promotion gate. V2 still requires the current accepted point-in-time gate and its uninterrupted-enabled status model; no V2 data request has been authorized or made. A new preregistration and evidence-verifier amendment must first define how full timelines with both Enabled and Disabled intervals are accepted. The mask module validates structure and coverage; it does not authenticate the status source or independently verify that source IDs refer to reviewer-approved evidence.
+
+Exact PR #258 head CI run #346 passed 144 tests on Python 3.11 and 144 tests on Python 3.13. The public-research job was skipped. This is offline engineering evidence, not market data, strategy-performance, PAPER-readiness or profitability evidence.
+
+
+### Exact documentation-head CI confirmation — 29 November 2026
+
+The latest PR #258 head after the README and historical-evidence note were updated is c8ec54f3f5c93335bf6374db9a967965c4f16c01. PR #258 PR-synchronization run #349 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46196567794) passed append-only registry verification and all offline test discovery: 144/144 on Python 3.11 and 144/144 on Python 3.13. The public-research job remained skipped. PR #258 remains open/draft/unmerged.
+
+
+## Future-version full market-order status timeline verifier V1
+
+A separate offline verifier, market_order_status_evidence.py, now defines a fail-closed evidence contract for a future research version whose historical status timelines contain both Enabled and Disabled intervals. It checks the frozen seven-market universe and pair identity; per-market first listing, matching and first market-order enable times; hourly eligible-start calculation; contiguous interval coverage through the frozen end; explicit SPOT trading/matching/instant-market-order state; official evidence type and host; bounded local source-capture files with SHA-256 and capture identity; approved personal noncommercial rights; and two distinct reviewers attesting to the same digest and each required review dimension.
+
+The expected digest is deliberately unset (EXPECTED_STATUS_TIMELINE_SHA256 = None) and no actual status-timeline manifest is committed. The module therefore fails closed by default. Its tests use synthetic fixtures only. The finite Statuspage incident extract remains insufficient to populate any real per-market continuous timeline. This verifier is not wired into frozen V2, does not approve existing status evidence, and does not enable data retrieval or trading.
+
+The market-order mask now labels its output as a structurally built mask, not a verified evidence result; it explicitly reports that source authentication is not performed by the mask module. The separate timeline verifier must succeed first. Exact PR #258 head CI run #378 passed 162/162 offline tests on Python 3.11 and 162/162 on Python 3.13; append-only ledger check passed; public-research job was skipped.
+
+
+## Full walk-forward and sensitivity propagation for caller-supplied status masks
+
+The optional `execution_allowed_at_open` mask is now propagated through every per-fold execution path: strategy base costs, 2x costs, same-cost buy-and-hold, the 20-case fee/spread/slippage × participation grid, and the 20-case additive impact × participation grid. Each result reports whether a mask was applied and the number of blocked execution opens. The overall research output records a SHA-256 of the mask values and the explicit status `CALLER_SUPPLIED_MASK_APPLIED_SOURCE_AUTHENTICATION_EXTERNAL`.
+
+Supplying this mask intentionally blocks the existing V2 promotion screen with `BLOCKED_STATISTICAL_EVIDENCE_INCOMPLETE`. The current promotion contract does not authenticate or bind the new status timeline evidence, so mask-aware metrics cannot be promoted by V2. Without a mask, the frozen V2 path and output label are unchanged. This optional path remains a future-version research utility and does not enable public data requests, PAPER execution or LIVE trading.
+
+Exact PR #258 head run #387 passed 165/165 tests on Python 3.11 and 165/165 on Python 3.13. Append-only trial-registry verification passed; public research job skipped.
+
+
+## Two-sided status-timeline coverage and strict date/schema validation
+
+The mask builder now accepts a contiguous full-market status timeline that starts before, and ends after, a shorter candle evaluation slice, but rejects any timeline that begins after the first candle open or ends before the final candle close. It still requires every interval to be contiguous and explicit. This permits safe reuse of one independently verified full-history timeline for fold-level subsets.
+
+The future status-evidence verifier now validates that publication-date strings are real calendar dates, not merely ISO-shaped text, and requires the capture schema version to be an actual integer (JSON `true` is not accepted as version `1`). Exact current PR #258 head CI run #400 passed 169/169 tests on both Python 3.11 and Python 3.13; registry integrity passed and public-research was skipped.
+
+
+## Exact market identity bound into the availability mask and evaluator (29 November 2026)
+
+The availability-mask builder now requires `market_symbol`, exact `pair`, and the accepted `status_timeline_sha256`. Every supplied status interval must carry the same symbol/pair; ETH intervals cannot be applied to BTC candles. The future status verifier adds symbol/pair to every normalized interval so the verifier-to-mask boundary preserves identity.
+
+The per-market research runner no longer accepts a bare boolean list as the optional mask input. It requires the structured mask result and verifies the exact schema, market symbol/pair against the dataset, status digest format, evidence-source ID list, candle count, full coverage start/end, exact boolean array and blocked-open index before simulation. It returns the status-timeline digest and mask market identity with the result. The mask builder still does not authenticate evidence, and any mask-supplied V2 evaluation remains promotion-blocked.
+
+Exact PR #258 run #435 passed 176/176 tests on Python 3.11 and 176/176 on Python 3.13; append-only ledger verification passed; public-research job skipped.
+
+
+## Cryptographic independent-review attestations (29 November 2026)
+
+The future V1 status evidence verifier no longer treats reviewer IDs and Boolean fields inside the timeline manifest as proof of independent review. Each reviewer must provide a detached Ed25519 signature over a domain-separated canonical message binding the reviewer ID, exact evidence SHA-256, ACCEPTED status and all five required review attestations. The verifier checks signatures with OpenSSL `pkeyutl`, requires distinct trusted reviewer IDs and distinct Ed25519 public-key fingerprints, and reports each verified fingerprint.
+
+Trusted public keys are supplied separately through `TRUSTED_REVIEWERS_V1.json`, not by the timeline manifest. The registry itself must be canonical JSON and match `EXPECTED_REVIEWER_REGISTRY_SHA256`, a verifier-controlled constant. The public verifier no longer accepts a caller-supplied expected registry digest. That constant remains `None`, and no trusted reviewer registry or real reviewer keys are committed; production loading therefore fails closed. Synthetic tests generate throwaway Ed25519 keys and temporarily patch the pin only within the test process.
+
+The trust root is not yet operational: reviewer identities and keys still require out-of-band verification and explicit approval before a registry is committed and its SHA-256 pinned. OpenSSL is required for verification. Exact PR #258 run #453 passed 182/182 offline tests on Python 3.11 and 182/182 on Python 3.13; registry append-only check passed; public-research job skipped.
+
+
+## Statuspage history is a bounded recent-incident feed, not a full historical ledger
+
+A separate research note records the historical-coverage limit. The previously captured Bitstamp Statuspage response contained 50 incident objects and spanned 2024-03-02 through 2026-11-04. Atlassian's official generic Statuspage API documentation describes `incidents.json` as returning the 50 most recent incidents; it is contextual documentation, not a Bitstamp-specific contractual statement. The observed Bitstamp response is consistent with this limit but does not prove that the exchange has no other historical export. The frozen window starts 2024-01-01, so the observed feed misses the first two months and cannot prove that intervening status events are complete. Missing incidents must never be interpreted as uninterrupted market availability.
+
+See `BITSTAMP_STATUSPAGE_HISTORY_COVERAGE_RESEARCH_2026-11-29.md`. All seven pair-specific status ledgers remain INCOMPLETE / NOT VERIFIED.
+
+
+### Exact-head verifier and Statuspage coverage confirmation — 29 November 2026
+
+Current PR #258 head `719d7d970ec516c4ee139509e580369d519308b5` passed run #469 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46206272087): 185/185 offline tests on Python 3.11 and 185/185 on Python 3.13; append-only ledger check passed; public-research job skipped. The test suite now covers the production loader failing closed when the separately pinned reviewer trust-root digest is unset, as well as OpenSSL absence and noncanonical reviewer-registry bytes.
+
+
+## New official Bitstamp historical market-state API research
+
+A separate API research note inspects the official GET /api/v2/markets/ and POST /api/v2/order_data/ contracts. /markets/ documents current trading and instant/market-order state fields, not historical transitions. /order_data/ documents historical public order events for WebSocket gap recovery via since_id/until_id, but the API docs do not establish retention, full-history coverage or any market-status transition events. Order events and absence of order events cannot prove venue availability. No endpoints were called. See BITSTAMP_HISTORICAL_MARKET_STATE_API_RESEARCH_2026-11-29.md.
+
+
+## Exact-head CI — pinned trust anchors and runner input hardening (29 November 2026)
+
+PR #258 current head `0041b2daad8f2ac8033ede9cfe90e851be469cbf` passed exact-head run #491 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46207009089): 193/193 offline tests on Python 3.11 and 193/193 on Python 3.13; append-only trial-ledger verification passed; public-research job skipped.
+
+Both evidence acceptance pins are now verifier-controlled: EXPECTED_STATUS_TIMELINE_SHA256 and EXPECTED_REVIEWER_REGISTRY_SHA256. The public verifier accepts neither as a caller argument. The production loader rejects if either pin is unset. Canonical Base64 is required for trusted Ed25519 public keys and reviewer signatures. Synthetic tests patch the constants only in-process.
+
+The per-market runner now rejects whitespace-only mask source IDs, Boolean/invalid coverage timestamps, Boolean interval counts, and Boolean or malformed blocked-open timestamp lists. These are additional checks at the structured mask boundary; the mask still does not authenticate the source itself and masked V2 promotion remains blocked.
+
+
+## Bitstamp 2026-11-09 API status semantics change — mandatory historical versioning
+
+Bitstamp's official changelog says the markets endpoint now exposes `matching`, and `trading` now reports order entry rather than the older combined trading state. During a no-matching halt, current semantics are `trading=Enabled`, `matching=Disabled`, while instant/market orders are rejected. Under the older behavior, `trading=Disabled` could mean no matching or full trade halt. The frozen research window ends 2026-11-01, so all historical intervals are legacy and require separate independent evidence for order-entry, matching and instant/market-order states. See `BITSTAMP_MARKET_STATE_SEMANTICS_CHANGE_2026-11-09.md`.
+
+The future V1 verifier, mask and runner now preserve `status_semantics_version`; the reviewers sign `reviewed_status_semantics`. The entire 9 November UTC date is deliberately treated as ambiguous because the official changelog supplies a date but no exact effective time. Legacy intervals must end by 2026-11-09T00:00Z; post-change intervals may begin only at 2026-11-10T00:00Z. No status transition is inferred from one legacy `trading` field.
+
+Exact PR #258 run #517 passed 206/206 offline tests on Python 3.11 and 206/206 on Python 3.13; append-only ledger passed; public research skipped.
