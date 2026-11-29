@@ -1084,3 +1084,13 @@ No proposed tracker weights were changed or approved by this update. Whole-proje
 - Created BITSTAMP_HISTORICAL_MARKET_STATE_API_RESEARCH_2026-11-29.md and identified a precise Bitstamp Support request for full status timelines and order-event retention limits. No API calls/probes were made.
 - Current exact source PR #258 head at time of research: bf29e0f701993a20c514b8924fa670ed4c62fe69; exact-head run #482 passed 188/188 on Python 3.11 and 188/188 on Python 3.13, append-only check PASS, public-research SKIPPED.
 - Full historical status and data rights remain unresolved; no market candles or backtests. Profitability NOT ESTABLISHED; PAPER/LIVE disabled; overall completion UNRATED.
+
+
+## 29 November 2026 — both evidence pins verifier-owned; runner mask input hardened
+
+- Public status-timeline verifier has no caller-supplied expected evidence digest. It uses verifier constant EXPECTED_STATUS_TIMELINE_SHA256 only. Reviewer registry verification likewise uses only EXPECTED_REVIEWER_REGISTRY_SHA256. Both constants remain None and the production loader fails closed unless both are explicitly pinned.
+- Canonical Base64 enforcement now covers trusted Ed25519 public keys and reviewer signatures; decode/re-encode must exactly match the supplied encoded text. Negative tests prove alternate encodings with identical decoded bytes are rejected.
+- Runner boundary hardening rejects whitespace-only source IDs, invalid/Boolean coverage timestamps, Boolean or out-of-bound interval counts, invalid candle open timestamps, and malformed/Boolean blocked-open timestamp lists before using the structured mask.
+- Official Bitstamp API research note documents GET /api/v2/markets current-state fields and POST /api/v2/order_data historical order events. It confirms these documentation pages do not establish a complete historical market-status transition ledger or retention range; no API calls were made.
+- Exact PR #258 head `0041b2daad8f2ac8033ede9cfe90e851be469cbf`; exact-head run #491 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46207009089) passed **193/193 on Python 3.11 and 193/193 on Python 3.13**, append-only ledger PASS, public-research SKIPPED.
+- PR #258 remains OPEN/DRAFT/UNMERGED. Rights NOT VERIFIED; all seven continuous market histories INCOMPLETE; no candles/backtest/orders. Profitability NOT ESTABLISHED; PAPER/LIVE disabled; overall completion UNRATED.
