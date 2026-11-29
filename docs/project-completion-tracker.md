@@ -1056,3 +1056,12 @@ No proposed tracker weights were changed or approved by this update. Whole-proje
 - **Fail-closed status remains:** `EXPECTED_REVIEWER_REGISTRY_SHA256` is `None`, and no real reviewer identities, keys or registry are committed. The verifier cannot accept real evidence until identities and public keys are independently authenticated out-of-band, owner-approved, added to a separate registry and its exact hash pinned in a reviewed code change. Synthetic keys are test-only.
 - Exact PR #258 exact-head workflow run #453 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46205921948) passed append-only trial-ledger verification plus **182/182 offline tests on Python 3.11 and 182/182 on Python 3.13**. Public-research job skipped.
 - PR #258 remains open/draft/unmerged. No public candles or trading actions. Data rights and actual market status remain unresolved; profitability NOT ESTABLISHED; PAPER disabled; LIVE disabled; overall project completion UNRATED.
+
+
+## 29 November 2026 — reviewer trust-root fail-closed proof and Statuspage archive limit
+
+- Exact PR #258 head `b44b0c970c41ab582dd9db4c5a61fd8a83694616`; exact-head CI run #462 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46206162812): append-only registry PASS; 185/185 tests on Python 3.11; 185/185 on Python 3.13; public-research SKIPPED.
+- Added a loader-level test proving the normal production entry point rejects all future status-timeline evidence while `EXPECTED_REVIEWER_REGISTRY_SHA256` is unset. The public verifier no longer accepts a caller-selected trust-registry digest.
+- Research confirmed the observed Bitstamp public Statuspage capture contains only 50 returned incidents spanning 2024-03-02 to 2026-11-04. Atlassian generic Statuspage API docs describe `incidents.json` as returning the 50 most recent items; this is contextual, not Bitstamp-specific contractual documentation. The frozen window starts 2024-01-01, so this feed cannot prove completeness for the full window. No unreported intervals are assumed operational.
+- A dedicated research note records the limitation and the need for an authoritative full pair-specific status export. All seven market ledgers remain incomplete. Data rights remain NOT VERIFIED.
+- No market candles fetched; no backtest or orders. Profitability NOT ESTABLISHED; PAPER disabled; LIVE disabled; overall completion UNRATED.
