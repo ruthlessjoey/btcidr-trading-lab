@@ -149,6 +149,7 @@ def verify_fixture(
     tamper_signature_for=None, omit_signature_for=None,
     omit_registry_reviewer=None, same_key_for_second=False,
     expected_registry_override=None, apply_registry_test_pin=True,
+    noncanonical_registry=False, openssl_unavailable=False,
 ):
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
@@ -293,7 +294,10 @@ def verify_fixture(
             ],
         }
         registry_raw = json.dumps(
-            registry, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+            registry,
+            sort_keys=not noncanonical_registry,
+            separators=(",", ":"),
+            ensure_ascii=False,
         ).encode("utf-8")
         registry_digest = hashlib.sha256(registry_raw).hexdigest()
         raw = json.dumps(
@@ -309,6 +313,14 @@ def verify_fixture(
             "EXPECTED_REVIEWER_REGISTRY_SHA256",
             expected_registry if apply_registry_test_pin else None,
         ):
+            if openssl_unavailable:
+                with mock.patch.object(status_evidence.shutil, "which", return_value=None):
+                    return verify_market_order_status_timeline(
+                        raw,
+                        expected_sha256=expected,
+                        snapshot_root=root,
+                        trusted_reviewer_registry_raw=registry_raw,
+                    )
             return verify_market_order_status_timeline(
                 raw,
                 expected_sha256=expected,
@@ -400,6 +412,14 @@ class MarketOrderStatusEvidenceTests(unittest.TestCase):
     def test_trusted_reviewer_registry_digest_must_match_its_independent_pin(self):
         with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "registry SHA-256 does not match"):
             verify_fixture(valid_manifest(), expected_registry_override="0" * 64)
+
+    def test_reviewer_verification_fails_closed_without_openssl(self):
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "OpenSSL is required"):
+            verify_fixture(valid_manifest(), openssl_unavailable=True)
+
+    def test_trusted_reviewer_registry_must_use_canonical_json(self):
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "canonical JSON"):
+            verify_fixture(valid_manifest(), noncanonical_registry=True)
 
     def test_two_reviewer_ids_cannot_share_one_public_key(self):
         with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "duplicate Ed25519 public keys"):
