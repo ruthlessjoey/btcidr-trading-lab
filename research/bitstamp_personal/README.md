@@ -209,3 +209,12 @@ The availability-mask builder now requires `market_symbol`, exact `pair`, and th
 The per-market research runner no longer accepts a bare boolean list as the optional mask input. It requires the structured mask result and verifies the exact schema, market symbol/pair against the dataset, status digest format, evidence-source ID list, candle count, full coverage start/end, exact boolean array and blocked-open index before simulation. It returns the status-timeline digest and mask market identity with the result. The mask builder still does not authenticate evidence, and any mask-supplied V2 evaluation remains promotion-blocked.
 
 Exact PR #258 run #435 passed 176/176 tests on Python 3.11 and 176/176 on Python 3.13; append-only ledger verification passed; public-research job skipped.
+
+
+## Cryptographic independent-review attestations (29 November 2026)
+
+The future V1 status evidence verifier no longer treats reviewer IDs and Boolean fields inside the timeline manifest as proof of independent review. Each reviewer must provide a detached Ed25519 signature over a domain-separated canonical message binding the reviewer ID, exact evidence SHA-256, ACCEPTED status and all five required review attestations. The verifier checks signatures with OpenSSL `pkeyutl`, requires distinct trusted reviewer IDs and distinct Ed25519 public-key fingerprints, and reports each verified fingerprint.
+
+Trusted public keys are supplied separately through `TRUSTED_REVIEWERS_V1.json`, not by the timeline manifest. The registry itself must be canonical JSON and match `EXPECTED_REVIEWER_REGISTRY_SHA256`, a verifier-controlled constant. The public verifier no longer accepts a caller-supplied expected registry digest. That constant remains `None`, and no trusted reviewer registry or real reviewer keys are committed; production loading therefore fails closed. Synthetic tests generate throwaway Ed25519 keys and temporarily patch the pin only within the test process.
+
+The trust root is not yet operational: reviewer identities and keys still require out-of-band verification and explicit approval before a registry is committed and its SHA-256 pinned. OpenSSL is required for verification. Exact PR #258 run #453 passed 182/182 offline tests on Python 3.11 and 182/182 on Python 3.13; registry append-only check passed; public-research job skipped.
