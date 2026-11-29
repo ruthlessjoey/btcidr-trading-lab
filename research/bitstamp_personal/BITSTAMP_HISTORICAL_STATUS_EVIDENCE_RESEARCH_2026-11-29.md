@@ -137,3 +137,8 @@ PR #258 exact-head workflow run #453 passed 182/182 offline tests on Python 3.11
 The captured Bitstamp public Statuspage response contains 50 incident records and its returned time span runs from 2024-03-02 to 2026-11-04. Atlassian's official generic Statuspage API documentation describes the `/api/v2/incidents.json` endpoint as returning the 50 most recent incidents, not an exhaustive archive (https://status.atlassian.com/api, “Incidents” → “All incidents”). This is contextual Statuspage documentation and not a Bitstamp-specific contractual claim; the Bitstamp response is consistent with it. See `BITSTAMP_STATUSPAGE_HISTORY_COVERAGE_RESEARCH_2026-11-29.md`.
 
 The frozen research window begins 2024-01-01, before the oldest returned incident. No documented date-range pagination or exhaustive history endpoint has been established. The existing five exchange-wide halt/no-matching events prove specific interruptions only; absence of other returned incidents is not evidence of continuous pair availability. All seven pair-specific continuous ledgers remain INCOMPLETE / NOT VERIFIED.
+
+
+## Exact-head verifier regression evidence
+
+PR #258 head `719d7d970ec516c4ee139509e580369d519308b5` passed workflow run #469 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46206272087): 185/185 offline tests on Python 3.11 and 185/185 on Python 3.13. This includes production loader rejection while the reviewer trust-root hash remains unset. Append-only ledger validation passed; public-research was skipped.
