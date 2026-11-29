@@ -638,7 +638,8 @@ def _verify_market(
         "first_listing_timestamp", "first_matching_enabled_timestamp",
         "first_market_orders_enabled_timestamp", "eligible_start_timestamp",
         "coverage_end_timestamp", "listing_source_ids",
-        "market_order_source_ids", "status_intervals",
+        "first_matching_source_ids", "market_order_source_ids",
+        "status_intervals",
     }
     if not isinstance(market, dict) or set(market) != fields:
         raise MarketOrderStatusEvidenceError(
@@ -704,8 +705,12 @@ def _verify_market(
         f"{symbol}.listing_source_ids", "LISTING_NOTICE",
     )
     _referenced_sources(
+        market["first_matching_source_ids"], sources,
+        f"{symbol}.first_matching_source_ids", "LEGACY_MATCHING_STATE",
+    )
+    _referenced_sources(
         market["market_order_source_ids"], sources,
-        f"{symbol}.market_order_source_ids", "MARKET_STATUS_LEDGER",
+        f"{symbol}.market_order_source_ids", "LEGACY_MARKET_ORDER_STATE",
     )
 
     intervals = market["status_intervals"]
