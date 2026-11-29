@@ -259,6 +259,28 @@ def verify_fixture(
             if reviewer_id == omit_signature_for:
                 reviewer.pop("signature_ed25519_b64")
 
+        if len(registry_reviewers) < 2:
+            unused_private = root / "unused-trust-reviewer.private.pem"
+            unused_public = root / "unused-trust-reviewer.public.der"
+            subprocess.run(
+                ["openssl", "genpkey", "-algorithm", "ED25519", "-out", str(unused_private)],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE, check=True, timeout=5,
+            )
+            subprocess.run(
+                ["openssl", "pkey", "-in", str(unused_private), "-pubout",
+                 "-outform", "DER", "-out", str(unused_public)],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE, check=True, timeout=5,
+            )
+            registry_reviewers.append({
+                "reviewer_id": "unused-trust-reviewer",
+                "status": "ACTIVE",
+                "public_key_ed25519_der_b64": base64.b64encode(
+                    unused_public.read_bytes()
+                ).decode("ascii"),
+            })
+
         registry = {
             "schema_version": 1,
             "registry_id": "BITSTAMP_SPOT_REVIEWER_TRUST_ROOT_V1",
