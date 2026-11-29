@@ -50,6 +50,23 @@ def _interval(start, end, *, trading="Enabled", matching="Enabled",
     }
 
 
+def _noncanonical_b64_same_bytes(encoded):
+    alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    padding = len(encoded) - len(encoded.rstrip("="))
+    position = -2 if padding == 1 else -3 if padding == 2 else None
+    if position is None:
+        raise AssertionError("fixture expected padded Base64")
+    value = alphabet.index(encoded[position])
+    keep = 0b111100 if padding == 1 else 0b110000
+    replacement = (value & keep) | 1
+    candidate = encoded[:position] + alphabet[replacement] + (
+        encoded[position + 1:] if position != -1 else ""
+    )
+    if base64.b64decode(candidate, validate=True) != base64.b64decode(encoded, validate=True):
+        raise AssertionError("noncanonical Base64 fixture changed decoded bytes")
+    return candidate
+
+
 def valid_manifest():
     sources = [
         {
@@ -243,10 +260,14 @@ def verify_fixture(
             )
             public_der = public_der_path.read_bytes()
             if reviewer_id not in {row["reviewer_id"] for row in registry_reviewers}:
+                encoded_public_der = base64.b64encode(public_der).decode("ascii")
+            if reviewer_id == noncanonical_public_key_for:
+                encoded_public_der = _noncanonical_b64_same_bytes(encoded_public_der)
+            if reviewer_id not in {row["reviewer_id"] for row in registry_reviewers}:
                 registry_reviewers.append({
                     "reviewer_id": reviewer_id,
                     "status": "ACTIVE",
-                    "public_key_ed25519_der_b64": base64.b64encode(public_der).decode("ascii"),
+                    "public_key_ed25519_der_b64": encoded_public_der,
                 })
             message_path = root / f"{reviewer_id}-{index}.message.bin"
             signature_path = root / f"{reviewer_id}-{index}.signature.bin"
@@ -260,7 +281,10 @@ def verify_fixture(
             signature = signature_path.read_bytes()
             if reviewer_id == tamper_signature_for:
                 signature = bytes([signature[0] ^ 1]) + signature[1:]
-            reviewer["signature_ed25519_b64"] = base64.b64encode(signature).decode("ascii")
+            encoded_signature = base64.b64encode(signature).decode("ascii")
+            if reviewer_id == noncanonical_signature_for:
+                encoded_signature = _noncanonical_b64_same_bytes(encoded_signature)
+            reviewer["signature_ed25519_b64"] = encoded_signature
             if reviewer_id == omit_signature_for:
                 reviewer.pop("signature_ed25519_b64")
 
@@ -437,6 +461,20 @@ class MarketOrderStatusEvidenceTests(unittest.TestCase):
     def test_trusted_reviewer_registry_must_use_canonical_json(self):
         with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "canonical JSON"):
             verify_fixture(valid_manifest(), noncanonical_registry=True)
+
+    def test_noncanonical_public_key_base64_is_rejected(self):
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "public key base64 is not canonical"):
+            verify_fixture(
+                valid_manifest(),
+                noncanonical_public_key_for="reviewer-alpha",
+            )
+
+    def test_noncanonical_signature_base64_is_rejected(self):
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "signature base64 is not canonical"):
+            verify_fixture(
+                valid_manifest(),
+                noncanonical_signature_for="reviewer-alpha",
+            )
 
     def test_two_reviewer_ids_cannot_share_one_public_key(self):
         with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "duplicate Ed25519 public keys"):
