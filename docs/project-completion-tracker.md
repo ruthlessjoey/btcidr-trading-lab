@@ -1074,3 +1074,13 @@ No proposed tracker weights were changed or approved by this update. Whole-proje
 - The suite proves the production status-timeline loader remains fail-closed while `EXPECTED_REVIEWER_REGISTRY_SHA256` is unset. The public verifier cannot accept a caller-provided expected registry digest; it uses only the verifier constant. Added fail-closed tests for missing OpenSSL and noncanonical trust-registry JSON.
 - The Statuspage coverage note records that the observed Bitstamp feed returns 50 recent incidents from 2024-03-02 to 2026-11-04, not a complete history for the frozen window starting 2024-01-01. No missing periods are inferred operational.
 - Data rights remain NOT VERIFIED; all seven pair histories remain incomplete; no candle data or backtest run; profitability NOT ESTABLISHED; PAPER/LIVE disabled; completion UNRATED.
+
+
+## 29 November 2026 — official Bitstamp market-state API evidence lead
+
+- Inspected official Bitstamp API documentation for GET /api/v2/markets/: its documented response exposes current trading, instant_and_market_orders, and market_type fields, not a historical state timeline. The docs state that /api/v2/trading-pairs-info/ became obsolete on 15 October 2024 and was replaced by /api/v2/markets/.
+- Inspected official documentation for POST /api/v2/order_data/: it returns historical public order events for WebSocket gap recovery using inclusive since_id and exclusive until_id; omitted start defaults to 24 hours before until_id. The docs do not establish retention, archive completeness, or market-level status-transition events. Order events and absence of events cannot be used as proof of market availability.
+- Official error codes clarify meanings: 500.010 instant trading disabled; 500.011 market trading disabled; 500.012 matching blocked. These are definitions, not historical observations.
+- Created BITSTAMP_HISTORICAL_MARKET_STATE_API_RESEARCH_2026-11-29.md and identified a precise Bitstamp Support request for full status timelines and order-event retention limits. No API calls/probes were made.
+- Current exact source PR #258 head at time of research: bf29e0f701993a20c514b8924fa670ed4c62fe69; exact-head run #482 passed 188/188 on Python 3.11 and 188/188 on Python 3.13, append-only check PASS, public-research SKIPPED.
+- Full historical status and data rights remain unresolved; no market candles or backtests. Profitability NOT ESTABLISHED; PAPER/LIVE disabled; overall completion UNRATED.
