@@ -435,6 +435,10 @@ def _trusted_reviewer_index(
             raise MarketOrderStatusEvidenceError(
                 f"trusted reviewer {reviewer_id} public key is not valid base64"
             ) from exc
+        if base64.b64encode(public_der).decode("ascii") != encoded:
+            raise MarketOrderStatusEvidenceError(
+                f"trusted reviewer {reviewer_id} public key base64 is not canonical"
+            )
         if (
             len(public_der) != len(_ED25519_SPKI_PREFIX) + 32
             or not public_der.startswith(_ED25519_SPKI_PREFIX)
@@ -585,6 +589,10 @@ def _verify_review(
             raise MarketOrderStatusEvidenceError(
                 f"reviewer[{index}] signature is not valid base64"
             ) from exc
+        if base64.b64encode(signature).decode("ascii") != signature_text:
+            raise MarketOrderStatusEvidenceError(
+                f"reviewer[{index}] signature base64 is not canonical"
+            )
         _verify_ed25519_signature(
             trusted["public_key_der"],
             _review_attestation_message(digest, reviewer),
