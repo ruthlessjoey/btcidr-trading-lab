@@ -954,6 +954,40 @@ class CostSensitivityTests(unittest.TestCase):
             evaluate_market({"market_symbol": "btcusd"}, dataset,
                             execution_availability_mask=mask)
 
+    def test_runner_accepts_more_than_32_sources_across_multiple_status_intervals(self):
+        candles = [candle() for _ in range(30)]
+        for index, row in enumerate(candles):
+            row["open_timestamp"] = index * 3600
+            row["timestamp"] = (index + 1) * 3600
+        dataset = {
+            "market_symbol": "btcusd", "pair": "BTC/USD",
+            "row_count": len(candles), "first_open_timestamp": 0,
+            "last_close_timestamp": len(candles) * 3600,
+            "dataset_sha256": "a" * 64, "raw_page_sha256": "b" * 64,
+            "page_count": 1, "coverage_status": "CONTIGUOUS",
+            "gap_count": 0, "candles": candles,
+        }
+        mask = structured_availability_mask(
+            candles,
+            source_ids=[f"status-source-{index:02d}" for index in range(33)],
+        )
+        mask["status_interval_count"] = 2
+        fold_plan = [
+            {"fold_id": f"wf-{index + 1:02d}", "train_start": 0,
+             "train_end": max(0, start - 1), "test_start": start,
+             "test_end": start + 2, "liquidation_index": start + 2}
+            for index, start in enumerate((1, 5, 9, 13, 17))
+        ]
+        result = evaluate_market(
+            {"market_symbol": "btcusd"}, dataset,
+            fold_plan=fold_plan,
+            execution_availability_mask=mask,
+            compute_promotion=False,
+        )
+        self.assertEqual(
+            result["execution_availability"],
+            "CALLER_SUPPLIED_MASK_APPLIED_SOURCE_AUTHENTICATION_EXTERNAL",
+        )
     def test_evaluate_market_rejects_unknown_or_missing_status_semantics_version(self):
         candles = [candle() for _ in range(30)]
         for index, row in enumerate(candles):
