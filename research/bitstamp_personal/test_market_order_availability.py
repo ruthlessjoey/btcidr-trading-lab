@@ -20,13 +20,23 @@ def make_candles(count=4, step=3600):
 
 def interval(start, end, *, trading="Enabled", matching="Enabled",
              market_orders=None, market_type="SPOT", source_ids=None,
-             market_symbol="btcusd", pair="BTC/USD"):
+             market_symbol="btcusd", pair="BTC/USD",
+             status_semantics_version="BITSTAMP_MARKETS_API_V2_PRE_2026_11_09_EXPLICIT",
+             legacy_state_evidence=None, semantics_source_ids=None):
     if market_orders is None:
         market_orders = (
             "Enabled"
             if trading == "Enabled" and matching == "Enabled"
             else "Disabled"
         )
+    if semantics_source_ids is None:
+        semantics_source_ids = ["market-state-semantics"]
+    if status_semantics_version == "BITSTAMP_MARKETS_API_V2_PRE_2026_11_09_EXPLICIT" and legacy_state_evidence is None:
+        legacy_state_evidence = {
+            "trading_source_ids": ["legacy-order-entry"],
+            "matching_source_ids": ["legacy-matching"],
+            "instant_and_market_orders_source_ids": ["legacy-market-orders"],
+        }
     return {
         "market_symbol": market_symbol,
         "pair": pair,
@@ -37,6 +47,9 @@ def interval(start, end, *, trading="Enabled", matching="Enabled",
         "matching": matching,
         "instant_and_market_orders": market_orders,
         "source_ids": ["official-status-ledger"] if source_ids is None else source_ids,
+        "status_semantics_version": status_semantics_version,
+        "semantics_source_ids": semantics_source_ids,
+        "legacy_state_evidence": legacy_state_evidence,
     }
 
 
@@ -98,6 +111,58 @@ class MarketOrderAvailabilityTests(unittest.TestCase):
             make_candles(), [interval(0, 14400)],
                 market_symbol="btcusd", pair="BTC/USD",
                 status_timeline_sha256="not-a-digest",
+            )
+
+    def test_legacy_interval_requires_direct_matching_evidence_and_semantics_source(self):
+        row = interval(0, 14400)
+        row["legacy_state_evidence"]["matching_source_ids"] = []
+        with self.assertRaisesRegex(MarketOrderAvailabilityError, "matching_source_ids is invalid"):
+            build_market_order_availability_mask(
+                make_candles(),
+                [row],
+                market_symbol="btcusd", pair="BTC/USD",
+                status_timeline_sha256="a" * 64,
+            )
+        row = interval(0, 14400, semantics_source_ids=[])
+        with self.assertRaisesRegex(MarketOrderAvailabilityError, "semantics source IDs are invalid"):
+            build_market_order_availability_mask(
+                make_candles(),
+                [row],
+                market_symbol="btcusd", pair="BTC/USD",
+                status_timeline_sha256="a" * 64,
+            )
+
+    def test_mask_rejects_legacy_timeline_intersecting_semantics_change_date(self):
+        row = interval(0, 1794182401)
+        with self.assertRaisesRegex(MarketOrderAvailabilityError, "ambiguous 2026-11-09"):
+            build_market_order_availability_mask(
+                make_candles(),
+                [row],
+                market_symbol="btcusd", pair="BTC/USD",
+                status_timeline_sha256="a" * 64,
+            )
+
+    def test_mask_rejects_current_semantics_before_november_10_utc(self):
+        row = interval(
+            0, 14400,
+            status_semantics_version="BITSTAMP_MARKETS_API_V2_POST_2026_11_09",
+        )
+        with self.assertRaisesRegex(MarketOrderAvailabilityError, "cannot be used before"):
+            build_market_order_availability_mask(
+                make_candles(),
+                [row],
+                market_symbol="btcusd", pair="BTC/USD",
+                status_timeline_sha256="a" * 64,
+            )
+
+    def test_mask_rejects_unknown_status_semantics_version(self):
+        row = interval(0, 14400, status_semantics_version="LEGACY_GUESS")
+        with self.assertRaisesRegex(MarketOrderAvailabilityError, "unknown status semantics"):
+            build_market_order_availability_mask(
+                make_candles(),
+                [row],
+                market_symbol="btcusd", pair="BTC/USD",
+                status_timeline_sha256="a" * 64,
             )
 
     def test_post_only_interval_is_not_market_order_executable(self):
