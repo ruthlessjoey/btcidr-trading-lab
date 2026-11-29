@@ -62,3 +62,8 @@ OpenSSL is a runtime requirement for Ed25519 verification. The tested GitHub Act
 The public verifier reads the separately supplied trusted-key registry bytes but derives the expected registry digest only from verifier constant `EXPECTED_REVIEWER_REGISTRY_SHA256`. There is no caller parameter for this trust pin. The default loader also rejects operation while the constant is `None`, and a dedicated test covers this production-entrypoint behavior. Synthetic unit tests can temporarily set the module constant only within their test process.
 
 No real reviewer registry or public keys exist in the repository. This is intentionally not usable for evidence acceptance yet: real reviewer identities and keys must be authenticated out-of-band and approved before the exact registry digest is committed to the verifier constant. The current status-timeline digest is also unset.
+
+
+## Verified production-loader fail-closed behavior
+
+The production loader-level test creates a candidate manifest file but leaves `EXPECTED_REVIEWER_REGISTRY_SHA256` unset. Loading is rejected before a status timeline can be accepted. The verifier also has no public parameter for the expected trust-registry hash: it reads the value only from the module constant. Unit tests temporarily patch the constant in process only, using throwaway keys that are never committed. The same suite tests that missing OpenSSL and noncanonical trust-registry JSON fail closed.
