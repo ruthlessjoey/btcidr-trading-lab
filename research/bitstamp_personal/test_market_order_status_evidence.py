@@ -168,7 +168,8 @@ def verify_fixture(
     omit_registry_reviewer=None, same_key_for_second=False,
     expected_registry_override=None, apply_registry_test_pin=True,
     apply_status_test_pin=True, noncanonical_registry=False,
-    openssl_unavailable=False,
+    openssl_unavailable=False, noncanonical_signature_for=None,
+    noncanonical_public_key_for=None,
 ):
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
@@ -261,9 +262,8 @@ def verify_fixture(
             public_der = public_der_path.read_bytes()
             if reviewer_id not in {row["reviewer_id"] for row in registry_reviewers}:
                 encoded_public_der = base64.b64encode(public_der).decode("ascii")
-            if reviewer_id == noncanonical_public_key_for:
-                encoded_public_der = _noncanonical_b64_same_bytes(encoded_public_der)
-            if reviewer_id not in {row["reviewer_id"] for row in registry_reviewers}:
+                if reviewer_id == noncanonical_public_key_for:
+                    encoded_public_der = _noncanonical_b64_same_bytes(encoded_public_der)
                 registry_reviewers.append({
                     "reviewer_id": reviewer_id,
                     "status": "ACTIVE",
