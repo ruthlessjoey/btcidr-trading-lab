@@ -51,3 +51,8 @@ The exact-head CI run #400 validated both preceding and following timeline cover
 The mask builder requires the exact frozen `market_symbol`, `pair`, and the accepted status-timeline SHA-256 supplied by the separate verifier. Every status interval must itself carry the same symbol and pair. A cross-market interval list is rejected even if its timestamps and states are structurally valid.
 
 The returned mask includes `market_symbol`, `pair`, and `status_timeline_sha256`; it continues to identify itself as a built mask and states that it does not authenticate evidence. Per-market evaluation consumes the structured mask, not a bare boolean list, and independently compares the symbol/pair and coverage window against its dataset before forwarding the exact booleans to the simulator. V2 promotion remains blocked for every masked result.
+
+
+## Additional strict validation at the runner boundary
+
+The per-market runner independently rejects whitespace-only source IDs, invalid or Boolean coverage timestamps, invalid/Boolean status interval counts, and malformed/Boolean blocked-open timestamps. It checks the blocked-open list against exact candle open timestamps before passing the availability mask to the walk-forward simulator. These checks do not authenticate status evidence; source authentication remains external to the mask builder and any mask-supplied V2 promotion remains blocked.
