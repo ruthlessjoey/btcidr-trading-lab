@@ -56,3 +56,8 @@ The returned mask includes `market_symbol`, `pair`, and `status_timeline_sha256`
 ## Additional strict validation at the runner boundary
 
 The per-market runner independently rejects whitespace-only source IDs, invalid or Boolean coverage timestamps, invalid/Boolean status interval counts, and malformed/Boolean blocked-open timestamps. It checks the blocked-open list against exact candle open timestamps before passing the availability mask to the walk-forward simulator. These checks do not authenticate status evidence; source authentication remains external to the mask builder and any mask-supplied V2 promotion remains blocked.
+
+
+## Status semantics version and source lineage
+
+Each interval must carry a versioned Bitstamp API state-semantics identifier and an official changelog source ID. Legacy pre-2026-11-09 intervals are allowed only with separate explicit source IDs for order entry, matching and instant/market-order availability. The mask includes all generic, semantics and field-specific legacy source IDs in `status_evidence_source_ids`, preserves interval semantics, and exposes `status_semantics_versions`. The entire 2026-11-09 UTC day is blocked because the official documentation does not publish an exact effective time.
