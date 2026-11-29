@@ -14,6 +14,7 @@ from market_order_status_evidence import (
     FROZEN_SYMBOLS,
     MarketOrderStatusEvidenceError,
     evidence_payload_sha256,
+    load_verified_market_order_status_timeline,
     verify_market_order_status_timeline,
     _review_attestation_message,
 )
@@ -404,6 +405,14 @@ class MarketOrderStatusEvidenceTests(unittest.TestCase):
     def test_reviewer_must_exist_in_independently_pinned_registry(self):
         with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "not in the independently pinned trust registry"):
             verify_fixture(valid_manifest(), omit_registry_reviewer="reviewer-beta")
+
+    def test_default_loader_fails_closed_while_reviewer_registry_pin_is_unset(self):
+        self.assertIsNone(status_evidence.EXPECTED_REVIEWER_REGISTRY_SHA256)
+        with tempfile.TemporaryDirectory() as temp:
+            manifest_path = Path(temp) / "MARKET_ORDER_STATUS_TIMELINE_V1.json"
+            manifest_path.write_bytes(b"{}")
+            with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "registry digest is not pinned"):
+                load_verified_market_order_status_timeline(manifest_path)
 
     def test_caller_cannot_choose_its_own_reviewer_registry_trust_pin(self):
         with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "registry digest is not pinned"):
