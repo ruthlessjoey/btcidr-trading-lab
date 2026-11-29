@@ -1065,3 +1065,12 @@ No proposed tracker weights were changed or approved by this update. Whole-proje
 - Research confirmed the observed Bitstamp public Statuspage capture contains only 50 returned incidents spanning 2024-03-02 to 2026-11-04. Atlassian generic Statuspage API docs describe `incidents.json` as returning the 50 most recent items; this is contextual, not Bitstamp-specific contractual documentation. The frozen window starts 2024-01-01, so this feed cannot prove completeness for the full window. No unreported intervals are assumed operational.
 - A dedicated research note records the limitation and the need for an authoritative full pair-specific status export. All seven market ledgers remain incomplete. Data rights remain NOT VERIFIED.
 - No market candles fetched; no backtest or orders. Profitability NOT ESTABLISHED; PAPER disabled; LIVE disabled; overall completion UNRATED.
+
+
+### 29 November — production loader and cryptographic trust root exact-head CI
+
+- PR #258 exact head: `719d7d970ec516c4ee139509e580369d519308b5` (base `fe309c31b17337af6ca35753b072f5e8b36d1c26`), OPEN/DRAFT/UNMERGED, mergeable.
+- Run #469 (https://github.com/ruthlessjoey/btcidr-trading-lab/actions/runs/46206272087) passed append-only registry validation and **185/185 offline tests on Python 3.11 and 185/185 on Python 3.13**. Public-research skipped.
+- The suite proves the production status-timeline loader remains fail-closed while `EXPECTED_REVIEWER_REGISTRY_SHA256` is unset. The public verifier cannot accept a caller-provided expected registry digest; it uses only the verifier constant. Added fail-closed tests for missing OpenSSL and noncanonical trust-registry JSON.
+- The Statuspage coverage note records that the observed Bitstamp feed returns 50 recent incidents from 2024-03-02 to 2026-11-04, not a complete history for the frozen window starting 2024-01-01. No missing periods are inferred operational.
+- Data rights remain NOT VERIFIED; all seven pair histories remain incomplete; no candle data or backtest run; profitability NOT ESTABLISHED; PAPER/LIVE disabled; completion UNRATED.
