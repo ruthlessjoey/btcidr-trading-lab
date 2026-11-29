@@ -746,7 +746,7 @@ def evaluate_market(
         execution_status_semantics_versions = list(semantics_versions)
         source_ids = execution_availability_mask["status_evidence_source_ids"]
         if (not isinstance(source_ids, list) or not source_ids
-                or len(source_ids) > 32
+                or len(source_ids) > 8192
                 or any(not isinstance(source_id, str) or not source_id.strip()
                        or len(source_id) > 128 for source_id in source_ids)
                 or len(set(source_ids)) != len(source_ids)):
