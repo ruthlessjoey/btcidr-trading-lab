@@ -218,3 +218,10 @@ The future V1 status evidence verifier no longer treats reviewer IDs and Boolean
 Trusted public keys are supplied separately through `TRUSTED_REVIEWERS_V1.json`, not by the timeline manifest. The registry itself must be canonical JSON and match `EXPECTED_REVIEWER_REGISTRY_SHA256`, a verifier-controlled constant. The public verifier no longer accepts a caller-supplied expected registry digest. That constant remains `None`, and no trusted reviewer registry or real reviewer keys are committed; production loading therefore fails closed. Synthetic tests generate throwaway Ed25519 keys and temporarily patch the pin only within the test process.
 
 The trust root is not yet operational: reviewer identities and keys still require out-of-band verification and explicit approval before a registry is committed and its SHA-256 pinned. OpenSSL is required for verification. Exact PR #258 run #453 passed 182/182 offline tests on Python 3.11 and 182/182 on Python 3.13; registry append-only check passed; public-research job skipped.
+
+
+## Statuspage history is a bounded recent-incident feed, not a full historical ledger
+
+A separate research note records the historical-coverage limit. The previously captured Bitstamp Statuspage response contained 50 incident objects and spanned 2024-03-02 through 2026-11-04. Atlassian's official generic Statuspage API documentation describes `incidents.json` as returning the 50 most recent incidents; it is contextual documentation, not a Bitstamp-specific contractual statement. The observed Bitstamp response is consistent with this limit but does not prove that the exchange has no other historical export. The frozen window starts 2024-01-01, so the observed feed misses the first two months and cannot prove that intervening status events are complete. Missing incidents must never be interpreted as uninterrupted market availability.
+
+See `BITSTAMP_STATUSPAGE_HISTORY_COVERAGE_RESEARCH_2026-11-29.md`. All seven pair-specific status ledgers remain INCOMPLETE / NOT VERIFIED.
