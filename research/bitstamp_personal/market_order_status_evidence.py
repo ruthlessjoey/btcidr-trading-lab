@@ -772,7 +772,6 @@ def _verify_market(
 def verify_market_order_status_timeline(
     raw: bytes,
     *,
-    expected_sha256: str | None,
     snapshot_root: Path | None,
     trusted_reviewer_registry_raw: bytes | None,
 ) -> dict[str, Any]:
@@ -785,11 +784,14 @@ def verify_market_order_status_timeline(
         raise MarketOrderStatusEvidenceError(
             "status timeline manifest exceeds the 512 KiB limit"
         )
-    if expected_sha256 is None:
+    if EXPECTED_STATUS_TIMELINE_SHA256 is None:
         raise MarketOrderStatusEvidenceError(
             "accepted status timeline digest is not pinned"
         )
-    expected = _sha(expected_sha256, "expected_sha256")
+    expected = _sha(
+        EXPECTED_STATUS_TIMELINE_SHA256,
+        "EXPECTED_STATUS_TIMELINE_SHA256",
+    )
     try:
         manifest = json.loads(
             raw.decode("utf-8", errors="strict"),
@@ -955,7 +957,6 @@ def load_verified_market_order_status_timeline(
         ) from exc
     return verify_market_order_status_timeline(
         raw,
-        expected_sha256=EXPECTED_STATUS_TIMELINE_SHA256,
         snapshot_root=manifest_path.parent,
         trusted_reviewer_registry_raw=reviewer_registry_raw,
     )
