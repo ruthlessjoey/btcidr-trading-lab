@@ -26,6 +26,27 @@ from research_runner import (
 from market_order_availability import build_market_order_availability_mask
 
 
+def structured_availability_mask(candles, *, availability=None, source_ids=None):
+    availability = [True] * len(candles) if availability is None else availability
+    return {
+        "status": "MARKET_ORDER_AVAILABILITY_MASK_BUILT_V1",
+        "source_evidence_authentication": "NOT_PERFORMED_BY_MASK_MODULE",
+        "market_symbol": "btcusd",
+        "pair": "BTC/USD",
+        "status_timeline_sha256": "c" * 64,
+        "status_evidence_source_ids": ["official-status-ledger"] if source_ids is None else source_ids,
+        "candle_count": len(candles),
+        "status_interval_count": 1,
+        "coverage_start_timestamp": candles[0]["open_timestamp"],
+        "coverage_end_timestamp": candles[-1]["timestamp"],
+        "execution_allowed_at_open": availability,
+        "blocked_open_timestamps": [
+            row["open_timestamp"] for row, allowed in zip(candles, availability)
+            if not allowed
+        ],
+    }
+
+
 def candle(open_price="100", close_price="100", volume="10000", low_price=None):
     low = min(Decimal(open_price), Decimal(close_price)) if low_price is None else Decimal(low_price)
     return {
@@ -846,6 +867,82 @@ class CostSensitivityTests(unittest.TestCase):
             "blocked_open_timestamps": [],
         }
         with self.assertRaisesRegex(ValueError, "coverage"):
+            evaluate_market({"market_symbol": "btcusd"}, dataset,
+                            execution_availability_mask=mask)
+
+    def test_evaluate_market_rejects_whitespace_only_mask_source_id(self):
+        candles = [candle() for _ in range(30)]
+        for index, row in enumerate(candles):
+            row["open_timestamp"] = index * 3600
+            row["timestamp"] = (index + 1) * 3600
+        dataset = {
+            "market_symbol": "btcusd", "pair": "BTC/USD",
+            "row_count": len(candles), "first_open_timestamp": 0,
+            "last_close_timestamp": len(candles) * 3600,
+            "dataset_sha256": "a" * 64, "raw_page_sha256": "b" * 64,
+            "page_count": 1, "coverage_status": "CONTIGUOUS",
+            "gap_count": 0, "candles": candles,
+        }
+        mask = structured_availability_mask(candles, source_ids=["   "])
+        with self.assertRaisesRegex(ValueError, "source IDs are invalid"):
+            evaluate_market({"market_symbol": "btcusd"}, dataset,
+                            execution_availability_mask=mask)
+
+    def test_evaluate_market_rejects_boolean_coverage_timestamp(self):
+        candles = [candle() for _ in range(30)]
+        for index, row in enumerate(candles):
+            row["open_timestamp"] = index * 3600
+            row["timestamp"] = (index + 1) * 3600
+        dataset = {
+            "market_symbol": "btcusd", "pair": "BTC/USD",
+            "row_count": len(candles), "first_open_timestamp": 0,
+            "last_close_timestamp": len(candles) * 3600,
+            "dataset_sha256": "a" * 64, "raw_page_sha256": "b" * 64,
+            "page_count": 1, "coverage_status": "CONTIGUOUS",
+            "gap_count": 0, "candles": candles,
+        }
+        mask = structured_availability_mask(candles)
+        mask["coverage_start_timestamp"] = False
+        with self.assertRaisesRegex(ValueError, "coverage timestamps are invalid"):
+            evaluate_market({"market_symbol": "btcusd"}, dataset,
+                            execution_availability_mask=mask)
+
+    def test_evaluate_market_rejects_boolean_blocked_open_timestamp(self):
+        candles = [candle() for _ in range(30)]
+        for index, row in enumerate(candles):
+            row["open_timestamp"] = index * 3600
+            row["timestamp"] = (index + 1) * 3600
+        dataset = {
+            "market_symbol": "btcusd", "pair": "BTC/USD",
+            "row_count": len(candles), "first_open_timestamp": 0,
+            "last_close_timestamp": len(candles) * 3600,
+            "dataset_sha256": "a" * 64, "raw_page_sha256": "b" * 64,
+            "page_count": 1, "coverage_status": "CONTIGUOUS",
+            "gap_count": 0, "candles": candles,
+        }
+        availability = [False] + [True] * (len(candles) - 1)
+        mask = structured_availability_mask(candles, availability=availability)
+        mask["blocked_open_timestamps"] = [False]
+        with self.assertRaisesRegex(ValueError, "blocked-open index"):
+            evaluate_market({"market_symbol": "btcusd"}, dataset,
+                            execution_availability_mask=mask)
+
+    def test_evaluate_market_rejects_boolean_status_interval_count(self):
+        candles = [candle() for _ in range(30)]
+        for index, row in enumerate(candles):
+            row["open_timestamp"] = index * 3600
+            row["timestamp"] = (index + 1) * 3600
+        dataset = {
+            "market_symbol": "btcusd", "pair": "BTC/USD",
+            "row_count": len(candles), "first_open_timestamp": 0,
+            "last_close_timestamp": len(candles) * 3600,
+            "dataset_sha256": "a" * 64, "raw_page_sha256": "b" * 64,
+            "page_count": 1, "coverage_status": "CONTIGUOUS",
+            "gap_count": 0, "candles": candles,
+        }
+        mask = structured_availability_mask(candles)
+        mask["status_interval_count"] = True
+        with self.assertRaisesRegex(ValueError, "counts do not match"):
             evaluate_market({"market_symbol": "btcusd"}, dataset,
                             execution_availability_mask=mask)
 
