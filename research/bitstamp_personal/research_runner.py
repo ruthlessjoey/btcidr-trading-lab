@@ -708,11 +708,12 @@ def evaluate_market(
     execution_allowed_at_open = None
     execution_mask_sha256 = None
     execution_status_timeline_sha256 = None
+    execution_status_semantics_versions = None
     if execution_availability_mask is not None:
         required_mask_fields = {
             "status", "source_evidence_authentication", "market_symbol", "pair",
             "status_timeline_sha256", "status_evidence_source_ids",
-            "candle_count", "status_interval_count", "coverage_start_timestamp",
+            "status_semantics_versions", "candle_count", "status_interval_count", "coverage_start_timestamp",
             "coverage_end_timestamp", "execution_allowed_at_open",
             "blocked_open_timestamps",
         }
@@ -730,6 +731,19 @@ def evaluate_market(
         if (not isinstance(execution_status_timeline_sha256, str)
                 or re.fullmatch(r"[0-9a-f]{64}", execution_status_timeline_sha256) is None):
             raise ValueError("execution availability mask status timeline digest is invalid")
+        semantics_versions = execution_availability_mask["status_semantics_versions"]
+        allowed_semantics_versions = {
+            "BITSTAMP_MARKETS_API_V2_PRE_2026_11_09_EXPLICIT",
+            "BITSTAMP_MARKETS_API_V2_POST_2026_11_09",
+        }
+        if (not isinstance(semantics_versions, list)
+                or not semantics_versions
+                or len(semantics_versions) > 2
+                or any(not isinstance(version, str) or version not in allowed_semantics_versions
+                       for version in semantics_versions)
+                or len(set(semantics_versions)) != len(semantics_versions)):
+            raise ValueError("execution availability mask status semantics versions are invalid")
+        execution_status_semantics_versions = list(semantics_versions)
         source_ids = execution_availability_mask["status_evidence_source_ids"]
         if (not isinstance(source_ids, list) or not source_ids
                 or len(source_ids) > 32
@@ -882,6 +896,7 @@ def evaluate_market(
         "market_impact_surcharge_bps_per_side": [str(x) for x in MARKET_IMPACT_SURCHARGE_BPS],
         "execution_availability_mask_sha256": execution_availability_mask_sha256,
         "execution_status_timeline_sha256": execution_status_timeline_sha256,
+        "execution_status_semantics_versions": execution_status_semantics_versions,
         "execution_mask_market_symbol": (
             dataset["market_symbol"] if execution_allowed_at_open is not None else None
         ),
@@ -947,6 +962,7 @@ def evaluate_market(
         ),
         "execution_availability_mask_sha256": execution_availability_mask_sha256,
         "execution_status_timeline_sha256": execution_status_timeline_sha256,
+        "execution_status_semantics_versions": execution_status_semantics_versions,
         "execution_mask_market_symbol": (
             dataset["market_symbol"] if execution_allowed_at_open is not None else None
         ),
