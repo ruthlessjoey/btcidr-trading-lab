@@ -1,6 +1,8 @@
+import base64
 import hashlib
 import json
 import tempfile
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -11,6 +13,7 @@ from market_order_status_evidence import (
     MarketOrderStatusEvidenceError,
     evidence_payload_sha256,
     verify_market_order_status_timeline,
+    _review_attestation_message,
 )
 from market_order_availability import build_market_order_availability_mask
 
@@ -140,6 +143,9 @@ def verify_fixture(
     manifest, *, update_review=True, corrupt_source_id=None,
     omit_source_id=None, expected_override=None,
     capture_claim_mismatch_source_id=None,
+    tamper_signature_for=None, omit_signature_for=None,
+    omit_registry_reviewer=None, same_key_for_second=False,
+    expected_registry_override=None,
 ):
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
@@ -173,7 +179,10 @@ def verify_fixture(
         digest = evidence_payload_sha256(manifest)
         if update_review:
             review = manifest.get("independent_review")
-            if not isinstance(review, dict) or not review.get("reviewers"):
+            if not isinstance(review, dict):
+                review = {"status": "NOT_YET_SET", "reviewers": []}
+            reviewers = review.get("reviewers")
+            if not isinstance(reviewers, list) or not reviewers:
                 reviewers = [
                     {
                         "reviewer_id": reviewer_id,
@@ -187,22 +196,82 @@ def verify_fixture(
                     }
                     for reviewer_id in ("reviewer-alpha", "reviewer-beta")
                 ]
-                manifest["independent_review"] = {
-                    "status": "ACCEPTED",
-                    "reviewers": reviewers,
-                }
+            review["status"] = "ACCEPTED"
+            for reviewer in reviewers:
+                reviewer["reviewed_evidence_sha256"] = digest
+            manifest["independent_review"] = review
+        reviewers = manifest["independent_review"]["reviewers"]
+
+        registry_reviewers = []
+        private_keys = {}
+        for index, reviewer in enumerate(reviewers):
+            reviewer_id = reviewer["reviewer_id"]
+            if same_key_for_second and index == 1:
+                private_key = private_keys[reviewers[0]["reviewer_id"]]
             else:
-                review["status"] = "ACCEPTED"
-                for reviewer in review["reviewers"]:
-                    if isinstance(reviewer, dict):
-                        reviewer["reviewed_evidence_sha256"] = digest
-            # The digest excludes independent_review and remains stable.
+                private_key = root / f"{reviewer_id}-{index}.private.pem"
+                subprocess.run(
+                    ["openssl", "genpkey", "-algorithm", "ED25519",
+                     "-out", str(private_key)],
+                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                    stderr=subprocess.PIPE, check=True, timeout=5,
+                )
+                private_keys[reviewer_id] = private_key
+            public_der_path = root / f"{reviewer_id}-{index}.public.der"
+            subprocess.run(
+                ["openssl", "pkey", "-in", str(private_key), "-pubout",
+                 "-outform", "DER", "-out", str(public_der_path)],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE, check=True, timeout=5,
+            )
+            public_der = public_der_path.read_bytes()
+            registry_reviewers.append({
+                "reviewer_id": reviewer_id,
+                "status": "ACTIVE",
+                "public_key_ed25519_der_b64": base64.b64encode(public_der).decode("ascii"),
+            })
+            message_path = root / f"{reviewer_id}-{index}.message.bin"
+            signature_path = root / f"{reviewer_id}-{index}.signature.bin"
+            message_path.write_bytes(_review_attestation_message(digest, reviewer))
+            subprocess.run(
+                ["openssl", "pkeyutl", "-sign", "-inkey", str(private_key),
+                 "-rawin", "-in", str(message_path), "-out", str(signature_path)],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE, check=True, timeout=5,
+            )
+            signature = signature_path.read_bytes()
+            if reviewer_id == tamper_signature_for:
+                signature = bytes([signature[0] ^ 1]) + signature[1:]
+            reviewer["signature_ed25519_b64"] = base64.b64encode(signature).decode("ascii")
+            if reviewer_id == omit_signature_for:
+                reviewer.pop("signature_ed25519_b64")
+
+        registry = {
+            "schema_version": 1,
+            "registry_id": "BITSTAMP_SPOT_REVIEWER_TRUST_ROOT_V1",
+            "reviewers": [
+                row for row in registry_reviewers
+                if row["reviewer_id"] != omit_registry_reviewer
+            ],
+        }
+        registry_raw = json.dumps(
+            registry, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode("utf-8")
+        registry_digest = hashlib.sha256(registry_raw).hexdigest()
         raw = json.dumps(
             manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False
         ).encode("utf-8")
         expected = digest if expected_override is None else expected_override
+        expected_registry = (
+            registry_digest if expected_registry_override is None
+            else expected_registry_override
+        )
         return verify_market_order_status_timeline(
-            raw, expected_sha256=expected, snapshot_root=root
+            raw,
+            expected_sha256=expected,
+            snapshot_root=root,
+            trusted_reviewer_registry_raw=registry_raw,
+            expected_reviewer_registry_sha256=expected_registry,
         )
 
 
@@ -212,6 +281,15 @@ class MarketOrderStatusEvidenceTests(unittest.TestCase):
         self.assertEqual(result["market_count"], 7)
         self.assertTrue(result["rights_verified"])
         self.assertTrue(result["independent_review_accepted"])
+        self.assertEqual(len(result["reviewer_registry_sha256"]), 64)
+        self.assertEqual(
+            {reviewer["reviewer_id"] for reviewer in result["verified_reviewers"]},
+            {"reviewer-alpha", "reviewer-beta"},
+        )
+        self.assertTrue(all(
+            len(reviewer["public_key_sha256"]) == 64
+            for reviewer in result["verified_reviewers"]
+        ))
         self.assertGreater(
             result["eligible_start_by_symbol"]["pepeusd"],
             FROZEN_START_TIMESTAMP,
@@ -260,6 +338,26 @@ class MarketOrderStatusEvidenceTests(unittest.TestCase):
         manifest["independent_review"]["reviewers"][1]["reviewer_id"] = "reviewer-alpha"
         with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "must be distinct"):
             verify_fixture(manifest)
+
+    def test_tampered_ed25519_review_signature_is_rejected(self):
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "signature is invalid"):
+            verify_fixture(valid_manifest(), tamper_signature_for="reviewer-alpha")
+
+    def test_reviewer_signature_is_mandatory(self):
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "reviewers\\[0\\] schema"):
+            verify_fixture(valid_manifest(), omit_signature_for="reviewer-alpha")
+
+    def test_reviewer_must_exist_in_independently_pinned_registry(self):
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "not in the independently pinned trust registry"):
+            verify_fixture(valid_manifest(), omit_registry_reviewer="reviewer-beta")
+
+    def test_trusted_reviewer_registry_digest_must_match_its_independent_pin(self):
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "registry SHA-256 does not match"):
+            verify_fixture(valid_manifest(), expected_registry_override="0" * 64)
+
+    def test_two_reviewer_ids_cannot_share_one_public_key(self):
+        with self.assertRaisesRegex(MarketOrderStatusEvidenceError, "distinct trusted public keys"):
+            verify_fixture(valid_manifest(), same_key_for_second=True)
 
     def test_every_reviewer_must_attest_disabled_interval_review(self):
         manifest = valid_manifest()
