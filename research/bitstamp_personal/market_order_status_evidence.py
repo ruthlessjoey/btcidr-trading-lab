@@ -234,6 +234,7 @@ def _verify_capture_file(
         or not isinstance(capture.get("capture_kind"), str)
         or not capture.get("capture_kind").strip()
         or capture.get("source_id") != source_id
+        or capture.get("evidence_type") != source["evidence_type"]
         or capture.get("source_url") != source["url"]
         or capture.get("claim") != source["claim"]
     ):
