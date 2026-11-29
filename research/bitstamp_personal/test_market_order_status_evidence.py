@@ -444,17 +444,17 @@ class MarketOrderStatusEvidenceTests(unittest.TestCase):
 
     def test_legacy_no_matching_state_keeps_order_entry_distinct_from_matching(self):
         manifest = valid_manifest()
-        interval_row = manifest["markets"][0]["status_intervals"][0]
+        interval_row = manifest["markets"][0]["status_intervals"][1]
         interval_row["trading"] = "Enabled"
         interval_row["matching"] = "Disabled"
         interval_row["instant_and_market_orders"] = "Disabled"
         result = verify_fixture(manifest)
-        first_interval = result["status_intervals_by_symbol"]["btcusd"][0]
-        self.assertEqual(first_interval["trading"], "Enabled")
-        self.assertEqual(first_interval["matching"], "Disabled")
-        self.assertEqual(first_interval["instant_and_market_orders"], "Disabled")
+        no_matching_interval = result["status_intervals_by_symbol"]["btcusd"][1]
+        self.assertEqual(no_matching_interval["trading"], "Enabled")
+        self.assertEqual(no_matching_interval["matching"], "Disabled")
+        self.assertEqual(no_matching_interval["instant_and_market_orders"], "Disabled")
         self.assertEqual(
-            first_interval["status_semantics_version"],
+            no_matching_interval["status_semantics_version"],
             "BITSTAMP_MARKETS_API_V2_PRE_2026_11_09_EXPLICIT",
         )
 
