@@ -83,6 +83,8 @@ def get_decimals(mint: str) -> int:
 
 def evaluate_pool(pair: dict, symbol: str, mint: str, now_s: int) -> dict:
     address = pair.get("pairAddress")
+    if not isinstance(address, str) or not address.strip():
+        raise ValueError("missing pool address")
     dex = str(pair.get("dexId", "")).lower()
     base = pair.get("baseToken") or {}
     quote = pair.get("quoteToken") or {}
@@ -166,7 +168,16 @@ def main() -> int:
             errors.append({"symbol": symbol, "reason": str(exc)})
     eligible.sort(key=lambda x: (x["liquidity_usd"], x["volume_24h_usd"]), reverse=True)
     # Keep at most three fully verified pools; no thresholds are relaxed.
-    selected = eligible[:3]
+    selected = []
+    selected_addresses = set()
+    for item in eligible:
+        address = item["pool_address"]
+        if address in selected_addresses:
+            continue
+        selected.append(item)
+        selected_addresses.add(address)
+        if len(selected) == 3:
+            break
     template = json.loads(Path(args.template).read_text(encoding="utf-8"))
     pools = list(template.get("pools", []))
     existing_pool_addresses = {p.get("pool_address") for p in pools if isinstance(p, dict)}
