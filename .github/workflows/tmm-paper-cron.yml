@@ -1,0 +1,68 @@
+name: TMM Solana PAPER Cron
+
+on:
+  push:
+    branches:
+      - feature/solana-paper-e2e
+    paths:
+      - "runner.py"
+      - "config/solana_approved_pools.json"
+      - "scripts/check_candidate_pools.py"
+      - ".github/workflows/tmm-paper-cron.yml"
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: tmm-solana-paper-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  paper-cycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Restore PAPER ledger
+        uses: actions/cache@v4
+        with:
+          path: data/tmm_paper.db
+          key: tmm-paper-db-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            tmm-paper-db-${{ github.ref_name }}-
+
+      - name: Discover and verify Solana meme pools
+        run: python scripts/check_candidate_pools.py --write-config data/solana_verified_pools.json
+
+      - name: Run one public-feed PAPER cycle
+        run: |
+          python runner.py --paper-once \
+            --config data/solana_verified_pools.json \
+            --db data/tmm_paper.db \
+            --status data/paper_status.json
+
+      - name: Checkpoint SQLite ledger
+        if: always()
+        run: |
+          if [ -f data/tmm_paper.db ]; then
+            python -c "import sqlite3; db=sqlite3.connect('data/tmm_paper.db'); db.execute('PRAGMA wal_checkpoint(TRUNCATE)'); db.close()"
+          fi
+
+      - name: Upload iPhone-readable PAPER status
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tmm-paper-status-${{ github.run_number }}
+          path: data/paper_status.json
+          if-no-files-found: warn
+          retention-days: 14
