@@ -25,11 +25,14 @@ def deterministic_pump_fixture() -> list[CandleBar]:
     bars, price = [], 0.0025
     for i in range(576):
         phase = i % 80
-        if phase < 55:
+        previous_price = price
+        if i == 282:
+            price *= 0.90  # deterministic adverse shock to exercise the stop-loss path
+        elif phase < 55:
             price *= 1.004
         else:
             price *= 0.994
-        open_price = price / (1.004 if phase < 55 else 0.994)
+        open_price = previous_price
         high = max(open_price, price) * 1.002
         low = min(open_price, price) * 0.998
         volume = 50000.0 if phase < 55 and i % 7 == 0 else 15000.0
