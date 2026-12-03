@@ -32,7 +32,7 @@ jobs:
         run: python -m pip install --disable-pip-version-check pytest
       - name: Run full offline M5-M6, learning, batch and replay suite
         run: >-
-          python -m pytest -q
+          python -m pytest -q -s
           tests/test_e2e_solana_paper.py
           tests/test_alpha_components.py
           tests/test_learning_and_batch.py
