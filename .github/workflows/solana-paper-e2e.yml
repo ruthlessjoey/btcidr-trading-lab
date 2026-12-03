@@ -1,0 +1,37 @@
+name: Solana PAPER E2E
+
+on:
+  push:
+    branches:
+      - feature/solana-paper-e2e
+    paths:
+      - "markets/paper/**"
+      - "markets/providers/solana_dex_feed.py"
+      - "markets/strategies/meme_momentum_s1.py"
+      - "config/solana_approved_pools.json"
+      - "runner.py"
+      - "tests/test_e2e_solana_paper.py"
+      - ".github/workflows/solana-paper-e2e.yml"
+  pull_request:
+    branches:
+      - feature/solana-paper-e2e
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  paper-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install pytest
+        run: python -m pip install --disable-pip-version-check pytest
+      - name: Run real-M6 offline PAPER acceptance tests
+        run: python -m pytest -q tests/test_e2e_solana_paper.py
