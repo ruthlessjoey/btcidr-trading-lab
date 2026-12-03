@@ -193,7 +193,8 @@ def test_live_runner_reports_successful_no_trade_below_market_thresholds(monkeyp
 
     monkeypatch.setattr(runner, "SolanaDexFeed", FeedFixture)
     db = str(tmp_path / "no_trade.db")
-    result = runner.run_paper_once("config/solana_approved_pools.json", db)
+    status_path = str(tmp_path / "paper_status.json")
+    result = runner.run_paper_once("config/solana_approved_pools.json", db, status_path)
 
     assert result == 0
     output = json.loads(capsys.readouterr().out.strip())
@@ -201,6 +202,17 @@ def test_live_runner_reports_successful_no_trade_below_market_thresholds(monkeyp
     assert output["reason_codes"] == ["MIN_VOLUME_24H_USD"]
     assert output["paper_execution"] == "NOT_ATTEMPTED"
     assert output["required_minimums_usd"]["volume_24h"] == 500000.0
+
+    status = json.loads((tmp_path / "paper_status.json").read_text(encoding="utf-8"))
+    assert status["mode"] == "PAPER"
+    assert status["live_trading_enabled"] is False
+    assert status["run_status"] == "NO_ELIGIBLE_POOLS"
+    assert status["cash_usd"] == pytest.approx(1000.0)
+    assert status["total_equity_usd"] == pytest.approx(1000.0)
+    assert status["open_positions"] == []
+    assert status["recent_m6_decisions"] == []
+    assert status["executed_fills"] == []
+    assert status["pool_evaluations"][0]["reason_codes"] == ["MIN_VOLUME_24H_USD"]
 
     ledger = SqlitePaperLedger(db, "1000")
     try:
