@@ -81,7 +81,9 @@ def replay_pump(bars, db_path):
             parsed, report = build_strategy_report(listing=LISTING,bars=window,
                                                    now_s=now_s,venue="orca")
             closes=[bar.close for bar in window]
-            ranges=[(max(closes[j],closes[j-1])-min(closes[j],closes[j-1]))/closes[j]
+            ranges=[max(window[j].high-window[j].low,
+                         abs(window[j].high-closes[j-1]),
+                         abs(window[j].low-closes[j-1]))/closes[j]
                     for j in range(1,len(closes))]
             atr=sum(ranges[-14:])/min(14,len(ranges))
             baseline=sum(bar.volume_usd for bar in window[-11:-1])/10
