@@ -263,6 +263,15 @@ def run_paper_once(config_path: str, db_path: str, status_path: str = "data/pape
                         "liquidity": float(pool["min_liquidity_usd"]),
                         "volume_24h": float(pool["min_volume_24h_usd"]),
                     },
+                    "market_metrics": {
+                        "liquidity_usd": snapshot.liquidity_usd,
+                        "volume_24h_usd": snapshot.volume_24h_usd,
+                        "mark_price_usd": snapshot.mark_price_usd,
+                        "feed_divergence_pct": None,
+                        "observed_at_utc": snapshot.observed_at_utc.isoformat(),
+                        "snapshot_source": snapshot.source,
+                        "candle_source": "geckoterminal",
+                    },
                     "market_data": {
                         "completed_5m_candles": exc.completed_candle_count,
                         "latest_completed_candle_close_utc": exc.latest_completed_close_utc.isoformat(),
@@ -290,6 +299,15 @@ def run_paper_once(config_path: str, db_path: str, status_path: str = "data/pape
                     "required_minimums_usd": {
                         "liquidity": float(pool["min_liquidity_usd"]),
                         "volume_24h": float(pool["min_volume_24h_usd"]),
+                    },
+                    "market_metrics": {
+                        "liquidity_usd": snapshot.liquidity_usd,
+                        "volume_24h_usd": snapshot.volume_24h_usd,
+                        "mark_price_usd": snapshot.mark_price_usd,
+                        "feed_divergence_pct": divergence * 100.0,
+                        "observed_at_utc": snapshot.observed_at_utc.isoformat(),
+                        "snapshot_source": snapshot.source,
+                        "candle_source": "geckoterminal",
                     },
                     "market_data": {
                         "completed_5m_candles": len(bars),
