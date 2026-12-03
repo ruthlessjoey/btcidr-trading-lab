@@ -21,14 +21,9 @@ concurrency:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 jobs:
   paper-cycle:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:
@@ -91,7 +86,21 @@ jobs:
         with:
           path: _site
 
+  deploy-pages:
+    needs: paper-cycle
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      # Mitigate the upstream artifact-visibility race in deploy-pages.
+      - name: Allow Pages artifact index to settle
+        run: sleep 60
+
       - name: Deploy GitHub Pages
-        if: success()
         id: deployment
         uses: actions/deploy-pages@v4
