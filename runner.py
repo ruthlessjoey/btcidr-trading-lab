@@ -113,7 +113,7 @@ def run_paper_once(config_path: str, db_path: str) -> int:
     feed = SolanaDexFeed()
     ledger = SqlitePaperLedger(db_path, config.get("initial_cash_usd", "1000"))
     try:
-        markets, marks = [], {}
+        markets, marks, skipped = [], {}, []
         for pool in active:
             fields = ("m6_listing","base_symbol","quote_symbol","base_token_address","quote_token_address",
                       "pool_address","dex","quantity_step")
@@ -185,6 +185,8 @@ def run_paper_once(config_path: str, db_path: str) -> int:
                 "m6_reason_codes":list(result.risk_decision.reason_codes),
                 "paper_receipt":None if result.receipt is None else result.receipt.__dict__,
             }, sort_keys=True))
+        for item in skipped:
+            print(json.dumps(item, sort_keys=True))
         return 0
     finally:
         ledger.close()

@@ -2,13 +2,15 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 import inspect
+import json
 
 import pytest
 
 import markets.risk.engine as real_m6_engine
 from markets.paper.m6_bridge import M6PaperBridge, RiskGateViolation
 from markets.paper.sqlite_ledger import LedgerError, SqlitePaperLedger
-from markets.providers.solana_dex_feed import CandleBar
+from markets.providers.solana_dex_feed import CandleBar, PoolMarketSnapshot
+import runner
 from markets.strategies.engine import evaluate_report
 from markets.strategies.meme_momentum_s1 import SolanaMemeMomentumS1
 from runner import build_strategy_report, validate_closed_candles
@@ -158,5 +160,51 @@ def test_ledger_rejects_fill_without_m6_eligible_decision(tmp_path):
             )
         assert ledger.get_cash_usd() == pytest.approx(1000)
         assert ledger.get_trades() == []
+    finally:
+        ledger.close()
+
+
+def test_live_runner_reports_successful_no_trade_below_market_thresholds(monkeypatch, tmp_path, capsys):
+    now = datetime.now(timezone.utc)
+    aligned_close = datetime.fromtimestamp((int(now.timestamp()) // 300) * 300, tz=timezone.utc)
+    bars = _bars(aligned_close)
+    snapshot = PoolMarketSnapshot(
+        canonical_symbol="WIF-SOL",
+        pool_address=POOL,
+        mark_price_usd=bars[-1].close,
+        liquidity_usd=3956429.52,
+        volume_24h_usd=208585.80,
+        observed_at_utc=now,
+        base_token_address="EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm",
+        quote_token_address="So11111111111111111111111111111111111111112",
+        dex="raydium",
+        eligibility_reasons=("MIN_VOLUME_24H_USD",),
+    )
+
+    class FeedFixture:
+        def fetch_pool_metrics(self, *args, **kwargs):
+            return snapshot
+
+        def fetch_5m_candles(self, *args, **kwargs):
+            return bars
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(runner, "SolanaDexFeed", FeedFixture)
+    db = str(tmp_path / "no_trade.db")
+    result = runner.run_paper_once("config/solana_approved_pools.json", db)
+
+    assert result == 0
+    output = json.loads(capsys.readouterr().out.strip())
+    assert output["status"] == "NO_TRADE"
+    assert output["reason_codes"] == ["MIN_VOLUME_24H_USD"]
+    assert output["paper_execution"] == "NOT_ATTEMPTED"
+    assert output["required_minimums_usd"]["volume_24h"] == 500000.0
+
+    ledger = SqlitePaperLedger(db, "1000")
+    try:
+        assert ledger.get_trades() == []
+        assert ledger.get_cash_usd() == pytest.approx(1000.0)
     finally:
         ledger.close()

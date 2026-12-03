@@ -37,6 +37,7 @@ class PoolMarketSnapshot:
     quote_token_address: str
     dex: str
     source: str = "dexscreener"
+    eligibility_reasons: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -124,13 +125,16 @@ class SolanaDexFeed:
         price = _number(pair.get("priceUsd"), "priceUsd")
         liquidity = _number((pair.get("liquidity") or {}).get("usd"), "liquidity.usd")
         volume = _number((pair.get("volume") or {}).get("h24"), "volume.h24", allow_zero=True)
-        if liquidity < _number(min_liquidity_usd, "minimum liquidity"):
-            raise SolanaDexFeedError("Pool liquidity is below configured minimum")
-        if volume < _number(min_volume_24h_usd, "minimum 24h volume", allow_zero=True):
-            raise SolanaDexFeedError("Pool 24h volume is below configured minimum")
+        minimum_liquidity = _number(min_liquidity_usd, "minimum liquidity")
+        minimum_volume = _number(min_volume_24h_usd, "minimum 24h volume", allow_zero=True)
+        eligibility_reasons = []
+        if liquidity < minimum_liquidity:
+            eligibility_reasons.append("MIN_LIQUIDITY_USD")
+        if volume < minimum_volume:
+            eligibility_reasons.append("MIN_VOLUME_24H_USD")
         return PoolMarketSnapshot(canonical_symbol, pool_address, price, liquidity, volume,
                                   datetime.now(timezone.utc), expected_base_mint, expected_quote_mint,
-                                  str(pair["dexId"]).lower())
+                                  str(pair["dexId"]).lower(), eligibility_reasons=tuple(eligibility_reasons))
 
     def fetch_5m_candles(
         self, pool_address: str, limit: int = 60, max_age_seconds: int = 600,
