@@ -36,6 +36,8 @@ def evaluate_meme_momentum(
     take_profit_pct: float = 0.18, volume_surge_threshold: float = 1.5,
     highs: Sequence[float] | None = None, lows: Sequence[float] | None = None,
 ) -> MemeSignalDecision:
+    closes = list(closes)
+    volumes_usd = list(volumes_usd)
     if len(closes) < 24 or len(volumes_usd) != len(closes):
         raise ValueError("At least 24 aligned candles are required")
     highs = list(closes) if highs is None else list(highs)
