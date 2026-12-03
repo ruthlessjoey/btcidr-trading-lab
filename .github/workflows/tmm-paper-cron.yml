@@ -10,6 +10,7 @@ on:
       - "config/solana_approved_pools.json"
       - "scripts/check_candidate_pools.py"
       - "markets/providers/solana_dex_feed.py"
+      - "markets/strategies/meme_momentum_s1.py"
       - ".github/workflows/tmm-paper-cron.yml"
   schedule:
     - cron: "3,18,33,48 * * * *"
