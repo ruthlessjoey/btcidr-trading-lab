@@ -116,7 +116,7 @@ class SolanaMemeMomentumS1(Strategy):
     description = "5-minute EMA momentum with ATR regime filter, multi-candle confirmation, volume surge and volatility-aware exits."
     asset_classes = ("crypto",)
     market_types = ("spot",)
-    quote_assets = ("SOL",)
+    quote_assets = ("SOL", "USDC")
     intervals_s = (300,)
     reason_codes = ("MOMENTUM_BUY", "MOMENTUM_STOP_LOSS", "MOMENTUM_TAKE_PROFIT", "MOMENTUM_REVERSAL", "MOMENTUM_TRAILING_LOCK", "MOMENTUM_HOLD")
     CONFIG_SCHEMA = {
