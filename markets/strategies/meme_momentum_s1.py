@@ -34,17 +34,24 @@ def evaluate_meme_momentum(
     current_position_qty: float, avg_entry_price: float, available_cash_usd: float,
     allocation_fraction: float = 0.05, stop_loss_pct: float = 0.08,
     take_profit_pct: float = 0.18, volume_surge_threshold: float = 1.5,
+    highs: Sequence[float] | None = None, lows: Sequence[float] | None = None,
 ) -> MemeSignalDecision:
     if len(closes) < 24 or len(volumes_usd) != len(closes):
         raise ValueError("At least 24 aligned candles are required")
-    values = list(closes) + list(volumes_usd) + [
+    highs = list(closes) if highs is None else list(highs)
+    lows = list(closes) if lows is None else list(lows)
+    if len(highs) != len(closes) or len(lows) != len(closes):
+        raise ValueError("High/low arrays must align with closes")
+    values = list(closes) + list(volumes_usd) + highs + lows + [
         current_position_qty, avg_entry_price, available_cash_usd,
         allocation_fraction, stop_loss_pct, take_profit_pct, volume_surge_threshold,
     ]
     if not all(math.isfinite(float(x)) for x in values):
         raise ValueError("Strategy inputs must be finite")
-    if any(float(x) <= 0 for x in closes) or any(float(x) < 0 for x in volumes_usd):
+    if any(float(x) <= 0 for x in closes + highs + lows) or any(float(x) < 0 for x in volumes_usd):
         raise ValueError("Invalid candle price or volume")
+    if any(highs[i] < max(closes[i], lows[i]) or lows[i] > min(closes[i], highs[i]) for i in range(len(closes))):
+        raise ValueError("Invalid high/low bounds")
     if min(current_position_qty, avg_entry_price, available_cash_usd) < 0:
         raise ValueError("Negative position or account value is not supported")
     if not 0 < allocation_fraction <= 0.25 or not 0 < stop_loss_pct < 0.5 or not 0 < take_profit_pct <= 5 or not 1.25 <= volume_surge_threshold <= 3.0:
@@ -58,9 +65,11 @@ def evaluate_meme_momentum(
     vol_ratio = float(volumes_usd[-1]) / mean_vol if mean_vol > 0 else 0.0
     true_ranges = []
     for i in range(1, len(closes)):
-        high_proxy = max(float(closes[i]), float(closes[i-1]))
-        low_proxy = min(float(closes[i]), float(closes[i-1]))
-        true_ranges.append((high_proxy - low_proxy) / float(closes[i]))
+        high = float(highs[i])
+        low = float(lows[i])
+        previous_close = float(closes[i-1])
+        true_range = max(high - low, abs(high - previous_close), abs(low - previous_close))
+        true_ranges.append(true_range / float(closes[i]))
     atr_fraction = sum(true_ranges[-14:]) / min(14, len(true_ranges)) if true_ranges else 0.0
     trend_confirmed = all(float(closes[i]) > float(closes[i-1]) for i in range(len(closes)-3, len(closes)))
     choppy_regime = atr_fraction < 0.0015
@@ -125,6 +134,8 @@ class SolanaMemeMomentumS1(Strategy):
         signal = evaluate_meme_momentum(
             closes=[c.close for c in candles],
             volumes_usd=[0.0 if c.volume is None else c.volume for c in candles],
+            highs=[c.high for c in candles],
+            lows=[c.low for c in candles],
             current_position_qty=config["current_position_qty"],
             avg_entry_price=config["avg_entry_price"],
             available_cash_usd=config["available_cash_usd"],
