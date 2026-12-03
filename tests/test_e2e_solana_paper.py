@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 import inspect
 import json
+from pathlib import Path
 
 import pytest
 
@@ -194,7 +195,11 @@ def test_live_runner_reports_successful_no_trade_below_market_thresholds(monkeyp
     monkeypatch.setattr(runner, "SolanaDexFeed", FeedFixture)
     db = str(tmp_path / "no_trade.db")
     status_path = str(tmp_path / "paper_status.json")
-    result = runner.run_paper_once("config/solana_approved_pools.json", db, status_path)
+    config = json.loads(Path("config/solana_approved_pools.json").read_text(encoding="utf-8"))
+    config["pools"] = [p for p in config["pools"] if p["m6_listing"] == LISTING]
+    config_path = tmp_path / "wif_no_trade_config.json"
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+    result = runner.run_paper_once(str(config_path), db, status_path)
 
     assert result == 0
     output = json.loads(capsys.readouterr().out.strip())
