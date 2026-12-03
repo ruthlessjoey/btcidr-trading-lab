@@ -118,8 +118,17 @@ class M6PaperBridge:
         risk_config = build_risk_config(mapping)
         indicators = strategy_decision.indicators
         mark = _d(indicators.get("mark_price_usd"), "M5 mark", True)
-        if listing_text not in mark_prices or _d(mark_prices[listing_text], "account mark", True) != mark:
-            raise M6BridgeError("M5 and account marks must match")
+        if listing_text not in mark_prices:
+            raise M6BridgeError("Current listing is missing its market mark")
+        raw_mark = _d(mark_prices[listing_text], "account mark", True)
+        # M5 StrategyDecision intentionally rounds all float indicators to eight
+        # decimal places. Require the market mark to round to exactly that value,
+        # then use the same normalized value for M6 price and account valuation.
+        normalized_mark = Decimal(str(round(float(raw_mark), 8)))
+        if normalized_mark != mark:
+            raise M6BridgeError("M5 mark differs from the source market mark at M5 precision")
+        account_marks = dict(mark_prices)
+        account_marks[listing_text] = format(mark, "f")
         requested = None
         stop = None
         if side in (BUY, SELL):
@@ -130,7 +139,7 @@ class M6PaperBridge:
         if side == BUY:
             stop = _d(indicators.get("stop_price_usd"), "M5 stop price", True)
 
-        account = self.build_account_snapshot(mark_prices, risk_config)
+        account = self.build_account_snapshot(account_marks, risk_config)
         request = RiskRequest(
             strategy_decision=strategy_decision,
             listing=listing_text,
