@@ -133,43 +133,81 @@ class SolanaDexFeed:
             raise SolanaDexFeedError("Provider JSON root must be an object")
         return payload
 
+    def fetch_pool_metrics_batch(self, pools: list[dict]) -> dict[str, PoolMarketSnapshot]:
+        """Fetch exact approved Solana pair snapshots in batches of at most 30."""
+        if not isinstance(pools, list) or not pools:
+            raise SolanaDexFeedError("At least one approved pool is required")
+        by_address = {}
+        for pool in pools:
+            if not isinstance(pool, dict):
+                raise SolanaDexFeedError("Pool batch entries must be objects")
+            required = ("m6_listing", "pool_address", "dex", "base_token_address",
+                        "quote_token_address", "min_liquidity_usd", "min_volume_24h_usd")
+            if any(not isinstance(pool.get(k), str) or not pool[k].strip() for k in required[:5]):
+                raise SolanaDexFeedError("Pool batch identity fields must be non-empty strings")
+            address = pool["pool_address"]
+            if address in by_address:
+                raise SolanaDexFeedError("Duplicate pool address in approved batch")
+            by_address[address] = pool
+        addresses = list(by_address)
+        snapshots = {}
+        for offset in range(0, len(addresses), 30):
+            batch = addresses[offset:offset + 30]
+            path = "https://api.dexscreener.com/latest/dex/pairs/solana/" + ",".join(batch)
+            payload = self._get_json(path)
+            pairs = payload.get("pairs")
+            if not isinstance(pairs, list):
+                raise SolanaDexFeedError("DEX Screener response has no pairs list")
+            grouped = {}
+            for pair in pairs:
+                if isinstance(pair, dict) and pair.get("chainId") == "solana":
+                    grouped.setdefault(pair.get("pairAddress"), []).append(pair)
+            for address in batch:
+                pool = by_address[address]
+                matches = grouped.get(address, [])
+                if len(matches) != 1:
+                    raise SolanaDexFeedError("Exact Solana pool address was not returned uniquely")
+                pair = matches[0]
+                base, quote = pair.get("baseToken") or {}, pair.get("quoteToken") or {}
+                if not isinstance(base, dict) or not isinstance(quote, dict):
+                    raise SolanaDexFeedError("DEX Screener token identity is malformed")
+                if str(pair.get("dexId", "")).lower() != pool["dex"].lower():
+                    raise SolanaDexFeedError("DEX mismatch")
+                if base.get("address") != pool["base_token_address"] or quote.get("address") != pool["quote_token_address"]:
+                    raise SolanaDexFeedError("Pool token mint mismatch")
+                price = _number(pair.get("priceUsd"), "priceUsd")
+                liquidity = _number((pair.get("liquidity") or {}).get("usd"), "liquidity.usd")
+                volume = _number((pair.get("volume") or {}).get("h24"), "volume.h24", allow_zero=True)
+                minimum_liquidity = _number(pool["min_liquidity_usd"], "minimum liquidity")
+                minimum_volume = _number(pool["min_volume_24h_usd"], "minimum 24h volume", allow_zero=True)
+                reasons = []
+                if liquidity < minimum_liquidity:
+                    reasons.append("MIN_LIQUIDITY_USD")
+                if volume < minimum_volume:
+                    reasons.append("MIN_VOLUME_24H_USD")
+                snapshots[address] = PoolMarketSnapshot(
+                    pool["m6_listing"], address, price, liquidity, volume,
+                    datetime.now(timezone.utc), pool["base_token_address"],
+                    pool["quote_token_address"], str(pair["dexId"]).lower(),
+                    eligibility_reasons=tuple(reasons),
+                )
+        if set(snapshots) != set(addresses):
+            raise SolanaDexFeedError("DEX Screener batch did not return every approved pool")
+        return snapshots
+
     def fetch_pool_metrics(
         self, canonical_symbol: str, pool_address: str,
         min_liquidity_usd: float, min_volume_24h_usd: float, *,
         expected_dex: str, expected_base_mint: str, expected_quote_mint: str,
     ) -> PoolMarketSnapshot:
-        if not all(isinstance(v, str) and v.strip() for v in (
-            canonical_symbol, pool_address, expected_dex, expected_base_mint, expected_quote_mint
-        )):
-            raise SolanaDexFeedError("Pool identity fields must be non-empty strings")
-        payload = self._get_json(DEXSCREENER_PAIR_URL.format(pool_address=pool_address))
-        pairs = payload.get("pairs")
-        if not isinstance(pairs, list):
-            raise SolanaDexFeedError("DEX Screener response has no pairs list")
-        matches = [p for p in pairs if isinstance(p, dict) and p.get("pairAddress") == pool_address and p.get("chainId") == "solana"]
-        if len(matches) != 1:
-            raise SolanaDexFeedError("Exact Solana pool address was not returned uniquely")
-        pair = matches[0]
-        base, quote = pair.get("baseToken") or {}, pair.get("quoteToken") or {}
-        if not isinstance(base, dict) or not isinstance(quote, dict):
-            raise SolanaDexFeedError("DEX Screener token identity is malformed")
-        if str(pair.get("dexId", "")).lower() != expected_dex.lower():
-            raise SolanaDexFeedError("DEX mismatch")
-        if base.get("address") != expected_base_mint or quote.get("address") != expected_quote_mint:
-            raise SolanaDexFeedError("Pool token mint mismatch")
-        price = _number(pair.get("priceUsd"), "priceUsd")
-        liquidity = _number((pair.get("liquidity") or {}).get("usd"), "liquidity.usd")
-        volume = _number((pair.get("volume") or {}).get("h24"), "volume.h24", allow_zero=True)
-        minimum_liquidity = _number(min_liquidity_usd, "minimum liquidity")
-        minimum_volume = _number(min_volume_24h_usd, "minimum 24h volume", allow_zero=True)
-        eligibility_reasons = []
-        if liquidity < minimum_liquidity:
-            eligibility_reasons.append("MIN_LIQUIDITY_USD")
-        if volume < minimum_volume:
-            eligibility_reasons.append("MIN_VOLUME_24H_USD")
-        return PoolMarketSnapshot(canonical_symbol, pool_address, price, liquidity, volume,
-                                  datetime.now(timezone.utc), expected_base_mint, expected_quote_mint,
-                                  str(pair["dexId"]).lower(), eligibility_reasons=tuple(eligibility_reasons))
+        pool = {
+            "m6_listing": canonical_symbol, "pool_address": pool_address,
+            "min_liquidity_usd": str(min_liquidity_usd),
+            "min_volume_24h_usd": str(min_volume_24h_usd),
+            "dex": expected_dex, "base_token_address": expected_base_mint,
+            "quote_token_address": expected_quote_mint,
+        }
+        return self.fetch_pool_metrics_batch([pool])[pool_address]
 
     def fetch_5m_candles(
         self, pool_address: str, *, base_token_address: str,
