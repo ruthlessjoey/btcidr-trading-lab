@@ -134,7 +134,9 @@ def replay_pump(bars, db_path):
 
 def test_historical_pump_replay_uses_real_m6_and_sqlite(tmp_path):
     bars = _live_history() if os.getenv("TMM_REPLAY_LIVE_GECKO") == "1" else deterministic_pump_fixture()
-    metrics = replay_pump(bars,tmp_path/"pump_replay.db")
+    db_path = Path(os.getenv("TMM_REPLAY_DB_PATH", str(tmp_path/"pump_replay.db")))
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    metrics = replay_pump(bars, db_path)
     assert metrics["m6_decisions"] > 0
     assert metrics["paper_fills"] >= 0
     assert 0.5 <= metrics["equity_multiplier"] < 10
