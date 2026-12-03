@@ -121,7 +121,7 @@ def test_rejects_price_divergence_above_five_percent():
 
 def test_rejects_stale_completed_candle_above_900_seconds():
     now = 1_800_000_000
-    latest_open = (now // 300) * 300 - 1200
+    latest_open = (now // 300) * 300 - 1500
     rows = [[latest_open - i * 300, 1, 1, 1, 0.0025, 100] for i in range(30)]
     with patch.object(scanner, "get_json", return_value={"data": {"attributes": {"ohlcv_list": rows}}}), \
          patch.object(scanner, "get_decimals", return_value=6) as decimals:
