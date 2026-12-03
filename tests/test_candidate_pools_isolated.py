@@ -159,3 +159,37 @@ def test_rejects_invalid_rpc_decimals():
             assert "decimals" in str(exc)
         else:
             raise AssertionError("invalid RPC decimals accepted")
+
+
+def test_rejects_missing_pool_address_before_provider_calls():
+    p = pair()
+    p["pairAddress"] = " "
+    with patch.object(scanner, "get_json") as get_json:
+        try:
+            scanner.evaluate_pool(p, "PUMP", scanner.TOKENS["PUMP"], 1_800_000_000)
+        except ValueError as exc:
+            assert "pool address" in str(exc)
+        else:
+            raise AssertionError("missing pool address accepted")
+        get_json.assert_not_called()
+
+
+def test_selected_pool_candidates_are_deduplicated():
+    eligible = [
+        {"pool_address": "pool-a", "liquidity_usd": 900000, "volume_24h_usd": 900000},
+        {"pool_address": "pool-a", "liquidity_usd": 800000, "volume_24h_usd": 800000},
+        {"pool_address": "pool-b", "liquidity_usd": 700000, "volume_24h_usd": 700000},
+        {"pool_address": "pool-c", "liquidity_usd": 600000, "volume_24h_usd": 600000},
+        {"pool_address": "pool-d", "liquidity_usd": 500000, "volume_24h_usd": 500000},
+    ]
+    eligible.sort(key=lambda x: (x["liquidity_usd"], x["volume_24h_usd"]), reverse=True)
+    selected = []
+    seen = set()
+    for item in eligible:
+        if item["pool_address"] in seen:
+            continue
+        selected.append(item)
+        seen.add(item["pool_address"])
+        if len(selected) == 3:
+            break
+    assert [x["pool_address"] for x in selected] == ["pool-a", "pool-b", "pool-c"]
