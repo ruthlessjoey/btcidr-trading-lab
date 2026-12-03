@@ -102,7 +102,60 @@ def load_config(path: str) -> dict:
     return config
 
 
-def run_paper_once(config_path: str, db_path: str) -> int:
+def write_status_summary(ledger, mark_prices: dict[str, str], status_path: str, *,
+                         run_status: str, pool_evaluations: list[dict]) -> None:
+    positions = ledger.get_positions()
+    equity = ledger.compute_total_equity_usd(mark_prices)
+    recent_decisions = []
+    rows = ledger.conn.execute(
+        "SELECT timestamp_utc,canonical_symbol,proposal_id,status,detail_json "
+        "FROM audit_log WHERE stage='M6_RISK' ORDER BY id DESC LIMIT 20"
+    ).fetchall()
+    for row in rows:
+        try:
+            detail = json.loads(row["detail_json"])
+        except (TypeError, json.JSONDecodeError):
+            detail = {"parse_error": True}
+        recent_decisions.append({
+            "timestamp_utc": row["timestamp_utc"],
+            "listing": row["canonical_symbol"],
+            "proposal_id": row["proposal_id"],
+            "status": row["status"],
+            "decision": detail,
+        })
+    fills = list(reversed(ledger.get_trades()[-20:]))
+    payload = {
+        "as_of_utc": datetime.now(timezone.utc).isoformat(),
+        "mode": "PAPER",
+        "live_trading_enabled": False,
+        "run_status": run_status,
+        "cash_usd": ledger.get_cash_usd(),
+        "open_positions": [
+            {
+                "listing": symbol,
+                "pool_address": pos.pool_address,
+                "quantity": pos.quantity,
+                "average_entry_price_usd": pos.avg_entry_price,
+                "mark_price_usd": mark_prices.get(symbol),
+            }
+            for symbol, pos in positions.items()
+        ],
+        "total_equity_usd": equity,
+        "recent_m6_decisions": recent_decisions,
+        "executed_fills": fills,
+        "pool_evaluations": pool_evaluations,
+    }
+    target = Path(status_path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_name(target.name + ".tmp")
+    temporary.write_text(
+        json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
+    temporary.replace(target)
+
+
+def run_paper_once(config_path: str, db_path: str, status_path: str = "data/paper_status.json") -> int:
     config = load_config(config_path)
     now = datetime.now(timezone.utc)
     now_s = int(now.timestamp())
@@ -113,7 +166,7 @@ def run_paper_once(config_path: str, db_path: str) -> int:
     feed = SolanaDexFeed()
     ledger = SqlitePaperLedger(db_path, config.get("initial_cash_usd", "1000"))
     try:
-        markets, marks, skipped = [], {}, []
+        markets, marks, skipped, evaluations = [], {}, [], []
         for pool in active:
             fields = ("m6_listing","base_symbol","quote_symbol","base_token_address","quote_token_address",
                       "pool_address","dex","quantity_step")
@@ -169,6 +222,10 @@ def run_paper_once(config_path: str, db_path: str) -> int:
                 raise PaperRunnerError(f"Open position {symbol} is below market eligibility thresholds; PAPER position management is blocked")
 
         if not markets:
+            write_status_summary(
+                ledger, marks, status_path, run_status="NO_ELIGIBLE_POOLS",
+                pool_evaluations=skipped,
+            )
             for item in skipped:
                 print(json.dumps(item, sort_keys=True))
             return 0
@@ -209,14 +266,20 @@ def run_paper_once(config_path: str, db_path: str) -> int:
                 pool_liquidity_usd=snapshot.liquidity_usd, risk_limits=limits,
                 data_source="geckoterminal+DEX Screener",
             )
-            print(json.dumps({
+            evaluation = {
                 "listing":listing, "strategy_decision":decision.decision,
                 "m6_status":result.risk_decision.status,
                 "m6_reason_codes":list(result.risk_decision.reason_codes),
                 "paper_receipt":None if result.receipt is None else result.receipt.__dict__,
-            }, sort_keys=True))
+            }
+            evaluations.append(evaluation)
+            print(json.dumps(evaluation, sort_keys=True))
         for item in skipped:
             print(json.dumps(item, sort_keys=True))
+        write_status_summary(
+            ledger, marks, status_path, run_status="CYCLE_COMPLETE",
+            pool_evaluations=evaluations + skipped,
+        )
         return 0
     finally:
         ledger.close()
@@ -228,9 +291,10 @@ def main() -> int:
     parser.add_argument("--paper-once", action="store_true", required=True)
     parser.add_argument("--config", default="config/solana_approved_pools.json")
     parser.add_argument("--db", default="data/tmm_paper.db")
+    parser.add_argument("--status", default="data/paper_status.json")
     args = parser.parse_args()
     try:
-        return run_paper_once(args.config, args.db)
+        return run_paper_once(args.config, args.db, args.status)
     except Exception as exc:
         print(json.dumps({"status":"FAIL_CLOSED","error_type":type(exc).__name__,"error":str(exc)}), file=sys.stderr)
         return 2
