@@ -52,6 +52,11 @@ def test_learning_persists_entry_context_and_updates_only_on_realized_close(tmp_
         row = ledger.conn.execute("SELECT context_json FROM learning_proposals WHERE proposal_id='buy-proposal'").fetchone()
         assert json.loads(row["context_json"])["volume_bucket"] == "surge"
         assert ledger.get_learning_state()["wins"] == 0
-        assert 1.35 <= scorer.thresholds()["volume_surge_threshold"] <= 2.25
+        ledger._learn_closed_trade("buy-proposal", __import__("decimal").Decimal("2.50"))
+        updated = scorer.thresholds(context)
+        assert ledger.get_learning_state()["wins"] == 1
+        assert updated["posterior_win_probability"] > 0.5
+        assert updated["weights"]["volume_bucket"]["surge"]["alpha"] == 2.0
+        assert 1.35 <= updated["volume_surge_threshold"] <= 2.25
     finally:
         ledger.close()
