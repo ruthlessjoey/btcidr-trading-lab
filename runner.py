@@ -330,7 +330,9 @@ def run_paper_once(config_path: str, db_path: str, status_path: str = "data/pape
             listing = pool["m6_listing"]
             divergence = abs(snapshot.mark_price_usd - bars[-1].close) / bars[-1].close
             closes = [bar.close for bar in bars]
-            ranges = [(max(closes[i], closes[i-1]) - min(closes[i], closes[i-1])) / closes[i]
+            ranges = [max(bars[i].high - bars[i].low,
+                           abs(bars[i].high - closes[i-1]),
+                           abs(bars[i].low - closes[i-1])) / closes[i]
                       for i in range(1, len(closes))]
             atr_fraction = sum(ranges[-14:]) / min(14, len(ranges))
             volume_baseline = sum(bar.volume_usd for bar in bars[-11:-1]) / 10.0
