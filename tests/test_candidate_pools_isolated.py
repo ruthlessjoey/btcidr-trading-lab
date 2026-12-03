@@ -124,7 +124,7 @@ def test_rejects_stale_completed_candle_above_900_seconds():
     latest_open = (now // 300) * 300 - 1200
     rows = [[latest_open - i * 300, 1, 1, 1, 0.0025, 100] for i in range(30)]
     with patch.object(scanner, "get_json", return_value={"data": {"attributes": {"ohlcv_list": rows}}}), \
-         patch.object(scanner, "get_decimals") as decimals:
+         patch.object(scanner, "get_decimals", return_value=6) as decimals:
         try:
             scanner.evaluate_pool(pair(), "PUMP", scanner.TOKENS["PUMP"], now)
         except ValueError as exc:
