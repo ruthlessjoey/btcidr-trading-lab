@@ -138,10 +138,40 @@ def run_paper_once(config_path: str, db_path: str) -> int:
             if not math.isfinite(max_divergence) or max_divergence < 0 or divergence > max_divergence:
                 raise PaperRunnerError("DEX Screener and GeckoTerminal marks diverge beyond the configured limit")
             marks[pool["m6_listing"]] = str(candle_mark)
-            markets.append((pool, snapshot, bars))
+            if snapshot.eligibility_reasons:
+                skipped.append({
+                    "listing": pool["m6_listing"],
+                    "status": "NO_TRADE",
+                    "reason_codes": list(snapshot.eligibility_reasons),
+                    "observed_metrics_usd": {
+                        "liquidity": snapshot.liquidity_usd,
+                        "volume_24h": snapshot.volume_24h_usd,
+                    },
+                    "required_minimums_usd": {
+                        "liquidity": float(pool["min_liquidity_usd"]),
+                        "volume_24h": float(pool["min_volume_24h_usd"]),
+                    },
+                    "market_data": {
+                        "completed_5m_candles": len(bars),
+                        "latest_completed_candle_close_utc": (bars[-1].timestamp_utc + timedelta(seconds=CANDLE_SECONDS)).isoformat(),
+                        "dexscreener_mark_usd": snapshot.mark_price_usd,
+                        "geckoterminal_last_close_usd": candle_mark,
+                    },
+                    "paper_execution": "NOT_ATTEMPTED",
+                })
+            else:
+                markets.append((pool, snapshot, bars))
+        skipped_listings = {item["listing"] for item in skipped}
         for symbol in ledger.get_positions():
             if symbol not in marks:
                 raise PaperRunnerError(f"Open position {symbol} has no fresh approved-pool mark")
+            if symbol in skipped_listings:
+                raise PaperRunnerError(f"Open position {symbol} is below market eligibility thresholds; PAPER position management is blocked")
+
+        if not markets:
+            for item in skipped:
+                print(json.dumps(item, sort_keys=True))
+            return 0
 
         bridge = M6PaperBridge(
             ledger, risk_budget_usd=config.get("risk_budget_usd","10"),
