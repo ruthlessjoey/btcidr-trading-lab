@@ -7,6 +7,7 @@ on:
     paths:
       - "runner.py"
       - "config/solana_approved_pools.json"
+      - "scripts/check_candidate_pools.py"
       - ".github/workflows/tmm-paper-cron.yml"
   schedule:
     - cron: "*/15 * * * *"
@@ -40,10 +41,13 @@ jobs:
           restore-keys: |
             tmm-paper-db-${{ github.ref_name }}-
 
+      - name: Discover and verify Solana meme pools
+        run: python scripts/check_candidate_pools.py --write-config data/solana_verified_pools.json
+
       - name: Run one public-feed PAPER cycle
         run: |
           python runner.py --paper-once \
-            --config config/solana_approved_pools.json \
+            --config data/solana_verified_pools.json \
             --db data/tmm_paper.db \
             --status data/paper_status.json
 
