@@ -71,7 +71,8 @@ class SqlitePaperLedger:
             pool_address TEXT NOT NULL,
             quantity TEXT NOT NULL,
             avg_entry_price TEXT NOT NULL,
-            updated_at_utc TEXT NOT NULL
+            updated_at_utc TEXT NOT NULL,
+            entry_proposal_id TEXT
         );
         CREATE TABLE IF NOT EXISTS seen_proposals (
             proposal_id TEXT PRIMARY KEY, status TEXT NOT NULL, recorded_at_utc TEXT NOT NULL
@@ -105,6 +106,9 @@ class SqlitePaperLedger:
                 "INSERT INTO account_state VALUES (1, ?, ?, ?)",
                 (str(initial), str(initial), _now()),
             )
+        position_columns = {row["name"] for row in self.conn.execute("PRAGMA table_info(positions)")}
+        if "entry_proposal_id" not in position_columns:
+            self.conn.execute("ALTER TABLE positions ADD COLUMN entry_proposal_id TEXT")
         self.conn.execute(
             "INSERT OR IGNORE INTO learning_state(id,alpha,beta,wins,losses,weights_json,updated_at_utc) VALUES(1,1,1,0,0,'{}',?)",
             (_now(),),
@@ -236,10 +240,12 @@ class SqlitePaperLedger:
                 new_qty = old_qty + approved
                 new_avg = (old_qty * old_avg + gross + fee) / new_qty
                 self.conn.execute(
-                    """INSERT INTO positions VALUES (?,?,?,?,?)
+                    """INSERT INTO positions(canonical_symbol,pool_address,quantity,avg_entry_price,updated_at_utc,entry_proposal_id)
+                    VALUES(?,?,?,?,?,?)
                     ON CONFLICT(canonical_symbol) DO UPDATE SET pool_address=excluded.pool_address,
-                    quantity=excluded.quantity,avg_entry_price=excluded.avg_entry_price,updated_at_utc=excluded.updated_at_utc""",
-                    (canonical_symbol, pool_address, str(new_qty), str(new_avg), now),
+                    quantity=excluded.quantity,avg_entry_price=excluded.avg_entry_price,
+                    updated_at_utc=excluded.updated_at_utc,entry_proposal_id=excluded.entry_proposal_id""",
+                    (canonical_symbol, pool_address, str(new_qty), str(new_avg), now, proposal_id),
                 )
                 new_cash, net_delta = cash - cost, -cost
             else:
@@ -247,6 +253,7 @@ class SqlitePaperLedger:
                     raise LedgerError("Cannot SELL a position that does not exist")
                 held = _d(existing["quantity"], "held quantity", True)
                 average_entry = _d(existing["avg_entry_price"], "average entry", True)
+                entry_proposal_id = existing["entry_proposal_id"] or proposal_id
                 if approved > held:
                     raise LedgerError("SELL quantity exceeds held long position")
                 proceeds = gross - fee
@@ -260,7 +267,8 @@ class SqlitePaperLedger:
                     )
                 new_cash, net_delta = cash + proceeds, proceeds
                 realized_pnl = (fill - average_entry) * approved - fee
-                self._learn_closed_trade(proposal_id, realized_pnl)
+                if remaining == 0:
+                    self._learn_closed_trade(entry_proposal_id, realized_pnl)
             self.conn.execute("UPDATE account_state SET cash_usd=?,updated_at_utc=? WHERE id=1", (str(new_cash), now))
             self.conn.execute(
                 """INSERT INTO trades(proposal_id,canonical_symbol,side,requested_qty,approved_qty,
