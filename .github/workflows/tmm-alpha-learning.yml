@@ -44,6 +44,7 @@ jobs:
           tests/test_alpha_components.py
           tests/test_learning_and_batch.py
           tests/test_historical_replay_pump.py
+          markets/strategies/test_solana_meme_quote_compatibility.py
       - name: Run optional live GeckoTerminal PUMP/SOL 5m replay
         if: (github.event_name == 'workflow_dispatch' && inputs.run_live_replay) || github.event_name == 'pull_request'
         env:
