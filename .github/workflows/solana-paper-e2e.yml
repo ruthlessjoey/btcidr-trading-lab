@@ -40,7 +40,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          python runner.py --paper-once --config config/solana_approved_pools.json --db /tmp/live_smoke.db > /tmp/live_smoke.stdout.jsonl 2> /tmp/live_smoke.stderr.json
+          python runner.py --paper-once --config config/solana_approved_pools.json --db /tmp/live_smoke.db --status data/paper_status.json > /tmp/live_smoke.stdout.jsonl 2> /tmp/live_smoke.stderr.json
           status=$?
           set -e
 
@@ -70,5 +70,6 @@ jobs:
           path: |
             /tmp/live_smoke.stdout.jsonl
             /tmp/live_smoke.stderr.json
+            data/paper_status.json
           if-no-files-found: warn
           retention-days: 14
