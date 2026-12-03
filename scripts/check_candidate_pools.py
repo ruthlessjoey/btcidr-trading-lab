@@ -23,6 +23,8 @@ DEX = "https://api.dexscreener.com/latest/dex/tokens/"
 GECKO = "https://api.geckoterminal.com/api/v2/networks/solana/pools/"
 RPC = "https://api.mainnet-beta.solana.com"
 SOL = "So11111111111111111111111111111111111111112"
+USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+QUOTE_MINTS = {"SOL": SOL, "USDC": USDC}
 TOKENS = {
     "PUMP": "pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn",
     "BONK": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
@@ -33,6 +35,11 @@ TOKENS = {
     "PENGU": "2zMMhcVQEXDtdE6vsFS7S7D5oUodfJHE8vd1gnBouauv",
     "PNUT": "2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump",
     "MOODENG": "ED5nyyWEzpPPiWimP8vYm7sD7TD3LAt3Q3gRTWHzPJBY",
+    "AI16Z": "HeLp6NuQkmYB4pYWo2zYs22mESHXPQYzXbB8n4V98jwC",
+    "VIRTUAL": "3iQL8BFS2vE7mww4ehAqQHAsbmRNCrPxizWAT2Zfyr9y",
+    "GOAT": "CzLSujWBLFsSjncfkh59rUFqvafWcY5tzedWJSuypump",
+    "GIGA": "63LfDmNb3MQ8mw9MtZ2To9bEA2M71kZUUGq5tiJxcqj9",
+    "SPX": "J3NKxxXZcnNiMjKw9hYb2K4LUxgwB6t1FtPtQVsv3KFr",
 }
 MIN_LIQ = 250_000.0
 MIN_VOL = 500_000.0
@@ -76,6 +83,8 @@ def get_decimals(mint: str) -> int:
 
 def evaluate_pool(pair: dict, symbol: str, mint: str, now_s: int) -> dict:
     address = pair.get("pairAddress")
+    if not isinstance(address, str) or not address.strip():
+        raise ValueError("missing pool address")
     dex = str(pair.get("dexId", "")).lower()
     base = pair.get("baseToken") or {}
     quote = pair.get("quoteToken") or {}
@@ -85,8 +94,8 @@ def evaluate_pool(pair: dict, symbol: str, mint: str, now_s: int) -> dict:
         raise ValueError("base mint/symbol mismatch")
     quote_symbol = str(quote.get("symbol", "")).upper()
     quote_mint = quote.get("address")
-    if quote_symbol not in {"SOL", "USDC"} or not isinstance(quote_mint, str):
-        raise ValueError("unsupported quote asset")
+    if quote_symbol not in QUOTE_MINTS or quote_mint != QUOTE_MINTS[quote_symbol]:
+        raise ValueError("quote symbol/mint is not the canonical SOL or USDC asset")
     liquidity = float((pair.get("liquidity") or {}).get("usd") or 0)
     volume = float((pair.get("volume") or {}).get("h24") or 0)
     mark = float(pair.get("priceUsd") or 0)
@@ -131,6 +140,21 @@ def evaluate_pool(pair: dict, symbol: str, mint: str, now_s: int) -> dict:
     }
 
 
+def select_unique_pools(eligible: list[dict], limit: int = 3) -> list[dict]:
+    """Select highest-ranked unique pool addresses without relaxing eligibility."""
+    selected = []
+    seen = set()
+    for item in eligible:
+        address = item.get("pool_address")
+        if not isinstance(address, str) or not address.strip() or address in seen:
+            continue
+        selected.append(item)
+        seen.add(address)
+        if len(selected) >= limit:
+            break
+    return selected
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--write-config", default="data/solana_verified_pools.json")
@@ -152,9 +176,6 @@ def main() -> int:
             for pair in candidates:
                 try:
                     result = evaluate_pool(pair, symbol, mint, now_s)
-                    # The user-supplied PUMP pool must match the exact requested pool identity.
-                    if symbol == "PUMP" and result["pool_address"] != "BofA2ViUSudPBTUms2KRuG6AHNeMawjNfwqTJDgx5BKW":
-                        continue
                     eligible.append(result)
                 except Exception as exc:
                     errors.append({"symbol": symbol, "pool": pair.get("pairAddress"), "reason": str(exc)})
@@ -162,11 +183,15 @@ def main() -> int:
             errors.append({"symbol": symbol, "reason": str(exc)})
     eligible.sort(key=lambda x: (x["liquidity_usd"], x["volume_24h_usd"]), reverse=True)
     # Keep at most three fully verified pools; no thresholds are relaxed.
-    selected = eligible[:3]
+    selected = select_unique_pools(eligible, limit=3)
     template = json.loads(Path(args.template).read_text(encoding="utf-8"))
-    pools = []
+    pools = list(template.get("pools", []))
+    existing_pool_addresses = {p.get("pool_address") for p in pools if isinstance(p, dict)}
+    added = []
     for item in selected:
-        pools.append({
+        if item["pool_address"] in existing_pool_addresses:
+            continue
+        added.append({
             "enabled": True, "m6_listing": item["listing"],
             "base_symbol": item["base_symbol"], "quote_symbol": item["quote_symbol"],
             "base_token_address": item["mint"], "quote_token_address": item["quote_mint"],
@@ -175,17 +200,13 @@ def main() -> int:
             "min_volume_24h_usd": MIN_VOL, "max_price_divergence_pct": "0.05",
             "allocation_fraction": 0.05, "stop_loss_pct": 0.08, "take_profit_pct": 0.18,
         })
-    if selected:
-        template["pools"] = pools
-    else:
-        # Preserve existing fail-closed PAPER fallback when discovery finds no verified pool.
-        template["pools"] = [p for p in template["pools"] if p.get("enabled") is True]
+    template["pools"] = pools + added
     target = Path(args.write_config)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(template, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps({"event":"POOL_SCAN_SUMMARY","tokens_scanned":len(TOKENS),
                       "supported_pairs_scanned":scanned,"eligible_pool_count":len(eligible),
-                      "selected_for_paper":len(selected),"eligible_pools":eligible,
+                      "selected_for_paper":len(selected),"new_pools_added":len(added),"eligible_pools":eligible,
                       "selected_pools":selected,"rejected_or_unavailable_count":len(errors),
                       "rejections":errors[:100],"generated_config":str(target)}, sort_keys=True))
     return 0

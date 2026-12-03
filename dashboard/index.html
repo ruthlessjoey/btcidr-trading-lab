@@ -47,7 +47,7 @@ $("marketTime").textContent=m.observed_at_utc?stamp(m.observed_at_utc):"Snapshot
 $("market").innerHTML=[
 metric("Liquidity",usd(m.liquidity_usd),"DEX Screener snapshot"),
 metric("24h Volume",usd(m.volume_24h_usd),"DEX Screener snapshot"),
-metric("Mark Price",m.mark_price_usd===undefined?"—":usd(m.mark_price_usd),"USD per PUMP"),
+metric("Mark Price",m.mark_price_usd===undefined?"—":(m.mark_price_usd===null?"—":"$"+num(m.mark_price_usd,8)),"USD per PUMP"),
 metric("Feed Divergence",m.feed_divergence_pct===undefined?"—":num(m.feed_divergence_pct,4)+"%","DEX snapshot vs latest completed GeckoTerminal close")
 ].join("");
 const pnl=perf.realized_net_pnl_usd??d.realized_net_pnl_usd;
