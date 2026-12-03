@@ -140,6 +140,21 @@ def evaluate_pool(pair: dict, symbol: str, mint: str, now_s: int) -> dict:
     }
 
 
+def select_unique_pools(eligible: list[dict], limit: int = 3) -> list[dict]:
+    """Select highest-ranked unique pool addresses without relaxing eligibility."""
+    selected = []
+    seen = set()
+    for item in eligible:
+        address = item.get("pool_address")
+        if not isinstance(address, str) or not address.strip() or address in seen:
+            continue
+        selected.append(item)
+        seen.add(address)
+        if len(selected) >= limit:
+            break
+    return selected
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--write-config", default="data/solana_verified_pools.json")
@@ -168,16 +183,7 @@ def main() -> int:
             errors.append({"symbol": symbol, "reason": str(exc)})
     eligible.sort(key=lambda x: (x["liquidity_usd"], x["volume_24h_usd"]), reverse=True)
     # Keep at most three fully verified pools; no thresholds are relaxed.
-    selected = []
-    selected_addresses = set()
-    for item in eligible:
-        address = item["pool_address"]
-        if address in selected_addresses:
-            continue
-        selected.append(item)
-        selected_addresses.add(address)
-        if len(selected) == 3:
-            break
+    selected = select_unique_pools(eligible, limit=3)
     template = json.loads(Path(args.template).read_text(encoding="utf-8"))
     pools = list(template.get("pools", []))
     existing_pool_addresses = {p.get("pool_address") for p in pools if isinstance(p, dict)}
