@@ -56,7 +56,20 @@ def evaluate_meme_momentum(
     prior_vol = list(volumes_usd[-11:-1])
     mean_vol = sum(prior_vol) / len(prior_vol) if prior_vol else 0.0
     vol_ratio = float(volumes_usd[-1]) / mean_vol if mean_vol > 0 else 0.0
-    indicators = {"ema_fast":fast, "ema_slow":slow, "volume_ratio":vol_ratio, "mark_price_usd":last}
+    true_ranges = []
+    for i in range(1, len(closes)):
+        high_proxy = max(float(closes[i]), float(closes[i-1]))
+        low_proxy = min(float(closes[i]), float(closes[i-1]))
+        true_ranges.append((high_proxy - low_proxy) / float(closes[i]))
+    atr_fraction = sum(true_ranges[-14:]) / min(14, len(true_ranges)) if true_ranges else 0.0
+    trend_confirmed = all(float(closes[i]) > float(closes[i-1]) for i in range(len(closes)-3, len(closes)))
+    choppy_regime = atr_fraction < 0.0015
+    indicators = {
+        "ema_fast":fast, "ema_slow":slow, "volume_ratio":vol_ratio,
+        "mark_price_usd":last, "atr_fraction":atr_fraction,
+        "trend_confirmed":1.0 if trend_confirmed else 0.0,
+        "choppy_regime":1.0 if choppy_regime else 0.0,
+    }
 
     if current_position_qty > 0:
         if avg_entry_price <= 0:
@@ -67,13 +80,20 @@ def evaluate_meme_momentum(
             return MemeSignalDecision(SELL, current_position_qty, last, None, "Stop-loss threshold reached", "MOMENTUM_STOP_LOSS", indicators)
         if pnl >= take_profit_pct:
             return MemeSignalDecision(SELL, current_position_qty, last, None, "Take-profit threshold reached", "MOMENTUM_TAKE_PROFIT", indicators)
+        high_water = max(float(x) for x in closes[-12:])
+        trailing_distance = max(0.02, min(0.08, atr_fraction * 2.5))
+        trailing_floor = high_water * (1.0 - trailing_distance)
+        indicators.update({"high_water_price_usd":high_water, "trailing_floor_usd":trailing_floor})
+        if pnl >= 0.06 and last <= trailing_floor:
+            return MemeSignalDecision(SELL, current_position_qty, last, None, "Trailing profit lock triggered after trend extension", "MOMENTUM_TRAILING_LOCK", indicators)
         if fast < slow * 0.992:
             return MemeSignalDecision(SELL, current_position_qty, last, None, "EMA momentum reversed", "MOMENTUM_REVERSAL", indicators)
         return MemeSignalDecision(HOLD, 0.0, last, None, "Open position remains within exit thresholds", "MOMENTUM_HOLD", indicators)
 
-    if fast > slow * 1.003 and vol_ratio >= 1.25 and available_cash_usd >= 10:
+    if not choppy_regime and fast > slow * 1.003 and trend_confirmed and vol_ratio >= 1.5 and available_cash_usd >= 10:
         quantity = available_cash_usd * allocation_fraction / last
-        stop = last * (1.0 - stop_loss_pct)
+        volatility_stop = max(0.02, min(stop_loss_pct, atr_fraction * 2.5))
+        stop = last * (1.0 - volatility_stop)
         indicators.update({"requested_quantity":quantity, "stop_price_usd":stop})
         return MemeSignalDecision(BUY, quantity, last, stop, "Bullish EMA momentum with volume confirmation", "MOMENTUM_BUY", indicators)
     return MemeSignalDecision(HOLD, 0.0, last, None, "No qualifying momentum and volume setup", "MOMENTUM_HOLD", indicators)
@@ -82,12 +102,12 @@ def evaluate_meme_momentum(
 class SolanaMemeMomentumS1(Strategy):
     strategy_id = "solana-meme-momentum"
     version = "solana-5m-v1"
-    description = "5-minute EMA momentum, volume confirmation, stop-loss and take-profit research strategy."
+    description = "5-minute EMA momentum with ATR regime filter, multi-candle confirmation, volume surge and volatility-aware exits."
     asset_classes = ("crypto",)
     market_types = ("spot",)
     quote_assets = ("SOL",)
     intervals_s = (300,)
-    reason_codes = ("MOMENTUM_BUY", "MOMENTUM_STOP_LOSS", "MOMENTUM_TAKE_PROFIT", "MOMENTUM_REVERSAL", "MOMENTUM_HOLD")
+    reason_codes = ("MOMENTUM_BUY", "MOMENTUM_STOP_LOSS", "MOMENTUM_TAKE_PROFIT", "MOMENTUM_REVERSAL", "MOMENTUM_TRAILING_LOCK", "MOMENTUM_HOLD")
     CONFIG_SCHEMA = {
         "current_position_qty": ParamSpec("float", 0.0, 0.0, None),
         "avg_entry_price": ParamSpec("float", 0.0, 0.0, None),
