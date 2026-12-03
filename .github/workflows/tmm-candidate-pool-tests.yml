@@ -24,5 +24,7 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Install pytest
+        run: python -m pip install --disable-pip-version-check pytest
       - name: Run isolated scanner tests only
-        run: python -m unittest discover -s tests -p 'test_candidate_pools_isolated.py' -v
+        run: python -m pytest -q tests/test_candidate_pools_isolated.py
