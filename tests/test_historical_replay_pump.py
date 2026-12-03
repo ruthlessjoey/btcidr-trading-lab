@@ -68,6 +68,8 @@ def replay_pump(bars, db_path):
     scorer = AdaptiveScorer(ledger)
     strategy = SolanaMemeMomentumS1()
     m6_decisions = 0
+    equity_peak = 1000.0
+    max_mark_to_market_drawdown = 0.0
     try:
         for index in range(24,len(bars)+1):
             window = bars[max(0,index-60):index]
@@ -75,17 +77,6 @@ def replay_pump(bars, db_path):
             now_s = int((latest.timestamp_utc + timedelta(seconds=300)).timestamp())
             parsed, report = build_strategy_report(listing=LISTING,bars=window,
                                                    now_s=now_s,venue="orca")
-            position = ledger.get_positions().get(LISTING)
-            learned = scorer.thresholds()
-            settings = {
-                "current_position_qty":0.0 if position is None else position.quantity,
-                "avg_entry_price":0.0 if position is None else position.avg_entry_price,
-                "available_cash_usd":ledger.get_cash_usd(),
-                "allocation_fraction":0.05,
-                "stop_loss_pct":0.08,"take_profit_pct":0.18,
-                "volume_surge_threshold":learned["volume_surge_threshold"],
-            }
-            decision = evaluate_report(strategy,parsed,report,settings)
             closes=[bar.close for bar in window]
             ranges=[(max(closes[j],closes[j-1])-min(closes[j],closes[j-1]))/closes[j]
                     for j in range(1,len(closes))]
@@ -95,6 +86,17 @@ def replay_pump(bars, db_path):
             context=AdaptiveScorer.context(volume_ratio=vol_ratio,atr_fraction=atr,
                                            divergence_fraction=divergence,
                                            utc_hour=latest.timestamp_utc.hour)
+            learned = scorer.thresholds(context)
+            position = ledger.get_positions().get(LISTING)
+            settings = {
+                "current_position_qty":0.0 if position is None else position.quantity,
+                "avg_entry_price":0.0 if position is None else position.avg_entry_price,
+                "available_cash_usd":ledger.get_cash_usd(),
+                "allocation_fraction":0.05,
+                "stop_loss_pct":0.08,"take_profit_pct":0.18,
+                "volume_surge_threshold":learned["volume_surge_threshold"],
+            }
+            decision = evaluate_report(strategy,parsed,report,settings)
             result=bridge.evaluate_and_execute(
                 strategy_decision=decision,now_s=now_s,price_as_of_s=now_s,
                 mark_prices={LISTING:str(latest.close)},pool_address=POOL,
@@ -102,12 +104,20 @@ def replay_pump(bars, db_path):
                 data_source="deterministic-historical-replay",learning_context=context,
             )
             m6_decisions += 1
+            equity = ledger.compute_total_equity_usd({LISTING:str(latest.close)})
+            equity_peak = max(equity_peak,equity)
+            if equity_peak > 0:
+                max_mark_to_market_drawdown = max(max_mark_to_market_drawdown,(equity_peak-equity)/equity_peak)
         if LISTING in ledger.get_positions():
             # No fabricated terminal mark-to-market close: open exposure is excluded from round-trip stats.
             pass
         metrics=compute_performance_metrics(ledger)
         metrics["m6_decisions"]=m6_decisions
+        metrics["max_drawdown_pct"]=max_mark_to_market_drawdown
+        metrics["max_drawdown_basis"]="mark_to_market_each_completed_5m_candle"
+        metrics["mark_to_market_net_return_pct"]=(equity-1000.0)/1000.0
         metrics["paper_fills"]=len(ledger.get_trades())
+        metrics["trade_count"]=metrics["closed_round_trips"]
         metrics["cost_model"]={"fee_bps_per_side":25,"base_slippage_bps":5,
                                "approx_total_cost_pct_per_side":0.30}
         metrics["fixture"]="deterministic_synthetic_pump_5m_not_real_market_history"
