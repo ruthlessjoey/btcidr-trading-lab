@@ -3,7 +3,7 @@ name: TMM Solana PAPER Cron
 on:
   push:
     branches:
-      - feature/solana-paper-e2e
+      - main
     paths:
       - "runner.py"
       - "config/solana_approved_pools.json"

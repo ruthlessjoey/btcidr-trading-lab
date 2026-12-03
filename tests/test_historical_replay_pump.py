@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import math
 import os
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
 from markets.learning.adaptive_scorer import AdaptiveScorer
@@ -50,21 +51,67 @@ def _risk_limits():
     }
 
 
-def _live_history():
+def _live_market_data():
     feed = SolanaDexFeed()
     try:
-        return feed.fetch_5m_candles(POOL,base_token_address=BASE_MINT,
-                                     limit=1000,max_age_seconds=900)
+        snapshot = feed.fetch_pool_metrics(
+            LISTING, POOL, 250000.0, 500000.0,
+            expected_dex="orca", expected_base_mint=BASE_MINT,
+            expected_quote_mint=QUOTE_MINT,
+        )
+        bars = feed.fetch_5m_candles(
+            POOL, base_token_address=BASE_MINT,
+            limit=1000, max_age_seconds=900,
+        )
+        if snapshot.eligibility_reasons:
+            raise AssertionError(
+                "Live DEX Screener snapshot failed M6 eligibility: "
+                + ",".join(snapshot.eligibility_reasons)
+            )
+        latest_gecko_close = bars[-1].close
+        price_divergence_fraction = abs(
+            snapshot.mark_price_usd - latest_gecko_close
+        ) / snapshot.mark_price_usd
+        if price_divergence_fraction > 0.05:
+            raise AssertionError(
+                "Live DEX Screener/GeckoTerminal price divergence exceeds 5%"
+            )
+        return bars, {
+            "liquidity_usd": snapshot.liquidity_usd,
+            "volume_24h_usd": snapshot.volume_24h_usd,
+            "mark_price_usd": snapshot.mark_price_usd,
+            "gecko_latest_close_usd": latest_gecko_close,
+            "price_divergence_fraction": price_divergence_fraction,
+            "price_divergence_pct": price_divergence_fraction * 100.0,
+            "snapshot_observed_at_utc": snapshot.observed_at_utc.isoformat(),
+            "market_envelope_source":
+                "live_dexscreener_snapshot_applied_across_gecko_5m_window",
+        }
     finally:
         feed.close()
 
 
-def replay_pump(bars, db_path):
+def replay_pump(bars, db_path, market_envelope=None):
     if len(bars) < 100:
         raise AssertionError("Replay requires at least 100 completed 5m candles")
-    # Historical replay fixture represents a verified pool envelope; M6 remains real.
-    liquidity_usd, volume_24h_usd, divergence = 2200000.0, 2300000.0, 0.0
-    assert liquidity_usd >= 250000 and volume_24h_usd >= 500000 and divergence <= 0.05
+    if market_envelope is None:
+        # Synthetic fixture envelope is explicitly not live market evidence.
+        liquidity_usd, volume_24h_usd = 2200000.0, 2300000.0
+        divergence = 0.0
+        envelope_source = "synthetic_fixture_not_live_market_evidence"
+        price_divergence_pct = 0.0
+    else:
+        liquidity_usd = float(market_envelope["liquidity_usd"])
+        volume_24h_usd = float(market_envelope["volume_24h_usd"])
+        divergence = float(market_envelope["price_divergence_fraction"])
+        price_divergence_pct = float(market_envelope["price_divergence_pct"])
+        envelope_source = market_envelope["market_envelope_source"]
+    if liquidity_usd < 250000:
+        raise AssertionError("Market envelope failed $250,000 minimum liquidity")
+    if volume_24h_usd < 500000:
+        raise AssertionError("Market envelope failed $500,000 minimum 24h volume")
+    if not math.isfinite(divergence) or divergence > 0.05:
+        raise AssertionError("Market envelope failed 5% maximum price divergence")
     ledger = SqlitePaperLedger(str(db_path),"1000")
     bridge = M6PaperBridge(ledger,risk_budget_usd="10",fee_bps="25",
                             base_slippage_bps="5",max_slippage_bps="250")
@@ -106,7 +153,11 @@ def replay_pump(bars, db_path):
                 strategy_decision=decision,now_s=now_s,price_as_of_s=now_s,
                 mark_prices={LISTING:str(latest.close)},pool_address=POOL,
                 pool_liquidity_usd=liquidity_usd,risk_limits=_risk_limits(),
-                data_source="deterministic-historical-replay",learning_context=context,
+                data_source=(
+                    "live-dexscreener-geckoterminal-replay"
+                    if market_envelope is not None
+                    else "deterministic-synthetic-replay"
+                ),learning_context=context,
             )
             m6_decisions += 1
             equity = ledger.compute_total_equity_usd({LISTING:str(latest.close)})
@@ -125,7 +176,19 @@ def replay_pump(bars, db_path):
         metrics["trade_count"]=metrics["closed_round_trips"]
         metrics["cost_model"]={"fee_bps_per_side":25,"base_slippage_bps":5,
                                "approx_total_cost_pct_per_side":0.30}
-        metrics["fixture"]="deterministic_synthetic_pump_5m_not_real_market_history"
+        metrics["fixture"]=(
+            "live_geckoterminal_pump_5m_history"
+            if market_envelope is not None
+            else "deterministic_synthetic_pump_5m_not_real_market_history"
+        )
+        metrics["market_envelope_source"]=envelope_source
+        metrics["liquidity_usd"]=liquidity_usd
+        metrics["volume_24h_usd"]=volume_24h_usd
+        metrics["price_divergence_pct"]=price_divergence_pct
+        if market_envelope is not None:
+            metrics["market_snapshot_mark_price_usd"]=market_envelope["mark_price_usd"]
+            metrics["gecko_latest_close_usd"]=market_envelope["gecko_latest_close_usd"]
+            metrics["market_snapshot_observed_at_utc"]=market_envelope["snapshot_observed_at_utc"]
         metrics["adaptive_weights"]=scorer.thresholds()
         return metrics
     finally:
@@ -133,8 +196,14 @@ def replay_pump(bars, db_path):
 
 
 def test_historical_pump_replay_uses_real_m6_and_sqlite(tmp_path):
-    bars = _live_history() if os.getenv("TMM_REPLAY_LIVE_GECKO") == "1" else deterministic_pump_fixture()
-    metrics = replay_pump(bars,tmp_path/"pump_replay.db")
+    market_envelope = None
+    if os.getenv("TMM_REPLAY_LIVE_GECKO") == "1":
+        bars, market_envelope = _live_market_data()
+    else:
+        bars = deterministic_pump_fixture()
+    db_path = Path(os.getenv("TMM_REPLAY_DB_PATH", str(tmp_path/"pump_replay.db")))
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    metrics = replay_pump(bars, db_path, market_envelope=market_envelope)
     assert metrics["m6_decisions"] > 0
     assert metrics["paper_fills"] >= 0
     assert 0.5 <= metrics["equity_multiplier"] < 10

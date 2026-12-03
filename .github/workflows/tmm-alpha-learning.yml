@@ -15,6 +15,13 @@ on:
   pull_request:
     branches:
       - main
+  workflow_dispatch:
+    inputs:
+      run_live_replay:
+        description: "Run read-only live GeckoTerminal PUMP/SOL 5m replay using /tmp/live_replay.db"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -37,6 +44,14 @@ jobs:
           tests/test_alpha_components.py
           tests/test_learning_and_batch.py
           tests/test_historical_replay_pump.py
+      - name: Run optional live GeckoTerminal PUMP/SOL 5m replay
+        if: (github.event_name == 'workflow_dispatch' && inputs.run_live_replay) || github.event_name == 'pull_request'
+        env:
+          TMM_REPLAY_LIVE_GECKO: "1"
+          TMM_REPLAY_DB_PATH: /tmp/live_replay.db
+        run: |
+          rm -f /tmp/live_replay.db /tmp/live_replay.db-wal /tmp/live_replay.db-shm
+          python -m pytest -q -s tests/test_historical_replay_pump.py::test_historical_pump_replay_uses_real_m6_and_sqlite
       - name: Build PUMP-only PAPER smoke config
         run: |
           python - <<'PY'
