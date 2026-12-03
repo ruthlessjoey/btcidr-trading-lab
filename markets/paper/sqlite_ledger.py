@@ -88,12 +88,27 @@ class SqlitePaperLedger:
             canonical_symbol TEXT NOT NULL, proposal_id TEXT, stage TEXT NOT NULL,
             status TEXT NOT NULL, detail_json TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS learning_state (
+            id INTEGER PRIMARY KEY CHECK(id=1), alpha REAL NOT NULL DEFAULT 1.0,
+            beta REAL NOT NULL DEFAULT 1.0, wins INTEGER NOT NULL DEFAULT 0,
+            losses INTEGER NOT NULL DEFAULT 0, weights_json TEXT NOT NULL DEFAULT '{}',
+            updated_at_utc TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS learning_proposals (
+            proposal_id TEXT PRIMARY KEY, canonical_symbol TEXT NOT NULL,
+            context_json TEXT NOT NULL, outcome TEXT, realized_pnl_usd TEXT,
+            created_at_utc TEXT NOT NULL, closed_at_utc TEXT
+        );
         """)
         if self.conn.execute("SELECT 1 FROM account_state WHERE id=1").fetchone() is None:
             self.conn.execute(
                 "INSERT INTO account_state VALUES (1, ?, ?, ?)",
                 (str(initial), str(initial), _now()),
             )
+        self.conn.execute(
+            "INSERT OR IGNORE INTO learning_state(id,alpha,beta,wins,losses,weights_json,updated_at_utc) VALUES(1,1,1,0,0,'{}',?)",
+            (_now(),),
+        )
 
     def get_cash_usd(self) -> float:
         row = self.conn.execute("SELECT cash_usd FROM account_state WHERE id=1").fetchone()
@@ -129,6 +144,52 @@ class SqlitePaperLedger:
             "INSERT INTO audit_log(timestamp_utc,canonical_symbol,proposal_id,stage,status,detail_json) VALUES(?,?,?,?,?,?)",
             (_now(), canonical_symbol, proposal_id, stage, status, _json(detail)),
         )
+
+
+    def get_initial_cash_usd(self) -> float:
+        row = self.conn.execute("SELECT initial_cash_usd FROM account_state WHERE id=1").fetchone()
+        if row is None:
+            raise LedgerError("Account state is missing")
+        return float(row["initial_cash_usd"])
+
+    def log_learning_proposal(self, proposal_id: str, canonical_symbol: str, context: dict) -> None:
+        if not proposal_id or not canonical_symbol or not isinstance(context, dict):
+            raise LedgerError("Learning proposal identity and context are required")
+        self.conn.execute(
+            "INSERT OR IGNORE INTO learning_proposals(proposal_id,canonical_symbol,context_json,created_at_utc) VALUES(?,?,?,?)",
+            (proposal_id, canonical_symbol, _json(context), _now()),
+        )
+
+    def get_learning_state(self) -> dict:
+        row = self.conn.execute("SELECT * FROM learning_state WHERE id=1").fetchone()
+        if row is None:
+            raise LedgerError("Learning state is missing")
+        alpha, beta = float(row["alpha"]), float(row["beta"])
+        return {"alpha":alpha,"beta":beta,"wins":int(row["wins"]),"losses":int(row["losses"]),
+                "weights":json.loads(row["weights_json"]),"win_probability":alpha/(alpha+beta)}
+
+    def _learn_closed_trade(self, proposal_id: str, realized_pnl: Decimal) -> None:
+        row = self.conn.execute("SELECT context_json,outcome FROM learning_proposals WHERE proposal_id=?",
+                                (proposal_id,)).fetchone()
+        if row is None or row["outcome"] is not None:
+            return
+        context = json.loads(row["context_json"])
+        state = self.conn.execute("SELECT * FROM learning_state WHERE id=1").fetchone()
+        won = realized_pnl > 0
+        alpha = float(state["alpha"]) + (1.0 if won else 0.0)
+        beta = float(state["beta"]) + (0.0 if won else 1.0)
+        wins = int(state["wins"]) + int(won)
+        losses = int(state["losses"]) + int(not won)
+        weights = json.loads(state["weights_json"])
+        for feature in ("volume_bucket","atr_regime","divergence_bucket","utc_hour_bucket"):
+            bucket = str(context.get(feature,"unknown"))
+            item = weights.setdefault(feature,{}).setdefault(bucket,{"alpha":1.0,"beta":1.0})
+            item["alpha"] += 1.0 if won else 0.0
+            item["beta"] += 0.0 if won else 1.0
+        self.conn.execute("UPDATE learning_state SET alpha=?,beta=?,wins=?,losses=?,weights_json=?,updated_at_utc=? WHERE id=1",
+                          (alpha,beta,wins,losses,_json(weights),_now()))
+        self.conn.execute("UPDATE learning_proposals SET outcome=?,realized_pnl_usd=?,closed_at_utc=? WHERE proposal_id=?",
+                          ("WIN" if won else "LOSS",str(realized_pnl),_now(),proposal_id))
 
     def record_fill(
         self, *, proposal_id: str, canonical_symbol: str, pool_address: str, side: str,
@@ -185,6 +246,7 @@ class SqlitePaperLedger:
                 if existing is None:
                     raise LedgerError("Cannot SELL a position that does not exist")
                 held = _d(existing["quantity"], "held quantity", True)
+                average_entry = _d(existing["avg_entry_price"], "average entry", True)
                 if approved > held:
                     raise LedgerError("SELL quantity exceeds held long position")
                 proceeds = gross - fee
@@ -197,6 +259,8 @@ class SqlitePaperLedger:
                         (str(remaining), now, canonical_symbol),
                     )
                 new_cash, net_delta = cash + proceeds, proceeds
+                realized_pnl = (fill - average_entry) * approved - fee
+                self._learn_closed_trade(proposal_id, realized_pnl)
             self.conn.execute("UPDATE account_state SET cash_usd=?,updated_at_utc=? WHERE id=1", (str(new_cash), now))
             self.conn.execute(
                 """INSERT INTO trades(proposal_id,canonical_symbol,side,requested_qty,approved_qty,
