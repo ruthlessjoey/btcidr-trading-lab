@@ -10,7 +10,7 @@
   "paper_fee_bps": "25",
   "base_slippage_bps": "15",
   "max_slippage_bps": "250",
-  "max_candle_age_seconds": 600,
+  "max_candle_age_seconds": 900,
   "pools": [
     {
       "enabled": true,

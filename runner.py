@@ -12,7 +12,7 @@ from markets.candles import Candle
 from markets.identity import parse_listing
 from markets.paper.m6_bridge import M6PaperBridge
 from markets.paper.sqlite_ledger import SqlitePaperLedger
-from markets.providers.solana_dex_feed import CandleBar, SolanaDexFeed
+from markets.providers.solana_dex_feed import CandleBar, SolanaDexFeed, StaleCandleDataError
 from markets.strategies.engine import evaluate_report
 from markets.strategies.meme_momentum_s1 import SolanaMemeMomentumS1
 
@@ -159,7 +159,7 @@ def run_paper_once(config_path: str, db_path: str, status_path: str = "data/pape
     config = load_config(config_path)
     now = datetime.now(timezone.utc)
     now_s = int(now.timestamp())
-    max_age = int(config.get("max_candle_age_seconds", 600))
+    max_age = int(config.get("max_candle_age_seconds", 900))
     active = [p for p in config["pools"] if p.get("enabled") is True]
     if not active:
         raise PaperRunnerError("No enabled approved pools")
@@ -183,8 +183,37 @@ def run_paper_once(config_path: str, db_path: str, status_path: str = "data/pape
                 float(pool["min_volume_24h_usd"]), expected_dex=pool["dex"],
                 expected_base_mint=pool["base_token_address"], expected_quote_mint=pool["quote_token_address"],
             )
-            bars = feed.fetch_5m_candles(pool["pool_address"], limit=60, max_age_seconds=max_age, now_utc=now)
-            bars = validate_closed_candles(bars, now_utc=now, max_age_seconds=max_age)
+            try:
+                bars = feed.fetch_5m_candles(
+                    pool["pool_address"],
+                    base_token_address=pool["base_token_address"],
+                    limit=60,
+                    max_age_seconds=max_age,
+                    now_utc=now,
+                )
+                bars = validate_closed_candles(bars, now_utc=now, max_age_seconds=max_age)
+            except StaleCandleDataError as exc:
+                skipped.append({
+                    "listing": pool["m6_listing"],
+                    "status": "NO_TRADE",
+                    "reason_codes": ["STALE_CANDLE_DATA"],
+                    "observed_metrics_usd": {
+                        "liquidity": snapshot.liquidity_usd,
+                        "volume_24h": snapshot.volume_24h_usd,
+                    },
+                    "required_minimums_usd": {
+                        "liquidity": float(pool["min_liquidity_usd"]),
+                        "volume_24h": float(pool["min_volume_24h_usd"]),
+                    },
+                    "market_data": {
+                        "completed_5m_candles": exc.completed_candle_count,
+                        "latest_completed_candle_close_utc": exc.latest_completed_close_utc.isoformat(),
+                        "candle_age_seconds": round(exc.age_seconds, 3),
+                        "dexscreener_mark_usd": snapshot.mark_price_usd,
+                    },
+                    "paper_execution": "NOT_ATTEMPTED",
+                })
+                continue
             candle_mark = bars[-1].close
             divergence = abs(snapshot.mark_price_usd - candle_mark) / candle_mark
             max_divergence = float(pool.get("max_price_divergence_pct", 0.05))

@@ -9,7 +9,7 @@ on:
       - "config/solana_approved_pools.json"
       - ".github/workflows/tmm-paper-cron.yml"
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 concurrency:

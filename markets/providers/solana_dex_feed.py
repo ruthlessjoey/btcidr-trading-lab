@@ -20,6 +20,16 @@ class SolanaDexFeedError(RuntimeError):
     """Public DEX data is unavailable, invalid, stale, or mismatched."""
 
 
+class StaleCandleDataError(SolanaDexFeedError):
+    """Completed candle history exists, but its latest close is too old."""
+
+    def __init__(self, *, completed_candle_count: int, latest_completed_close_utc: datetime, age_seconds: float):
+        self.completed_candle_count = completed_candle_count
+        self.latest_completed_close_utc = latest_completed_close_utc
+        self.age_seconds = age_seconds
+        super().__init__(f"Latest completed candle is stale or future-dated ({age_seconds:.0f}s old)")
+
+
 class _NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
@@ -137,17 +147,20 @@ class SolanaDexFeed:
                                   str(pair["dexId"]).lower(), eligibility_reasons=tuple(eligibility_reasons))
 
     def fetch_5m_candles(
-        self, pool_address: str, limit: int = 60, max_age_seconds: int = 600,
+        self, pool_address: str, *, base_token_address: str,
+        limit: int = 60, max_age_seconds: int = 900,
         now_utc: datetime | None = None,
     ) -> list[CandleBar]:
         if isinstance(limit, bool) or not isinstance(limit, int) or not 24 <= limit <= 1000:
             raise ValueError("limit must be an integer between 24 and 1000")
         if isinstance(max_age_seconds, bool) or not isinstance(max_age_seconds, int) or max_age_seconds < 0:
             raise ValueError("max_age_seconds must be a nonnegative integer")
+        if not isinstance(base_token_address, str) or not base_token_address.strip():
+            raise ValueError("base_token_address must be a non-empty string")
         now = (now_utc or datetime.now(timezone.utc)).astimezone(timezone.utc)
         payload = self._get_json(
             GECKOTERMINAL_OHLCV_URL.format(pool_address=pool_address),
-            {"aggregate":5, "limit":limit, "currency":"usd"},
+            {"aggregate":5, "limit":limit, "currency":"usd", "token":base_token_address},
         )
         rows = ((payload.get("data") or {}).get("attributes") or {}).get("ohlcv_list")
         if not isinstance(rows, list) or len(rows) < 24:
@@ -184,7 +197,14 @@ class SolanaDexFeed:
             bars.append(CandleBar(stamp, opn, high, low, close, volume))
         if len(bars) < 24:
             raise SolanaDexFeedError("Fewer than 24 completed candles are available")
-        age = (now - (bars[-1].timestamp_utc + timedelta(seconds=CANDLE_SECONDS)).astimezone(timezone.utc)).total_seconds()
-        if age < 0 or age > max_age_seconds:
+        latest_close = (bars[-1].timestamp_utc + timedelta(seconds=CANDLE_SECONDS)).astimezone(timezone.utc)
+        age = (now - latest_close).total_seconds()
+        if age < 0:
             raise SolanaDexFeedError(f"Latest completed candle is stale or future-dated ({age:.0f}s old)")
+        if age > max_age_seconds:
+            raise StaleCandleDataError(
+                completed_candle_count=len(bars),
+                latest_completed_close_utc=latest_close,
+                age_seconds=age,
+            )
         return bars
