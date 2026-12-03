@@ -186,6 +186,9 @@ def test_live_runner_reports_successful_no_trade_below_market_thresholds(monkeyp
         def fetch_pool_metrics(self, *args, **kwargs):
             return snapshot
 
+        def fetch_pool_metrics_batch(self, pools):
+            return {pool["pool_address"]:snapshot for pool in pools}
+
         def fetch_5m_candles(self, *args, **kwargs):
             return bars
 
