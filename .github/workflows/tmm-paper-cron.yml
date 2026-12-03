@@ -10,7 +10,7 @@ on:
       - "scripts/check_candidate_pools.py"
       - ".github/workflows/tmm-paper-cron.yml"
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "3,18,33,48 * * * *"
   workflow_dispatch:
 
 concurrency:

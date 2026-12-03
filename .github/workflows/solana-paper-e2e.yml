@@ -3,7 +3,7 @@ name: Solana PAPER E2E
 on:
   push:
     branches:
-      - feature/solana-paper-e2e
+      - feature/tmm-alpha-learning
     paths:
       - "markets/paper/**"
       - "markets/providers/solana_dex_feed.py"
@@ -11,11 +11,15 @@ on:
       - "config/solana_approved_pools.json"
       - "runner.py"
       - "tests/test_e2e_solana_paper.py"
+      - "tests/test_alpha_components.py"
+      - "tests/test_learning_and_batch.py"
+      - "tests/test_historical_replay_pump.py"
+      - "markets/learning/**"
       - "scripts/check_candidate_pools.py"
       - ".github/workflows/solana-paper-e2e.yml"
   pull_request:
     branches:
-      - feature/solana-paper-e2e
+      - main
   workflow_dispatch:
 
 permissions:
@@ -34,16 +38,31 @@ jobs:
           python-version: "3.11"
       - name: Install pytest
         run: python -m pip install --disable-pip-version-check pytest
-      - name: Run real-M6 offline PAPER acceptance tests
-        run: python -m pytest -q tests/test_e2e_solana_paper.py
-      - name: Discover and verify Solana meme pools
-        run: python scripts/check_candidate_pools.py --write-config data/solana_verified_pools.json
+      - name: Run full offline M5-M6, learning, batch and replay suite
+        run: >-
+          python -m pytest -q -s
+          tests/test_e2e_solana_paper.py
+          tests/test_alpha_components.py
+          tests/test_learning_and_batch.py
+          tests/test_historical_replay_pump.py
+      - name: Build PUMP-only PAPER smoke config
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          source = json.loads(Path("config/solana_approved_pools.json").read_text())
+          assert source["mode"] == "PAPER" and source["live_trading_enabled"] is False
+          pools = [p for p in source["pools"] if p["m6_listing"] == "crypto:orca-spot:PUMP-SOL"]
+          assert len(pools) == 1 and pools[0]["enabled"] is True
+          source["pools"] = pools
+          Path("/tmp/pump-only.json").write_text(json.dumps(source))
+          PY
       - name: Run live public-feed PAPER smoke
         id: live-smoke
         shell: bash
         run: |
           set +e
-          python runner.py --paper-once --config data/solana_verified_pools.json --db /tmp/live_smoke.db --status data/paper_status.json > /tmp/live_smoke.stdout.jsonl 2> /tmp/live_smoke.stderr.json
+          python runner.py --paper-once --config /tmp/pump-only.json --db /tmp/live_smoke.db --status data/paper_status.json > /tmp/live_smoke.stdout.jsonl 2> /tmp/live_smoke.stderr.json
           status=$?
           set -e
 

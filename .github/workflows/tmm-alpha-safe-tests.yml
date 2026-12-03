@@ -1,0 +1,29 @@
+name: TMM Alpha Safe Component Tests
+
+on:
+  push:
+    branches:
+      - feature/tmm-alpha-learning
+    paths:
+      - "markets/providers/solana_dex_feed.py"
+      - "markets/strategies/meme_momentum_s1.py"
+      - "tests/test_alpha_components.py"
+      - ".github/workflows/tmm-alpha-safe-tests.yml"
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  safe-components:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --disable-pip-version-check pytest
+      - run: python -m pytest -q tests/test_alpha_components.py

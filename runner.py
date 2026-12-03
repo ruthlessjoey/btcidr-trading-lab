@@ -12,6 +12,7 @@ from markets.candles import Candle
 from markets.identity import parse_listing
 from markets.paper.m6_bridge import M6PaperBridge
 from markets.paper.sqlite_ledger import SqlitePaperLedger
+from markets.learning.adaptive_scorer import AdaptiveScorer
 from markets.providers.solana_dex_feed import CandleBar, SolanaDexFeed, StaleCandleDataError
 from markets.strategies.engine import evaluate_report
 from markets.strategies.meme_momentum_s1 import SolanaMemeMomentumS1
@@ -102,6 +103,58 @@ def load_config(path: str) -> dict:
     return config
 
 
+
+def compute_performance_metrics(ledger) -> dict:
+    """Realized round-trip metrics reconstructed from persisted PAPER fills."""
+    lots = {}
+    realized = []
+    for trade in ledger.get_trades():
+        symbol = trade["canonical_symbol"]
+        qty = float(trade["approved_qty"])
+        gross = float(trade["gross_usd"])
+        fee = float(trade["fee_usd"])
+        if trade["side"] == "BUY":
+            lots.setdefault(symbol, []).append([qty, (gross + fee) / qty])
+            continue
+        remaining = qty
+        pnl = -fee
+        queue = lots.setdefault(symbol, [])
+        while remaining > 1e-12 and queue:
+            lot = queue[0]
+            used = min(remaining, lot[0])
+            pnl += (float(trade["fill_price_usd"]) - lot[1]) * used
+            lot[0] -= used
+            remaining -= used
+            if lot[0] <= 1e-12:
+                queue.pop(0)
+        if remaining > 1e-8:
+            raise PaperRunnerError("Realized trade history has a SELL without matching BUY cost basis")
+        realized.append(pnl)
+    wins = sum(1 for value in realized if value > 0)
+    gains = sum(value for value in realized if value > 0)
+    losses = sum(value for value in realized if value < 0)
+    initial = float(ledger.get_initial_cash_usd())
+    cumulative, peak, max_drawdown = 0.0, initial, 0.0
+    for value in realized:
+        cumulative += value
+        equity = initial + cumulative
+        peak = max(peak, equity)
+        if peak > 0:
+            max_drawdown = max(max_drawdown, (peak - equity) / peak)
+    net = sum(realized)
+    return {
+        "trade_count": len(realized),
+        "closed_round_trips": len(realized),
+        "win_rate": None if not realized else wins / len(realized),
+        "profit_factor": (gains / abs(losses)) if losses < 0 else ("Infinity" if gains > 0 else None),
+        "profit_factor_status": "FINITE" if losses < 0 else ("INFINITE_NO_LOSSES" if gains > 0 else "NO_CLOSED_TRADES"),
+        "net_return_pct": net / initial,
+        "equity_multiplier": max(0.5, (initial + net) / initial),
+        "max_drawdown_pct": max_drawdown,
+        "realized_net_pnl_usd": net,
+    }
+
+
 def write_status_summary(ledger, mark_prices: dict[str, str], status_path: str, *,
                          run_status: str, pool_evaluations: list[dict]) -> None:
     positions = ledger.get_positions()
@@ -124,6 +177,8 @@ def write_status_summary(ledger, mark_prices: dict[str, str], status_path: str, 
             "decision": detail,
         })
     fills = list(reversed(ledger.get_trades()[-20:]))
+    performance = compute_performance_metrics(ledger)
+    learning = AdaptiveScorer(ledger).thresholds()
     payload = {
         "as_of_utc": datetime.now(timezone.utc).isoformat(),
         "mode": "PAPER",
@@ -141,6 +196,12 @@ def write_status_summary(ledger, mark_prices: dict[str, str], status_path: str, 
             for symbol, pos in positions.items()
         ],
         "total_equity_usd": equity,
+        "win_rate": performance["win_rate"],
+        "profit_factor": performance["profit_factor"],
+        "equity_multiplier": performance["equity_multiplier"],
+        "max_drawdown_pct": performance["max_drawdown_pct"],
+        "performance": performance,
+        "adaptive_weights": learning,
         "recent_m6_decisions": recent_decisions,
         "executed_fills": fills,
         "pool_evaluations": pool_evaluations,
@@ -167,6 +228,7 @@ def run_paper_once(config_path: str, db_path: str, status_path: str = "data/pape
     ledger = SqlitePaperLedger(db_path, config.get("initial_cash_usd", "1000"))
     try:
         markets, marks, skipped, evaluations = [], {}, [], []
+        snapshots = feed.fetch_pool_metrics_batch(active)
         for pool in active:
             fields = ("m6_listing","base_symbol","quote_symbol","base_token_address","quote_token_address",
                       "pool_address","dex","quantity_step")
@@ -178,11 +240,7 @@ def run_paper_once(config_path: str, db_path: str, status_path: str = "data/pape
                 or parsed.instrument.quote != pool["quote_symbol"].upper()
                 or parsed.venue != pool["dex"].lower()):
                 raise PaperRunnerError("Pool config conflicts with canonical M6 listing")
-            snapshot = feed.fetch_pool_metrics(
-                pool["m6_listing"], pool["pool_address"], float(pool["min_liquidity_usd"]),
-                float(pool["min_volume_24h_usd"]), expected_dex=pool["dex"],
-                expected_base_mint=pool["base_token_address"], expected_quote_mint=pool["quote_token_address"],
-            )
+            snapshot = snapshots[pool["pool_address"]]
             try:
                 bars = feed.fetch_5m_candles(
                     pool["pool_address"],
@@ -266,16 +324,33 @@ def run_paper_once(config_path: str, db_path: str, status_path: str = "data/pape
             max_slippage_bps=config.get("max_slippage_bps","250"),
         )
         strategy = SolanaMemeMomentumS1()
+        scorer = AdaptiveScorer(ledger)
+        performance = compute_performance_metrics(ledger)
         for pool, snapshot, bars in markets:
             listing = pool["m6_listing"]
+            divergence = abs(snapshot.mark_price_usd - bars[-1].close) / bars[-1].close
+            closes = [bar.close for bar in bars]
+            ranges = [max(bars[i].high - bars[i].low,
+                           abs(bars[i].high - closes[i-1]),
+                           abs(bars[i].low - closes[i-1])) / closes[i]
+                      for i in range(1, len(closes))]
+            atr_fraction = sum(ranges[-14:]) / min(14, len(ranges))
+            volume_baseline = sum(bar.volume_usd for bar in bars[-11:-1]) / 10.0
+            volume_ratio = bars[-1].volume_usd / volume_baseline if volume_baseline > 0 else 0.0
+            learning_context = AdaptiveScorer.context(
+                volume_ratio=volume_ratio, atr_fraction=atr_fraction,
+                divergence_fraction=divergence, utc_hour=now.hour,
+            )
+            learned = scorer.thresholds(learning_context)
             position = ledger.get_positions().get(listing)
             settings = {
                 "current_position_qty":0.0 if position is None else position.quantity,
                 "avg_entry_price":0.0 if position is None else position.avg_entry_price,
                 "available_cash_usd":ledger.get_cash_usd(),
-                "allocation_fraction":float(pool.get("allocation_fraction",0.05)),
+                "allocation_fraction":min(0.25, float(pool.get("allocation_fraction",0.05)) * performance["equity_multiplier"]),
                 "stop_loss_pct":float(pool.get("stop_loss_pct",0.08)),
                 "take_profit_pct":float(pool.get("take_profit_pct",0.18)),
+                "volume_surge_threshold":learned["volume_surge_threshold"],
             }
             parsed, report = build_strategy_report(listing=listing, bars=bars, now_s=now_s, venue=pool["dex"])
             decision = evaluate_report(strategy, parsed, report, settings)
@@ -293,7 +368,7 @@ def run_paper_once(config_path: str, db_path: str, status_path: str = "data/pape
                 strategy_decision=decision, now_s=now_s, price_as_of_s=price_as_of_s,
                 mark_prices=marks, pool_address=pool["pool_address"],
                 pool_liquidity_usd=snapshot.liquidity_usd, risk_limits=limits,
-                data_source="geckoterminal+DEX Screener",
+                data_source="geckoterminal+DEX Screener", learning_context=learning_context,
             )
             evaluation = {
                 "listing":listing, "strategy_decision":decision.decision,
