@@ -17,6 +17,7 @@ MAX_RESPONSE_BYTES = 4 * 1024 * 1024
 CANDLE_SECONDS = 300
 GECKOTERMINAL_MIN_INTERVAL_SECONDS = 3.5  # <=17 requests/minute
 GECKOTERMINAL_MAX_RETRIES = 3
+DEXSCREENER_MAX_RETRIES = 2
 ALLOWED_HOSTS = frozenset({"api.dexscreener.com", "api.geckoterminal.com"})
 
 
@@ -100,7 +101,8 @@ class SolanaDexFeed:
                 time.sleep(GECKOTERMINAL_MIN_INTERVAL_SECONDS - elapsed)
         req = Request(url, headers={"Accept":"application/json", "User-Agent":"TMM-PaperRunner/1.0 (public read-only)"}, method="GET")
         body = None
-        for attempt in range(GECKOTERMINAL_MAX_RETRIES + 1 if is_gecko else 1):
+        retry_limit = GECKOTERMINAL_MAX_RETRIES if is_gecko else DEXSCREENER_MAX_RETRIES
+        for attempt in range(retry_limit + 1):
             try:
                 if is_gecko:
                     self._last_gecko_request_monotonic = time.monotonic()
@@ -110,13 +112,14 @@ class SolanaDexFeed:
                     body = response.read(MAX_RESPONSE_BYTES + 1)
                 break
             except HTTPError as exc:
-                if is_gecko and exc.code == 429 and attempt < GECKOTERMINAL_MAX_RETRIES:
+                if exc.code == 429 and attempt < retry_limit:
                     retry_after = exc.headers.get("Retry-After") if exc.headers else None
                     try:
                         delay = float(retry_after)
                     except (TypeError, ValueError):
                         delay = min(30.0, 2.0 ** attempt + random.uniform(0.0, 0.5))
-                    time.sleep(max(GECKOTERMINAL_MIN_INTERVAL_SECONDS, min(delay, 30.0)))
+                    minimum_delay = GECKOTERMINAL_MIN_INTERVAL_SECONDS if is_gecko else 2.0
+                    time.sleep(max(minimum_delay, min(delay, 30.0)))
                     continue
                 raise SolanaDexFeedError(f"Provider returned HTTP {exc.code}") from exc
             except (URLError, TimeoutError, OSError) as exc:
