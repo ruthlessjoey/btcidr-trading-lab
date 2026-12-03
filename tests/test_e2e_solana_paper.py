@@ -217,6 +217,12 @@ def test_live_runner_reports_successful_no_trade_below_market_thresholds(monkeyp
     assert status["run_status"] == "NO_ELIGIBLE_POOLS"
     assert status["cash_usd"] == pytest.approx(1000.0)
     assert status["total_equity_usd"] == pytest.approx(1000.0)
+    assert status["win_rate"] is None
+    assert status["profit_factor"] is None
+    assert status["equity_multiplier"] == pytest.approx(1.0)
+    assert status["max_drawdown_pct"] == pytest.approx(0.0)
+    assert 1.35 <= status["adaptive_weights"]["volume_surge_threshold"] <= 2.25
+    assert status["adaptive_weights"]["posterior_win_probability"] == pytest.approx(0.5)
     assert status["open_positions"] == []
     assert status["recent_m6_decisions"] == []
     assert status["executed_fills"] == []
