@@ -36,15 +36,25 @@ class AdaptiveScorer:
     def record_proposal(self, proposal_id: str, listing: str, context: dict) -> None:
         self.ledger.log_learning_proposal(proposal_id, listing, context)
 
-    def thresholds(self) -> dict:
+    def thresholds(self, context: dict | None = None) -> dict:
         state = self.ledger.get_learning_state()
         posterior = state["win_probability"]
+        context_posteriors = []
+        if context is not None:
+            for feature in ("volume_bucket","atr_regime","divergence_bucket","utc_hour_bucket"):
+                bucket = str(context.get(feature,"unknown"))
+                item = state["weights"].get(feature,{}).get(bucket)
+                if item:
+                    context_posteriors.append(float(item["alpha"]) / (float(item["alpha"]) + float(item["beta"])))
+        contextual = sum(context_posteriors) / len(context_posteriors) if context_posteriors else posterior
+        blended = 0.5 * posterior + 0.5 * contextual
         # Conservative shrinkage around the base threshold; clamp cannot disable M5 filters.
-        threshold = self.BASE_VOLUME_THRESHOLD + (0.55 - posterior) * 1.2
+        threshold = self.BASE_VOLUME_THRESHOLD + (0.55 - blended) * 1.2
         threshold = min(self.MAX_VOLUME_THRESHOLD, max(self.MIN_VOLUME_THRESHOLD, threshold))
         return {
             "volume_surge_threshold": round(threshold, 4),
             "posterior_win_probability": round(posterior, 6),
+            "contextual_win_probability": round(blended, 6),
             "alpha": state["alpha"],
             "beta": state["beta"],
             "wins": state["wins"],
