@@ -374,6 +374,15 @@ def run_paper_once(config_path: str, db_path: str, status_path: str = "data/pape
                 "listing":listing, "strategy_decision":decision.decision,
                 "m6_status":result.risk_decision.status,
                 "m6_reason_codes":list(result.risk_decision.reason_codes),
+                "market_metrics": {
+                    "liquidity_usd":snapshot.liquidity_usd,
+                    "volume_24h_usd":snapshot.volume_24h_usd,
+                    "mark_price_usd":snapshot.mark_price_usd,
+                    "feed_divergence_pct":divergence * 100.0,
+                    "observed_at_utc":snapshot.observed_at_utc.isoformat(),
+                    "snapshot_source":snapshot.source,
+                    "candle_source":"geckoterminal",
+                },
                 "paper_receipt":None if result.receipt is None else result.receipt.__dict__,
             }
             evaluations.append(evaluation)
