@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 import math
+import random
+import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from urllib.error import HTTPError, URLError
@@ -13,6 +15,8 @@ DEXSCREENER_PAIR_URL = "https://api.dexscreener.com/latest/dex/pairs/solana/{poo
 GECKOTERMINAL_OHLCV_URL = "https://api.geckoterminal.com/api/v2/networks/solana/pools/{pool_address}/ohlcv/minute"
 MAX_RESPONSE_BYTES = 4 * 1024 * 1024
 CANDLE_SECONDS = 300
+GECKOTERMINAL_MIN_INTERVAL_SECONDS = 3.5  # <=17 requests/minute
+GECKOTERMINAL_MAX_RETRIES = 3
 ALLOWED_HOSTS = frozenset({"api.dexscreener.com", "api.geckoterminal.com"})
 
 
@@ -78,6 +82,7 @@ class SolanaDexFeed:
             raise ValueError("timeout_seconds must be in (0, 30]")
         self.timeout_seconds = timeout_seconds
         self._opener = build_opener(_NoRedirect())
+        self._last_gecko_request_monotonic = 0.0
 
     def close(self):
         return None
@@ -88,16 +93,36 @@ class SolanaDexFeed:
         parsed = urlsplit(url)
         if parsed.scheme != "https" or parsed.hostname not in ALLOWED_HOSTS or parsed.username or parsed.password:
             raise SolanaDexFeedError("Request URL is outside the fixed HTTPS provider allowlist")
+        is_gecko = parsed.hostname == "api.geckoterminal.com"
+        if is_gecko:
+            elapsed = time.monotonic() - self._last_gecko_request_monotonic
+            if elapsed < GECKOTERMINAL_MIN_INTERVAL_SECONDS:
+                time.sleep(GECKOTERMINAL_MIN_INTERVAL_SECONDS - elapsed)
         req = Request(url, headers={"Accept":"application/json", "User-Agent":"TMM-PaperRunner/1.0 (public read-only)"}, method="GET")
-        try:
-            with self._opener.open(req, timeout=self.timeout_seconds) as response:
-                if response.geturl() != url:
-                    raise SolanaDexFeedError("Provider redirected the request; redirects are refused")
-                body = response.read(MAX_RESPONSE_BYTES + 1)
-        except HTTPError as exc:
-            raise SolanaDexFeedError(f"Provider returned HTTP {exc.code}") from exc
-        except (URLError, TimeoutError, OSError) as exc:
-            raise SolanaDexFeedError(f"Provider request failed: {type(exc).__name__}") from exc
+        body = None
+        for attempt in range(GECKOTERMINAL_MAX_RETRIES + 1 if is_gecko else 1):
+            try:
+                if is_gecko:
+                    self._last_gecko_request_monotonic = time.monotonic()
+                with self._opener.open(req, timeout=self.timeout_seconds) as response:
+                    if response.geturl() != url:
+                        raise SolanaDexFeedError("Provider redirected the request; redirects are refused")
+                    body = response.read(MAX_RESPONSE_BYTES + 1)
+                break
+            except HTTPError as exc:
+                if is_gecko and exc.code == 429 and attempt < GECKOTERMINAL_MAX_RETRIES:
+                    retry_after = exc.headers.get("Retry-After") if exc.headers else None
+                    try:
+                        delay = float(retry_after)
+                    except (TypeError, ValueError):
+                        delay = min(30.0, 2.0 ** attempt + random.uniform(0.0, 0.5))
+                    time.sleep(max(GECKOTERMINAL_MIN_INTERVAL_SECONDS, min(delay, 30.0)))
+                    continue
+                raise SolanaDexFeedError(f"Provider returned HTTP {exc.code}") from exc
+            except (URLError, TimeoutError, OSError) as exc:
+                raise SolanaDexFeedError(f"Provider request failed: {type(exc).__name__}") from exc
+        if body is None:
+            raise SolanaDexFeedError("Provider request exhausted its retry budget")
         if not body or len(body) > MAX_RESPONSE_BYTES:
             raise SolanaDexFeedError("Provider response is empty or exceeds 4 MiB")
         try:
