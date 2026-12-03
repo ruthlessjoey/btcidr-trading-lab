@@ -183,13 +183,16 @@ def test_selected_pool_candidates_are_deduplicated():
         {"pool_address": "pool-d", "liquidity_usd": 500000, "volume_24h_usd": 500000},
     ]
     eligible.sort(key=lambda x: (x["liquidity_usd"], x["volume_24h_usd"]), reverse=True)
-    selected = []
-    seen = set()
-    for item in eligible:
-        if item["pool_address"] in seen:
-            continue
-        selected.append(item)
-        seen.add(item["pool_address"])
-        if len(selected) == 3:
-            break
+    selected = scanner.select_unique_pools(eligible, limit=3)
     assert [x["pool_address"] for x in selected] == ["pool-a", "pool-b", "pool-c"]
+
+
+def test_unique_pool_selection_skips_blank_addresses():
+    eligible = [
+        {"pool_address": ""},
+        {"pool_address": "pool-a"},
+        {"pool_address": "pool-a"},
+        {"pool_address": "pool-b"},
+    ]
+    selected = scanner.select_unique_pools(eligible, limit=3)
+    assert [x["pool_address"] for x in selected] == ["pool-a", "pool-b"]
