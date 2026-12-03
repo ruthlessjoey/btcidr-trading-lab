@@ -102,3 +102,60 @@ def test_token_universe_contains_all_fourteen_requested_symbols():
     assert scanner.MAX_DIVERGENCE == 0.05
     assert scanner.MAX_CANDLE_AGE == 900
     assert scanner.MIN_CANDLES == 24
+
+
+def test_rejects_price_divergence_above_five_percent():
+    rows, now = candles()
+    p = pair()
+    p["priceUsd"] = "0.0027"
+    with patch.object(scanner, "get_json", return_value={"data": {"attributes": {"ohlcv_list": rows}}}), \
+         patch.object(scanner, "get_decimals") as decimals:
+        try:
+            scanner.evaluate_pool(p, "PUMP", scanner.TOKENS["PUMP"], now)
+        except ValueError as exc:
+            assert "divergence" in str(exc)
+        else:
+            raise AssertionError("price divergence above 5% accepted")
+        decimals.assert_not_called()
+
+
+def test_rejects_stale_completed_candle_above_900_seconds():
+    now = 1_800_000_000
+    latest_open = (now // 300) * 300 - 1200
+    rows = [[latest_open - i * 300, 1, 1, 1, 0.0025, 100] for i in range(30)]
+    with patch.object(scanner, "get_json", return_value={"data": {"attributes": {"ohlcv_list": rows}}}), \
+         patch.object(scanner, "get_decimals") as decimals:
+        try:
+            scanner.evaluate_pool(pair(), "PUMP", scanner.TOKENS["PUMP"], now)
+        except ValueError as exc:
+            assert "candle age" in str(exc)
+        else:
+            raise AssertionError("stale candle accepted")
+        decimals.assert_not_called()
+
+
+def test_rejects_fewer_than_twenty_four_completed_candles():
+    now = 1_800_000_000
+    latest_open = (now // 300) * 300 - 300
+    rows = [[latest_open - i * 300, 1, 1, 1, 0.0025, 100] for i in range(23)]
+    with patch.object(scanner, "get_json", return_value={"data": {"attributes": {"ohlcv_list": rows}}}), \
+         patch.object(scanner, "get_decimals") as decimals:
+        try:
+            scanner.evaluate_pool(pair(), "PUMP", scanner.TOKENS["PUMP"], now)
+        except ValueError as exc:
+            assert "completed 5m candles" in str(exc)
+        else:
+            raise AssertionError("insufficient candle history accepted")
+        decimals.assert_not_called()
+
+
+def test_rejects_invalid_rpc_decimals():
+    rows, now = candles()
+    with patch.object(scanner, "get_json", return_value={"data": {"attributes": {"ohlcv_list": rows}}}), \
+         patch.object(scanner, "get_decimals", side_effect=RuntimeError("invalid getTokenSupply decimals")):
+        try:
+            scanner.evaluate_pool(pair(), "PUMP", scanner.TOKENS["PUMP"], now)
+        except RuntimeError as exc:
+            assert "decimals" in str(exc)
+        else:
+            raise AssertionError("invalid RPC decimals accepted")
