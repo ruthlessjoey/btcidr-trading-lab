@@ -26,7 +26,7 @@ def deterministic_pump_fixture() -> list[CandleBar]:
     for i in range(576):
         phase = i % 80
         previous_price = price
-        if i == 282:
+        if i == 29:
             price *= 0.90  # deterministic adverse shock to exercise the stop-loss path
         elif phase < 55:
             price *= 1.004
@@ -137,4 +137,7 @@ def test_historical_pump_replay_uses_real_m6_and_sqlite(tmp_path):
     assert metrics["paper_fills"] >= 0
     assert 0.5 <= metrics["equity_multiplier"] < 10
     assert 0.0 <= metrics["max_drawdown_pct"] < 1.0
+    assert metrics["trade_count"] > 0
+    assert metrics["profit_factor_status"] == "FINITE"
+    assert metrics["adaptive_weights"]["wins"] + metrics["adaptive_weights"]["losses"] == metrics["trade_count"]
     print("PUMP_REPLAY_METRICS="+json.dumps(metrics,sort_keys=True))
