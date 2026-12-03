@@ -1,0 +1,104 @@
+"""Isolated tests for the public-data Solana candidate scanner.
+
+Imports only scripts.check_candidate_pools (stdlib dependencies); does not
+import runner, risk, validator, report, or any protected trading module.
+"""
+import importlib.util
+from pathlib import Path
+from unittest.mock import patch
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "check_candidate_pools.py"
+SPEC = importlib.util.spec_from_file_location("candidate_pool_scanner", SCRIPT)
+scanner = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(scanner)
+
+
+def pair(quote_symbol="SOL", quote_mint=None):
+    return {
+        "chainId": "solana",
+        "dexId": "raydium",
+        "pairAddress": "Pool111",
+        "baseToken": {"address": scanner.TOKENS["PUMP"], "symbol": "PUMP"},
+        "quoteToken": {
+            "address": quote_mint or scanner.QUOTE_MINTS[quote_symbol],
+            "symbol": quote_symbol,
+        },
+        "liquidity": {"usd": 300000},
+        "volume": {"h24": 600000},
+        "priceUsd": "0.0025",
+    }
+
+
+def candles():
+    # 30 completed 5-minute candles, newest completed close 60 seconds old.
+    now = 1_800_000_000
+    latest_open = (now // 300) * 300 - 300
+    return [[latest_open - i * 300, 1, 1, 1, 0.0025, 100] for i in range(30)], now
+
+
+def test_rejects_noncanonical_quote_mint_before_provider_calls():
+    bad = pair(quote_symbol="USDC", quote_mint=scanner.SOL)
+    with patch.object(scanner, "get_json") as get_json:
+        try:
+            scanner.evaluate_pool(bad, "PUMP", scanner.TOKENS["PUMP"], 1_800_000_000)
+        except ValueError as exc:
+            assert "canonical" in str(exc)
+        else:
+            raise AssertionError("noncanonical quote mint accepted")
+        get_json.assert_not_called()
+
+
+def test_gecko_request_pins_base_token_and_rpc_decimals_are_verified():
+    rows, now = candles()
+    responses = []
+    def fake_get_json(url, params=None):
+        responses.append((url, params))
+        return {"data": {"attributes": {"ohlcv_list": rows}}}
+
+    with patch.object(scanner, "get_json", side_effect=fake_get_json), \
+         patch.object(scanner, "get_decimals", return_value=6) as decimals:
+        result = scanner.evaluate_pool(pair(), "PUMP", scanner.TOKENS["PUMP"], now)
+
+    assert responses[0][1]["token"] == scanner.TOKENS["PUMP"]
+    assert responses[0][1]["aggregate"] == 5
+    decimals.assert_called_once_with(scanner.TOKENS["PUMP"])
+    assert result["base_decimals"] == 6
+    assert result["gates"]["liquidity"] and result["gates"]["volume_24h"]
+
+
+def test_liquidity_threshold_is_not_relaxed():
+    p = pair()
+    p["liquidity"]["usd"] = scanner.MIN_LIQ - 0.01
+    with patch.object(scanner, "get_json") as get_json:
+        try:
+            scanner.evaluate_pool(p, "PUMP", scanner.TOKENS["PUMP"], 1_800_000_000)
+        except ValueError as exc:
+            assert "threshold" in str(exc)
+        else:
+            raise AssertionError("below-threshold liquidity accepted")
+        get_json.assert_not_called()
+
+
+def test_volume_threshold_is_not_relaxed():
+    p = pair()
+    p["volume"]["h24"] = scanner.MIN_VOL - 0.01
+    with patch.object(scanner, "get_json") as get_json:
+        try:
+            scanner.evaluate_pool(p, "PUMP", scanner.TOKENS["PUMP"], 1_800_000_000)
+        except ValueError as exc:
+            assert "threshold" in str(exc)
+        else:
+            raise AssertionError("below-threshold volume accepted")
+        get_json.assert_not_called()
+
+
+def test_token_universe_contains_all_fourteen_requested_symbols():
+    assert set(scanner.TOKENS) == {
+        "PUMP", "BONK", "WIF", "POPCAT", "FARTCOIN", "TRUMP", "PENGU",
+        "PNUT", "MOODENG", "AI16Z", "VIRTUAL", "GOAT", "GIGA", "SPX",
+    }
+    assert scanner.MIN_LIQ == 250_000
+    assert scanner.MIN_VOL == 500_000
+    assert scanner.MAX_DIVERGENCE == 0.05
+    assert scanner.MAX_CANDLE_AGE == 900
+    assert scanner.MIN_CANDLES == 24
