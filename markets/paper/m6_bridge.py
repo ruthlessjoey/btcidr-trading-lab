@@ -152,8 +152,11 @@ class M6PaperBridge:
         )
         seed = f"{listing_text}|{side}|{strategy_decision.reference_open_s}|{strategy_decision.config_fingerprint}"
         proposal_id = hashlib.sha256(seed.encode("utf-8")).hexdigest()
-        if learning_context is not None:
-            self.ledger.log_learning_proposal(proposal_id, listing_text, learning_context)
+        context = learning_context if learning_context is not None else {
+            "context_available":False, "volume_bucket":"unknown", "atr_regime":"unknown",
+            "divergence_bucket":"unknown", "utc_hour_bucket":"unknown",
+        }
+        self.ledger.log_learning_proposal(proposal_id, listing_text, context)
         if proposal_id in self.ledger.get_seen_proposal_ids():
             self.ledger.log_audit(listing_text, "BROKER", "REJECTED_DUPLICATE", {"proposal_id":proposal_id}, proposal_id)
             raise RiskGateViolation("Duplicate PAPER proposal rejected")
