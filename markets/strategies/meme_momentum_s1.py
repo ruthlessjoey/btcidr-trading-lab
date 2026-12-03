@@ -33,13 +33,13 @@ def evaluate_meme_momentum(
     *, closes: Sequence[float], volumes_usd: Sequence[float],
     current_position_qty: float, avg_entry_price: float, available_cash_usd: float,
     allocation_fraction: float = 0.05, stop_loss_pct: float = 0.08,
-    take_profit_pct: float = 0.18,
+    take_profit_pct: float = 0.18, volume_surge_threshold: float = 1.5,
 ) -> MemeSignalDecision:
     if len(closes) < 24 or len(volumes_usd) != len(closes):
         raise ValueError("At least 24 aligned candles are required")
     values = list(closes) + list(volumes_usd) + [
         current_position_qty, avg_entry_price, available_cash_usd,
-        allocation_fraction, stop_loss_pct, take_profit_pct,
+        allocation_fraction, stop_loss_pct, take_profit_pct, volume_surge_threshold,
     ]
     if not all(math.isfinite(float(x)) for x in values):
         raise ValueError("Strategy inputs must be finite")
@@ -47,7 +47,7 @@ def evaluate_meme_momentum(
         raise ValueError("Invalid candle price or volume")
     if min(current_position_qty, avg_entry_price, available_cash_usd) < 0:
         raise ValueError("Negative position or account value is not supported")
-    if not 0 < allocation_fraction <= 0.25 or not 0 < stop_loss_pct < 0.5 or not 0 < take_profit_pct <= 5:
+    if not 0 < allocation_fraction <= 0.25 or not 0 < stop_loss_pct < 0.5 or not 0 < take_profit_pct <= 5 or not 1.25 <= volume_surge_threshold <= 3.0:
         raise ValueError("Strategy parameters are outside supported bounds")
 
     last = float(closes[-1])
@@ -90,7 +90,7 @@ def evaluate_meme_momentum(
             return MemeSignalDecision(SELL, current_position_qty, last, None, "EMA momentum reversed", "MOMENTUM_REVERSAL", indicators)
         return MemeSignalDecision(HOLD, 0.0, last, None, "Open position remains within exit thresholds", "MOMENTUM_HOLD", indicators)
 
-    if not choppy_regime and fast > slow * 1.003 and trend_confirmed and vol_ratio >= 1.5 and available_cash_usd >= 10:
+    if not choppy_regime and fast > slow * 1.003 and trend_confirmed and vol_ratio >= volume_surge_threshold and available_cash_usd >= 10:
         quantity = available_cash_usd * allocation_fraction / last
         volatility_stop = max(0.02, min(stop_loss_pct, atr_fraction * 2.5))
         stop = last * (1.0 - volatility_stop)
@@ -115,6 +115,7 @@ class SolanaMemeMomentumS1(Strategy):
         "allocation_fraction": ParamSpec("float", 0.05, 0.001, 0.25),
         "stop_loss_pct": ParamSpec("float", 0.08, 0.001, 0.499),
         "take_profit_pct": ParamSpec("float", 0.18, 0.001, 5.0),
+        "volume_surge_threshold": ParamSpec("float", 1.5, 1.25, 3.0),
     }
 
     def required_history(self, config):
@@ -130,6 +131,7 @@ class SolanaMemeMomentumS1(Strategy):
             allocation_fraction=config["allocation_fraction"],
             stop_loss_pct=config["stop_loss_pct"],
             take_profit_pct=config["take_profit_pct"],
+            volume_surge_threshold=config["volume_surge_threshold"],
         )
         indicators = dict(signal.indicators)
         indicators["requested_quantity"] = signal.requested_quantity
