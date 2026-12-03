@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "runner.py"
+      - "dashboard/index.html"
       - "config/solana_approved_pools.json"
       - "scripts/check_candidate_pools.py"
       - ".github/workflows/tmm-paper-cron.yml"
@@ -19,9 +20,14 @@ concurrency:
 
 permissions:
   contents: read
+  pages: write
+  id-token: write
 
 jobs:
   paper-cycle:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:
@@ -66,3 +72,25 @@ jobs:
           path: data/paper_status.json
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Prepare GitHub Pages dashboard
+        if: success()
+        run: |
+          mkdir -p _site
+          cp dashboard/index.html _site/index.html
+          cp data/paper_status.json _site/paper_status.json
+
+      - name: Configure GitHub Pages
+        if: success()
+        uses: actions/configure-pages@v5
+
+      - name: Upload GitHub Pages artifact
+        if: success()
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+      - name: Deploy GitHub Pages
+        if: success()
+        id: deployment
+        uses: actions/deploy-pages@v4
