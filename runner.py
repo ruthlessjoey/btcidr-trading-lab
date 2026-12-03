@@ -143,6 +143,7 @@ def compute_performance_metrics(ledger) -> dict:
             max_drawdown = max(max_drawdown, (peak - equity) / peak)
     net = sum(realized)
     return {
+        "trade_count": len(realized),
         "closed_round_trips": len(realized),
         "win_rate": None if not realized else wins / len(realized),
         "profit_factor": None if losses == 0 else gains / abs(losses),
@@ -323,10 +324,21 @@ def run_paper_once(config_path: str, db_path: str, status_path: str = "data/pape
         )
         strategy = SolanaMemeMomentumS1()
         scorer = AdaptiveScorer(ledger)
-        learned = scorer.thresholds()
         performance = compute_performance_metrics(ledger)
         for pool, snapshot, bars in markets:
             listing = pool["m6_listing"]
+            divergence = abs(snapshot.mark_price_usd - bars[-1].close) / bars[-1].close
+            closes = [bar.close for bar in bars]
+            ranges = [(max(closes[i], closes[i-1]) - min(closes[i], closes[i-1])) / closes[i]
+                      for i in range(1, len(closes))]
+            atr_fraction = sum(ranges[-14:]) / min(14, len(ranges))
+            volume_baseline = sum(bar.volume_usd for bar in bars[-11:-1]) / 10.0
+            volume_ratio = bars[-1].volume_usd / volume_baseline if volume_baseline > 0 else 0.0
+            learning_context = AdaptiveScorer.context(
+                volume_ratio=volume_ratio, atr_fraction=atr_fraction,
+                divergence_fraction=divergence, utc_hour=now.hour,
+            )
+            learned = scorer.thresholds(learning_context)
             position = ledger.get_positions().get(listing)
             settings = {
                 "current_position_qty":0.0 if position is None else position.quantity,
@@ -349,17 +361,6 @@ def run_paper_once(config_path: str, db_path: str, status_path: str = "data/pape
                 "quantity_step":pool["quantity_step"], "money_quantum":"0.01",
                 "max_price_age_s":max_age, "pyramiding":False,
             }
-            divergence = abs(snapshot.mark_price_usd - bars[-1].close) / bars[-1].close
-            closes = [bar.close for bar in bars]
-            ranges = [(max(closes[i], closes[i-1]) - min(closes[i], closes[i-1])) / closes[i]
-                      for i in range(1, len(closes))]
-            atr_fraction = sum(ranges[-14:]) / min(14, len(ranges))
-            volume_baseline = sum(bar.volume_usd for bar in bars[-11:-1]) / 10.0
-            volume_ratio = bars[-1].volume_usd / volume_baseline if volume_baseline > 0 else 0.0
-            learning_context = AdaptiveScorer.context(
-                volume_ratio=volume_ratio, atr_fraction=atr_fraction,
-                divergence_fraction=divergence, utc_hour=now.hour,
-            )
             result = bridge.evaluate_and_execute(
                 strategy_decision=decision, now_s=now_s, price_as_of_s=price_as_of_s,
                 mark_prices=marks, pool_address=pool["pool_address"],
