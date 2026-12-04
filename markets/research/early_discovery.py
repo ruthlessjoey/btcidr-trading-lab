@@ -308,11 +308,10 @@ def assess_candidate(
         if value is None:
             reasons.add(missing_code)
             insufficient = True
-        elif value > _decimal(maximum, "policy threshold") and field != "exit_capacity_usd":
-            reasons.add(failure_code)
-        elif field == "exit_capacity_usd" and value < _decimal(maximum, "policy threshold"):
-            reasons.add(failure_code)
-        elif field != "exit_capacity_usd" and value > _decimal(maximum, "policy threshold"):
+        elif field == "exit_capacity_usd":
+            if value < _decimal(maximum, "policy threshold"):
+                reasons.add(failure_code)
+        elif value > _decimal(maximum, "policy threshold"):
             reasons.add(failure_code)
 
     integer_fields = ("unique_buyers_5m", "unique_sellers_5m")
