@@ -6,10 +6,12 @@ PAPER_ELIGIBLE and cannot bypass the independent M6 risk engine.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Callable, Optional
+import hashlib
+import json
 import re
 
 SOL_MINT = "So11111111111111111111111111111111111111112"
@@ -33,6 +35,30 @@ def _is_solana_pubkey(value: object) -> bool:
     leading_zero_bytes = len(value) - len(value.lstrip("1"))
     decoded_length = leading_zero_bytes + ((number.bit_length() + 7) // 8)
     return decoded_length == 32
+
+
+def canonical_evidence_sha256(snapshot: "CandidateSnapshot") -> str:
+    """Hash the exact normalized snapshot fields for verifier/attestation binding.
+
+    This digest is not a signature and does not establish trust. The injected
+    verifier must authenticate this digest with an independently pinned key and
+    separately validate provider rights and retention permission.
+    """
+    if not isinstance(snapshot, CandidateSnapshot):
+        raise TypeError("snapshot must be CandidateSnapshot")
+    payload = {}
+    for item in fields(snapshot):
+        value = getattr(snapshot, item.name)
+        if isinstance(value, Decimal):
+            payload[item.name] = str(value)
+        elif isinstance(value, datetime):
+            if value.tzinfo is None or value.utcoffset() is None:
+                raise ValueError(f"{item.name} must be timezone-aware for attestation binding")
+            payload[item.name] = value.astimezone(timezone.utc).isoformat(timespec="microseconds")
+        else:
+            payload[item.name] = value
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -91,6 +117,7 @@ class EvidenceTrustDecision:
     provider_attested: bool
     rights_verified: bool
     retention_allowed: bool
+    attested_evidence_sha256: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -218,8 +245,10 @@ def assess_candidate(
         reasons.add("INVALID_RAW_RESPONSE_SHA256")
         blocked = True
 
-    # A snapshot cannot authenticate itself. The production composition root
-    # must inject the verifier backed by a pinned trust-anchor and rights registry.
+    # Bind the verifier decision to the exact immutable snapshot. The digest
+    # does not authenticate itself; the injected verifier must verify a signature
+    # against an independently pinned provider trust anchor.
+    evidence_digest = canonical_evidence_sha256(snapshot)
     if trust_verifier is None:
         reasons.add("TRUST_VERIFIER_MISSING")
         blocked = True
@@ -232,6 +261,9 @@ def assess_candidate(
             reasons.add("TRUST_VERIFICATION_FAILED")
             blocked = True
         else:
+            if trust.attested_evidence_sha256 != evidence_digest:
+                reasons.add("ATTESTATION_EVIDENCE_BINDING_MISMATCH")
+                blocked = True
             if trust.provider_attested is not True:
                 reasons.add("PROVIDER_ATTESTATION_UNVERIFIED")
                 blocked = True
