@@ -9,7 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
-from typing import Optional
+from typing import Callable, Optional
+import re
 
 SOL_MINT = "So11111111111111111111111111111111111111112"
 USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
@@ -30,12 +31,13 @@ class CandidateSnapshot:
     quote_mint: str
     provider: str
     endpoint: str
+    parser_version: str
+    raw_response_sha256: str
+    provider_attestation_id: str
+    source_rights_evidence_id: str
     first_seen_at_utc: Optional[datetime]
     provider_observed_at_utc: Optional[datetime]
     captured_at_utc: Optional[datetime]
-    provider_attestation_verified: bool
-    source_rights_status: str
-    data_retention_allowed: bool
     price_usd: Optional[Decimal] = None
     circulating_supply: Optional[Decimal] = None
     fdv_usd: Optional[Decimal] = None
@@ -63,6 +65,15 @@ class CandidateSnapshot:
         if price is None or supply is None:
             return None
         return price * supply
+
+
+@dataclass(frozen=True)
+class EvidenceTrustDecision:
+    """Result returned only by the trusted composition-root verifier."""
+
+    provider_attested: bool
+    rights_verified: bool
+    retention_allowed: bool
 
 
 @dataclass(frozen=True)
@@ -143,6 +154,7 @@ def assess_candidate(
     policy: CandidatePolicy,
     *,
     now_utc: datetime,
+    trust_verifier: Optional[Callable[[CandidateSnapshot], EvidenceTrustDecision]] = None,
 ) -> CandidateAssessment:
     """Assess supplied evidence without network, storage, orders, or M6 authority."""
     _validate_policy(policy)
@@ -171,16 +183,40 @@ def assess_candidate(
     if snapshot.quote_mint not in SUPPORTED_QUOTE_MINTS:
         reasons.add("UNSUPPORTED_QUOTE_MINT")
 
-    # Provenance and data rights are hard blockers, not score penalties.
-    if snapshot.provider_attestation_verified is not True:
-        reasons.add("PROVIDER_ATTESTATION_UNVERIFIED")
+    # These identifiers bind the record to auditable source and parser evidence.
+    for name in ("parser_version", "provider_attestation_id", "source_rights_evidence_id"):
+        value = getattr(snapshot, name)
+        if not isinstance(value, str) or not value.strip():
+            reasons.add(f"MISSING_{name.upper()}")
+            insufficient = True
+    raw_hash = snapshot.raw_response_sha256
+    if not isinstance(raw_hash, str) or re.fullmatch(r"[0-9a-f]{64}", raw_hash) is None:
+        reasons.add("INVALID_RAW_RESPONSE_SHA256")
         blocked = True
-    if snapshot.source_rights_status != VERIFIED_RESEARCH_RIGHTS:
-        reasons.add("SOURCE_RIGHTS_UNVERIFIED")
+
+    # A snapshot cannot authenticate itself. The production composition root
+    # must inject the verifier backed by a pinned trust-anchor and rights registry.
+    if trust_verifier is None:
+        reasons.add("TRUST_VERIFIER_MISSING")
         blocked = True
-    if snapshot.data_retention_allowed is not True:
-        reasons.add("DATA_RETENTION_NOT_PERMITTED")
-        blocked = True
+    else:
+        try:
+            trust = trust_verifier(snapshot)
+        except Exception:
+            trust = None
+        if not isinstance(trust, EvidenceTrustDecision):
+            reasons.add("TRUST_VERIFICATION_FAILED")
+            blocked = True
+        else:
+            if trust.provider_attested is not True:
+                reasons.add("PROVIDER_ATTESTATION_UNVERIFIED")
+                blocked = True
+            if trust.rights_verified is not True:
+                reasons.add("SOURCE_RIGHTS_UNVERIFIED")
+                blocked = True
+            if trust.retention_allowed is not True:
+                reasons.add("DATA_RETENTION_NOT_PERMITTED")
+                blocked = True
 
     first_seen = _aware_utc(snapshot.first_seen_at_utc, "first_seen_at_utc")
     observed = _aware_utc(snapshot.provider_observed_at_utc, "provider_observed_at_utc")
