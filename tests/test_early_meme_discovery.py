@@ -34,10 +34,10 @@ def policy():
 def snapshot():
     return CandidateSnapshot(
         chain="solana",
-        token_mint="TokenMint111111111111111111111111111111111",
-        pool_address="PoolAddress111111111111111111111111111111",
+        token_mint="4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi",
+        pool_address="8qbHbw2BbbTHBW1sbeqakYXVKRQM8Ne7pLK7m6CVfeR",
         dex="raydium",
-        base_mint="TokenMint111111111111111111111111111111111",
+        base_mint="4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi",
         quote_mint=USDC_MINT,
         provider="fixture-provider",
         endpoint="https://fixture.invalid/market",
@@ -120,6 +120,21 @@ class EarlyDiscoveryTests(unittest.TestCase):
         result = self.assess(replace(snapshot(), base_mint="DifferentMint"))
         self.assertEqual(result.status, "REJECTED")
         self.assertIn("BASE_MINT_MISMATCH", result.reason_codes)
+
+    def test_invalid_token_mint_encoding_is_blocked(self):
+        result = self.assess(replace(snapshot(), token_mint="TokenMint111111111111111111111111111111111"))
+        self.assertEqual(result.status, "BLOCKED")
+        self.assertIn("INVALID_TOKEN_MINT", result.reason_codes)
+
+    def test_invalid_pool_address_encoding_is_blocked(self):
+        result = self.assess(replace(snapshot(), pool_address="PoolAddress111111111111111111111111111111"))
+        self.assertEqual(result.status, "BLOCKED")
+        self.assertIn("INVALID_POOL_ADDRESS", result.reason_codes)
+
+    def test_invalid_base_mint_encoding_is_blocked(self):
+        result = self.assess(replace(snapshot(), base_mint="InvalidMint"))
+        self.assertEqual(result.status, "BLOCKED")
+        self.assertIn("INVALID_BASE_MINT", result.reason_codes)
 
     def test_noncanonical_quote_mint_is_rejected(self):
         result = self.assess(replace(snapshot(), quote_mint="SpoofedUSDC"))
