@@ -37,7 +37,9 @@ Source: https://solana.com/developers/docs/references/clusters
 
 The offline contract now validates `token_mint`, `base_mint`, `pool_address`, and `quote_mint` as Solana public keys: each must use the base58 alphabet and decode to exactly 32 bytes. This is syntax/length validation only; it does not prove that an address exists, is a mint, belongs to the stated pool, or is controlled by the named provider.
 
-Before any provider evidence is admitted, the future trusted verifier must cryptographically verify an attestation over a canonical evidence envelope that binds at minimum: chain, pool address, token mint, quote mint, provider identity, endpoint, raw-response SHA-256, parser/schema version, provider-observed timestamp, local capture timestamp, and source-rights/retention evidence identifiers. It must reject replayed, expired, mismatched, unsigned, or unverifiable evidence. A boolean-returning fixture verifier is test-only and is not a production trust anchor.
+The offline contract now computes `canonical_evidence_sha256` over every normalized snapshot field and requires the injected trust decision to return the exact matching `attested_evidence_sha256`. A digest mismatch blocks the candidate, so a trust result cannot be reused after changing the market identity, metrics, raw-response hash, parser version or timestamps. This is binding, not authentication: the digest alone is not a signature and does not establish trust.
+
+Before any provider evidence is admitted, the future trusted verifier must cryptographically verify a signature over that digest using an independently pinned provider key, and separately validate the source-rights/retention evidence. It must reject replayed, expired, mismatched, unsigned, revoked, or unverifiable evidence. A boolean-returning fixture verifier is test-only and is not a production trust anchor.
 
 ## Implementation consequences
 
