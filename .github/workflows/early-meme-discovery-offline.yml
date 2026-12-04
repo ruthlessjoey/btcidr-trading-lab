@@ -1,0 +1,40 @@
+name: Early Meme Discovery Offline Contract
+
+on:
+  push:
+    branches:
+      - research/early-meme-discovery-snapshot-20261204
+    paths:
+      - "markets/research/**"
+      - "tests/test_early_meme_discovery.py"
+      - ".github/workflows/early-meme-discovery-offline.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "markets/research/**"
+      - "tests/test_early_meme_discovery.py"
+      - ".github/workflows/early-meme-discovery-offline.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  offline-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.13"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: \${{ matrix.python-version }}
+      - name: Compile isolated research module
+        run: python -m py_compile markets/research/early_discovery.py
+      - name: Run isolated offline tests
+        run: python -m unittest discover -s tests -p "test_early_meme_discovery.py" -v
