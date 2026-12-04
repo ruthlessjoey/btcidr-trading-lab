@@ -49,3 +49,12 @@ Source: https://solana.com/developers/docs/references/clusters
 - Real-data strategy validation: **BLOCKED**.
 - Profitability: **NOT ESTABLISHED**.
 - TMM execution: **PAPER-only; LIVE disabled**.
+
+## Additional historical-data lead — Slinky21 Pumpfun v2
+
+A newly surfaced Hugging Face dataset card declares CC BY 4.0 and states that local retention of unmodified files is permitted for research reproducibility, backtesting and auditing. It reports approximately 2.447 billion rows and 363 GB, with an asserted first-party Solana RPC/Geyser ingestion path and an `ingested_at` timestamp. The card also claims commercial and non-commercial local analysis/modeling are permitted.
+
+Source: https://huggingface.co/datasets/Slinky21/Pumpfun_v2_dataset
+
+**Assessment:** this is the strongest newly found rights-declared historical candidate, but it is **not admitted**. The publisher's identity, authority to license the compilation, signing-key authenticity, actual file bytes/hashes, capture-time semantics and completeness have not been independently verified. The full archive is not feasible for the strict $0/iPhone workflow. No data was downloaded. A small, precisely identified free sample may be assessed separately only after its exact size, revision, license scope, schema and integrity manifest are verified. No trust anchor should be added based only on the dataset card.
+
