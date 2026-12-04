@@ -16,6 +16,23 @@ SOL_MINT = "So11111111111111111111111111111111111111112"
 USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
 SUPPORTED_QUOTE_MINTS = frozenset({SOL_MINT, USDC_MINT})
 SUPPORTED_DEXES = frozenset({"raydium", "orca"})
+_BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+_BASE58_INDEX = {character: index for index, character in enumerate(_BASE58_ALPHABET)}
+
+
+def _is_solana_pubkey(value: object) -> bool:
+    """Return True only for a base58 address decoding to exactly 32 bytes."""
+    if not isinstance(value, str) or not value:
+        return False
+    number = 0
+    for character in value:
+        digit = _BASE58_INDEX.get(character)
+        if digit is None:
+            return False
+        number = number * 58 + digit
+    leading_zero_bytes = len(value) - len(value.lstrip("1"))
+    decoded_length = leading_zero_bytes + ((number.bit_length() + 7) // 8)
+    return decoded_length == 32
 
 
 @dataclass(frozen=True)
@@ -181,6 +198,12 @@ def assess_candidate(
         reasons.add("UNSUPPORTED_DEX")
     if snapshot.base_mint != snapshot.token_mint:
         reasons.add("BASE_MINT_MISMATCH")
+    # Solana public keys must be canonical base58 encodings of exactly 32 bytes.
+    for name in ("token_mint", "base_mint", "pool_address", "quote_mint"):
+        value = getattr(snapshot, name)
+        if isinstance(value, str) and value and not _is_solana_pubkey(value):
+            reasons.add(f"INVALID_{name.upper()}")
+            blocked = True
     if snapshot.quote_mint not in SUPPORTED_QUOTE_MINTS:
         reasons.add("UNSUPPORTED_QUOTE_MINT")
 
