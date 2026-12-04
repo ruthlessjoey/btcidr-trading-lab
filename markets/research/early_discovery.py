@@ -16,7 +16,6 @@ SOL_MINT = "So11111111111111111111111111111111111111112"
 USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
 SUPPORTED_QUOTE_MINTS = frozenset({SOL_MINT, USDC_MINT})
 SUPPORTED_DEXES = frozenset({"raydium", "orca"})
-VERIFIED_RESEARCH_RIGHTS = "VERIFIED_INTERNAL_RESEARCH"
 
 
 @dataclass(frozen=True)
@@ -86,6 +85,7 @@ class CandidatePolicy:
     min_volume_5m_usd: Decimal
     max_spread_bps: Decimal
     max_price_impact_bps: Decimal
+    min_exit_capacity_usd: Decimal
     max_top10_holder_pct: Decimal
     max_deployer_holder_pct: Decimal
     min_unique_buyers_5m: int
@@ -135,7 +135,7 @@ def _validate_policy(policy: CandidatePolicy) -> None:
         raise ValueError("min_unique_buyers_5m must be a nonnegative integer")
     decimal_fields = (
         "min_liquidity_usd", "min_volume_5m_usd", "max_spread_bps",
-        "max_price_impact_bps", "max_top10_holder_pct",
+        "max_price_impact_bps", "min_exit_capacity_usd", "max_top10_holder_pct",
         "max_deployer_holder_pct", "min_buy_sell_imbalance",
     )
     for name in decimal_fields:
@@ -232,6 +232,12 @@ def assess_candidate(
         if value is None:
             reasons.add(f"MISSING_{name.upper()}")
             insufficient = True
+    if pool_created and pool_created > now:
+        reasons.add("FUTURE_POOL_CREATED_TIME")
+        insufficient = True
+    if pool_created and observed and observed < pool_created:
+        reasons.add("PROVIDER_OBSERVATION_BEFORE_POOL_CREATION")
+        insufficient = True
     if first_seen and first_seen > now:
         reasons.add("FUTURE_FIRST_SEEN_TIME")
         insufficient = True
@@ -295,17 +301,18 @@ def assess_candidate(
     bounded_fields = (
         ("spread_bps", "MISSING_SPREAD", policy.max_spread_bps, "MAX_SPREAD_FAILED"),
         ("price_impact_bps", "MISSING_PRICE_IMPACT", policy.max_price_impact_bps, "MAX_PRICE_IMPACT_FAILED"),
-        ("exit_capacity_usd", "MISSING_EXIT_CAPACITY", Decimal("0"), "EXIT_CAPACITY_ZERO"),
+        ("exit_capacity_usd", "MISSING_EXIT_CAPACITY", policy.min_exit_capacity_usd, "MIN_EXIT_CAPACITY_FAILED"),
     )
     for field, missing_code, maximum, failure_code in bounded_fields:
         value = numeric[field]
         if value is None:
             reasons.add(missing_code)
             insufficient = True
-        elif field == "exit_capacity_usd":
-            if value <= 0:
-                reasons.add(failure_code)
-        elif value > _decimal(maximum, "policy threshold"):
+        elif value > _decimal(maximum, "policy threshold") and field != "exit_capacity_usd":
+            reasons.add(failure_code)
+        elif field == "exit_capacity_usd" and value < _decimal(maximum, "policy threshold"):
+            reasons.add(failure_code)
+        elif field != "exit_capacity_usd" and value > _decimal(maximum, "policy threshold"):
             reasons.add(failure_code)
 
     integer_fields = ("unique_buyers_5m", "unique_sellers_5m")
@@ -326,6 +333,8 @@ def assess_candidate(
     if buy_volume is None or sell_volume is None:
         reasons.add("MISSING_BUY_SELL_VOLUME")
         insufficient = True
+    elif numeric["volume_5m_usd"] is not None and buy_volume + sell_volume > numeric["volume_5m_usd"]:
+        reasons.add("BUY_SELL_VOLUME_EXCEEDS_TOTAL")
     elif buy_volume + sell_volume == 0:
         reasons.add("BUY_SELL_FLOW_UNKNOWN")
         insufficient = True
@@ -359,6 +368,10 @@ def assess_candidate(
             insufficient = True
         elif value is not True:
             reasons.add(failure_code)
+
+    if numeric["exit_capacity_usd"] is not None and numeric["liquidity_usd"] is not None:
+        if numeric["exit_capacity_usd"] > numeric["liquidity_usd"]:
+            reasons.add("EXIT_CAPACITY_EXCEEDS_LIQUIDITY")
 
     if blocked:
         status = "BLOCKED"
