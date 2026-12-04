@@ -26,7 +26,7 @@ permissions:
 jobs:
   paper-cycle:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 6
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -46,6 +46,10 @@ jobs:
 
       - name: Discover and verify Solana meme pools
         run: python scripts/check_candidate_pools.py --write-config data/solana_verified_pools.json
+
+      # Discovery makes a burst of public GeckoTerminal requests. Let the provider rate-limit window cool before the independent fresh PAPER fetch.
+      - name: Cool down public market-data requests
+        run: sleep 60
 
       - name: Run one public-feed PAPER cycle
         run: |
