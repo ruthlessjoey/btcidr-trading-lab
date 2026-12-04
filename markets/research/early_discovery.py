@@ -35,6 +35,7 @@ class CandidateSnapshot:
     raw_response_sha256: str
     provider_attestation_id: str
     source_rights_evidence_id: str
+    pool_created_at_utc: Optional[datetime]
     first_seen_at_utc: Optional[datetime]
     provider_observed_at_utc: Optional[datetime]
     captured_at_utc: Optional[datetime]
@@ -221,7 +222,9 @@ def assess_candidate(
     first_seen = _aware_utc(snapshot.first_seen_at_utc, "first_seen_at_utc")
     observed = _aware_utc(snapshot.provider_observed_at_utc, "provider_observed_at_utc")
     captured = _aware_utc(snapshot.captured_at_utc, "captured_at_utc")
+    pool_created = _aware_utc(snapshot.pool_created_at_utc, "pool_created_at_utc")
     for name, value in (
+        ("pool_created_at_utc", pool_created),
         ("first_seen_at_utc", first_seen),
         ("provider_observed_at_utc", observed),
         ("captured_at_utc", captured),
@@ -237,6 +240,9 @@ def assess_candidate(
         insufficient = True
     if captured and captured > now:
         reasons.add("FUTURE_CAPTURE_TIME")
+        insufficient = True
+    if pool_created and first_seen and pool_created > first_seen:
+        reasons.add("POOL_CREATED_AFTER_FIRST_SEEN")
         insufficient = True
     if first_seen and captured and first_seen > captured:
         reasons.add("FIRST_SEEN_AFTER_CAPTURE")
