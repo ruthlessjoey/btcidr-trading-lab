@@ -10,7 +10,6 @@ from markets.research.early_discovery import (
     CandidateSnapshot,
     EvidenceTrustDecision,
     assess_candidate,
-    SOL_MINT,
     USDC_MINT,
 )
 
