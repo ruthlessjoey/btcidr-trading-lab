@@ -58,6 +58,7 @@ jobs:
           Path("/tmp/pump-only.json").write_text(json.dumps(source))
           PY
       - name: Run live public-feed PAPER smoke
+        if: github.event_name == 'workflow_dispatch'
         id: live-smoke
         shell: bash
         run: |
@@ -85,7 +86,7 @@ jobs:
 
           exit "$status"
       - name: Upload live smoke stdout and stderr
-        if: always()
+        if: always() && github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: solana-paper-live-smoke-logs
