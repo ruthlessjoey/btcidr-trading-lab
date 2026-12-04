@@ -134,13 +134,15 @@ def allocate_portfolio(
     for candidate in candidates:
         if not isinstance(candidate, StrategyCandidate):
             raise TypeError("every candidate must be StrategyCandidate")
-        if not candidate.candidate_id or not candidate.correlation_group:
-            raise ValueError("candidate_id and correlation_group are required")
+        if not isinstance(candidate.candidate_id, str) or not candidate.candidate_id.strip():
+            raise ValueError("candidate_id must be a non-empty string")
+        if not isinstance(candidate.correlation_group, str) or not candidate.correlation_group.strip():
+            raise ValueError("correlation_group must be a non-empty string")
+        if not isinstance(candidate.strategy_id, str) or candidate.strategy_id not in SUPPORTED_STRATEGIES:
+            raise ValueError("unsupported strategy_id")
         if candidate.candidate_id in seen_ids:
             raise ValueError("duplicate candidate_id would double-count asset exposure")
         seen_ids.add(candidate.candidate_id)
-        if candidate.strategy_id not in SUPPORTED_STRATEGIES:
-            raise ValueError(f"unsupported strategy_id: {candidate.strategy_id}")
         edge = _number(candidate.expected_net_edge_bps, "expected_net_edge_bps")
         uncertainty = _number(candidate.edge_uncertainty_bps, "edge_uncertainty_bps")
         requested = _number(candidate.requested_notional_usd, "requested_notional_usd")
