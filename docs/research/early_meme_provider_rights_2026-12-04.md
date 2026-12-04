@@ -1,0 +1,51 @@
+# Early Solana meme discovery — public-source rights assessment
+
+Date: 4 December 2026
+Scope: public documentation review only. No provider API requests, dataset downloads, account creation, keys, or paid services were used.
+
+## Decision
+
+**No reviewed source is admitted by this assessment for durable point-in-time research storage or redistribution.** Existing public-feed use in the production PAPER workflow is a separate, previously configured operational path; this document does not expand its retention rights or approve new persistent collection.
+
+## DEX Screener
+
+The published API Terms grant a limited, revocable licence and prohibit using the API Services to construct, enhance, or market a product or service whose primary purpose directly competes with DEX Screener. The same terms state that commercial and non-commercial use are possible subject to the restrictions, prohibit resale or redistribution of API Services, and state that users do not acquire ownership of the API data.
+
+Source: https://docs.dexscreener.com/api/api-terms-and-conditions
+
+**Assessment:** the free API is a possible source for narrowly scoped, current, read-only discovery, but the terms do not grant ownership of the underlying data. Whether TMM's proposed scanner/analytics use is within the non-competing permitted scope, and whether durable raw/derived research retention is permitted for this use, should be clarified before storing a point-in-time research dataset. Until then, do not persist DEX Screener responses, create a historical archive from them, or redistribute source-derived records.
+
+## GeckoTerminal / CoinGecko API terms
+
+GeckoTerminal's website terms incorporate its API Terms of Service. The linked CoinGecko API Terms state that permitted use depends on the selected plan, prohibit excessive or abusive requests, require prominent “Powered by CoinGecko” attribution, discourage caching/storage, and place specific conditions on any caching. They also restrict copying, storing, or deriving from API data except where expressly permitted. The terms provide for deletion of stored data on termination.
+
+Sources:
+- https://www.geckoterminal.com/terms-conditions
+- https://www.coingecko.com/en/api_terms
+
+**Assessment:** a free endpoint is not a durable research-data licence. The reviewed terms do not support admitting GeckoTerminal output into a long-lived historical backtest corpus or redistributing derived candidate intelligence without a clearly applicable permission. Keep it out of the new persistent discovery dataset unless written permission or an applicable plan expressly covers that use.
+
+## Solana public RPC
+
+Solana's official documentation publishes per-IP rate limits for public mainnet RPC and explicitly says public endpoints are not intended for production applications; it recommends dedicated/private RPC infrastructure for production.
+
+Source: https://solana.com/developers/docs/references/clusters
+
+**Assessment:** public RPC may support low-volume development and spot checks, but it is not a production-grade discovery/holder-data service and does not solve the full holder concentration, LP, and executable-exit evidence requirements. The public largest-token-accounts method limitation documented in the prior project assessment remains relevant; do not infer holder concentration from unavailable fields.
+
+## Implementation consequences
+
+1. The new discovery contract requires an injected trusted verifier for provider signatures, source rights, and retention permission. A snapshot cannot authenticate itself by setting a boolean.
+2. Raw response SHA-256, parser version, provider-attestation ID, source-rights evidence ID, pool-creation time, first-seen time, provider observation time, and local capture time are required evidence fields.
+3. Unknown market cap stays unknown. Market cap is computed only from independently supplied circulating supply and price; FDV is reported separately and never substituted.
+4. Missing holder, authority, liquidity, spread, price-impact, flow, or exit-capacity evidence cannot pass the research gate.
+5. The module is offline and does not call providers, persist records, or create PAPER orders. A RESEARCH_READY result is a research-schema result only; paper eligibility is permanently false in this module.
+6. A separate source-admission decision and independently verified provider trust anchor are required before any persistent collection or strategy backtest.
+
+## Status
+
+- Current public-source rights for persistent research storage: **NOT ADMITTED**.
+- Production early-launch discovery: **NOT ENABLED**.
+- Real-data strategy validation: **BLOCKED**.
+- Profitability: **NOT ESTABLISHED**.
+- TMM execution: **PAPER-only; LIVE disabled**.
