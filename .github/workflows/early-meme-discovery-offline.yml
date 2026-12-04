@@ -8,6 +8,7 @@ on:
       - "markets/research/**"
       - "tests/test_early_meme_discovery.py"
       - "tests/test_research_portfolio_allocator.py"
+      - "tests/test_research_portfolio_allocator.py"
       - ".github/workflows/early-meme-discovery-offline.yml"
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
