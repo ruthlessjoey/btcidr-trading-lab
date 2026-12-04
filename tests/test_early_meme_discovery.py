@@ -1,0 +1,189 @@
+from __future__ import annotations
+
+import unittest
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+
+from markets.research.early_discovery import (
+    CandidatePolicy,
+    CandidateSnapshot,
+    assess_candidate,
+    SOL_MINT,
+    USDC_MINT,
+    VERIFIED_RESEARCH_RIGHTS,
+)
+
+NOW = datetime(2026, 12, 4, 10, 0, tzinfo=timezone.utc)
+
+
+def policy():
+    return CandidatePolicy(
+        max_observation_age_seconds=300,
+        min_liquidity_usd=Decimal("10000"),
+        min_volume_5m_usd=Decimal("1000"),
+        max_spread_bps=Decimal("100"),
+        max_price_impact_bps=Decimal("150"),
+        max_top10_holder_pct=Decimal("50"),
+        max_deployer_holder_pct=Decimal("10"),
+        min_unique_buyers_5m=10,
+        min_buy_sell_imbalance=Decimal("0.10"),
+    )
+
+
+def snapshot():
+    return CandidateSnapshot(
+        chain="solana",
+        token_mint="TokenMint111111111111111111111111111111111",
+        pool_address="PoolAddress111111111111111111111111111111",
+        dex="raydium",
+        base_mint="TokenMint111111111111111111111111111111111",
+        quote_mint=USDC_MINT,
+        provider="fixture-provider",
+        endpoint="https://fixture.invalid/market",
+        first_seen_at_utc=NOW - timedelta(minutes=4),
+        provider_observed_at_utc=NOW - timedelta(seconds=30),
+        captured_at_utc=NOW - timedelta(seconds=20),
+        provider_attestation_verified=True,
+        source_rights_status=VERIFIED_RESEARCH_RIGHTS,
+        data_retention_allowed=True,
+        price_usd=Decimal("0.01"),
+        circulating_supply=Decimal("1000000"),
+        fdv_usd=Decimal("50000"),
+        liquidity_usd=Decimal("25000"),
+        volume_5m_usd=Decimal("5000"),
+        unique_buyers_5m=25,
+        unique_sellers_5m=12,
+        buy_volume_5m_usd=Decimal("3500"),
+        sell_volume_5m_usd=Decimal("1500"),
+        spread_bps=Decimal("40"),
+        price_impact_bps=Decimal("60"),
+        exit_capacity_usd=Decimal("8000"),
+        top10_holder_pct=Decimal("35"),
+        deployer_holder_pct=Decimal("2"),
+        mint_authority_disabled=True,
+        freeze_authority_disabled=True,
+        upgrade_authority_disabled=True,
+        lp_lock_verified=True,
+    )
+
+
+class EarlyDiscoveryTests(unittest.TestCase):
+    def assess(self, item=None, pol=None):
+        return assess_candidate(item or snapshot(), pol or policy(), now_utc=NOW)
+
+    def test_complete_verified_evidence_is_research_ready_but_never_paper_eligible(self):
+        result = self.assess()
+        self.assertEqual(result.status, "RESEARCH_READY")
+        self.assertTrue(result.research_ready)
+        self.assertFalse(result.paper_eligible)
+        self.assertEqual(result.market_cap_usd, Decimal("10000"))
+        self.assertEqual(result.fdv_usd, Decimal("50000"))
+
+    def test_fdv_is_never_substituted_for_unknown_market_cap(self):
+        item = replace(snapshot(), circulating_supply=None, fdv_usd=Decimal("9000000"))
+        result = self.assess(item)
+        self.assertIsNone(result.market_cap_usd)
+        self.assertEqual(result.status, "INSUFFICIENT_EVIDENCE")
+        self.assertIn("MARKET_CAP_UNKNOWN", result.reason_codes)
+
+    def test_unverified_provider_blocks_even_when_metrics_pass(self):
+        result = self.assess(replace(snapshot(), provider_attestation_verified=False))
+        self.assertEqual(result.status, "BLOCKED")
+        self.assertIn("PROVIDER_ATTESTATION_UNVERIFIED", result.reason_codes)
+
+    def test_unverified_rights_and_no_retention_permission_block(self):
+        item = replace(snapshot(), source_rights_status="UNKNOWN", data_retention_allowed=False)
+        result = self.assess(item)
+        self.assertEqual(result.status, "BLOCKED")
+        self.assertIn("SOURCE_RIGHTS_UNVERIFIED", result.reason_codes)
+        self.assertIn("DATA_RETENTION_NOT_PERMITTED", result.reason_codes)
+
+    def test_mint_substitution_is_rejected(self):
+        result = self.assess(replace(snapshot(), base_mint="DifferentMint"))
+        self.assertEqual(result.status, "REJECTED")
+        self.assertIn("BASE_MINT_MISMATCH", result.reason_codes)
+
+    def test_noncanonical_quote_mint_is_rejected(self):
+        result = self.assess(replace(snapshot(), quote_mint="SpoofedUSDC"))
+        self.assertEqual(result.status, "REJECTED")
+        self.assertIn("UNSUPPORTED_QUOTE_MINT", result.reason_codes)
+
+    def test_stale_observation_is_insufficient_not_zero_filled(self):
+        item = replace(snapshot(), captured_at_utc=NOW - timedelta(minutes=10))
+        result = self.assess(item)
+        self.assertEqual(result.status, "INSUFFICIENT_EVIDENCE")
+        self.assertIn("STALE_SNAPSHOT", result.reason_codes)
+
+    def test_missing_capture_and_holder_evidence_stays_unknown(self):
+        item = replace(
+            snapshot(),
+            captured_at_utc=None,
+            top10_holder_pct=None,
+            deployer_holder_pct=None,
+        )
+        result = self.assess(item)
+        self.assertEqual(result.status, "INSUFFICIENT_EVIDENCE")
+        self.assertIn("MISSING_CAPTURED_AT_UTC", result.reason_codes)
+        self.assertIn("MISSING_TOP10_HOLDER_SHARE", result.reason_codes)
+        self.assertIn("MISSING_DEPLOYER_SHARE", result.reason_codes)
+
+    def test_high_holder_concentration_is_rejected(self):
+        result = self.assess(replace(snapshot(), top10_holder_pct=Decimal("75")))
+        self.assertEqual(result.status, "REJECTED")
+        self.assertIn("TOP10_CONCENTRATION_FAILED", result.reason_codes)
+
+    def test_active_mint_authority_is_rejected(self):
+        result = self.assess(replace(snapshot(), mint_authority_disabled=False))
+        self.assertEqual(result.status, "REJECTED")
+        self.assertIn("MINT_AUTHORITY_ENABLED", result.reason_codes)
+
+    def test_insufficient_buy_sell_imbalance_is_rejected(self):
+        item = replace(
+            snapshot(),
+            buy_volume_5m_usd=Decimal("1000"),
+            sell_volume_5m_usd=Decimal("4000"),
+        )
+        result = self.assess(item)
+        self.assertEqual(result.status, "REJECTED")
+        self.assertIn("BUY_SELL_IMBALANCE_FAILED", result.reason_codes)
+
+    def test_missing_exit_capacity_is_not_assumed_safe(self):
+        result = self.assess(replace(snapshot(), exit_capacity_usd=None))
+        self.assertEqual(result.status, "INSUFFICIENT_EVIDENCE")
+        self.assertIn("MISSING_EXIT_CAPACITY", result.reason_codes)
+
+    def test_future_capture_time_is_insufficient(self):
+        item = replace(snapshot(), captured_at_utc=NOW + timedelta(seconds=1))
+        result = self.assess(item)
+        self.assertEqual(result.status, "INSUFFICIENT_EVIDENCE")
+        self.assertIn("FUTURE_CAPTURE_TIME", result.reason_codes)
+
+    def test_naive_timestamp_is_rejected_as_invalid_input(self):
+        item = replace(snapshot(), captured_at_utc=datetime(2026, 12, 4, 9, 59))
+        with self.assertRaises(ValueError):
+            self.assess(item)
+
+    def test_boolean_is_not_accepted_as_numeric(self):
+        item = replace(snapshot(), liquidity_usd=True)
+        with self.assertRaises(ValueError):
+            self.assess(item)
+
+    def test_non_finite_decimal_is_rejected(self):
+        item = replace(snapshot(), price_usd=Decimal("NaN"))
+        with self.assertRaises(ValueError):
+            self.assess(item)
+
+    def test_unsupported_chain_is_rejected(self):
+        result = self.assess(replace(snapshot(), chain="ethereum"))
+        self.assertEqual(result.status, "REJECTED")
+        self.assertIn("UNSUPPORTED_CHAIN", result.reason_codes)
+
+    def test_policy_must_be_explicit_and_valid(self):
+        invalid = replace(policy(), max_top10_holder_pct=Decimal("101"))
+        with self.assertRaises(ValueError):
+            self.assess(pol=invalid)
+
+
+if __name__ == "__main__":
+    unittest.main()
