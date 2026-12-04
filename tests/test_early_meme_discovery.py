@@ -8,6 +8,7 @@ from decimal import Decimal
 from markets.research.early_discovery import (
     CandidatePolicy,
     CandidateSnapshot,
+    EvidenceTrustDecision,
     assess_candidate,
     SOL_MINT,
     USDC_MINT,
@@ -41,12 +42,13 @@ def snapshot():
         quote_mint=USDC_MINT,
         provider="fixture-provider",
         endpoint="https://fixture.invalid/market",
+        parser_version="fixture-parser-v1",
+        raw_response_sha256="a" * 64,
+        provider_attestation_id="fixture-attestation-1",
+        source_rights_evidence_id="fixture-rights-1",
         first_seen_at_utc=NOW - timedelta(minutes=4),
         provider_observed_at_utc=NOW - timedelta(seconds=30),
         captured_at_utc=NOW - timedelta(seconds=20),
-        provider_attestation_verified=True,
-        source_rights_status=VERIFIED_RESEARCH_RIGHTS,
-        data_retention_allowed=True,
         price_usd=Decimal("0.01"),
         circulating_supply=Decimal("1000000"),
         fdv_usd=Decimal("50000"),
@@ -70,7 +72,12 @@ def snapshot():
 
 class EarlyDiscoveryTests(unittest.TestCase):
     def assess(self, item=None, pol=None):
-        return assess_candidate(item or snapshot(), pol or policy(), now_utc=NOW)
+        return assess_candidate(
+            item or snapshot(),
+            pol or policy(),
+            now_utc=NOW,
+            trust_verifier=lambda _: EvidenceTrustDecision(True, True, True),
+        )
 
     def test_complete_verified_evidence_is_research_ready_but_never_paper_eligible(self):
         result = self.assess()
@@ -87,14 +94,24 @@ class EarlyDiscoveryTests(unittest.TestCase):
         self.assertEqual(result.status, "INSUFFICIENT_EVIDENCE")
         self.assertIn("MARKET_CAP_UNKNOWN", result.reason_codes)
 
+    def test_missing_trusted_verifier_blocks_even_complete_snapshot(self):
+        result = assess_candidate(snapshot(), policy(), now_utc=NOW)
+        self.assertEqual(result.status, "BLOCKED")
+        self.assertIn("TRUST_VERIFIER_MISSING", result.reason_codes)
+
     def test_unverified_provider_blocks_even_when_metrics_pass(self):
-        result = self.assess(replace(snapshot(), provider_attestation_verified=False))
+        result = assess_candidate(
+            snapshot(), policy(), now_utc=NOW,
+            trust_verifier=lambda _: EvidenceTrustDecision(False, True, True),
+        )
         self.assertEqual(result.status, "BLOCKED")
         self.assertIn("PROVIDER_ATTESTATION_UNVERIFIED", result.reason_codes)
 
     def test_unverified_rights_and_no_retention_permission_block(self):
-        item = replace(snapshot(), source_rights_status="UNKNOWN", data_retention_allowed=False)
-        result = self.assess(item)
+        result = assess_candidate(
+            snapshot(), policy(), now_utc=NOW,
+            trust_verifier=lambda _: EvidenceTrustDecision(True, False, False),
+        )
         self.assertEqual(result.status, "BLOCKED")
         self.assertIn("SOURCE_RIGHTS_UNVERIFIED", result.reason_codes)
         self.assertIn("DATA_RETENTION_NOT_PERMITTED", result.reason_codes)
