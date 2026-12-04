@@ -33,6 +33,12 @@ Source: https://solana.com/developers/docs/references/clusters
 
 **Assessment:** public RPC may support low-volume development and spot checks, but it is not a production-grade discovery/holder-data service and does not solve the full holder concentration, LP, and executable-exit evidence requirements. The public largest-token-accounts method limitation documented in the prior project assessment remains relevant; do not infer holder concentration from unavailable fields.
 
+## Identity and trust-verification requirements
+
+The offline contract now validates `token_mint`, `base_mint`, `pool_address`, and `quote_mint` as Solana public keys: each must use the base58 alphabet and decode to exactly 32 bytes. This is syntax/length validation only; it does not prove that an address exists, is a mint, belongs to the stated pool, or is controlled by the named provider.
+
+Before any provider evidence is admitted, the future trusted verifier must cryptographically verify an attestation over a canonical evidence envelope that binds at minimum: chain, pool address, token mint, quote mint, provider identity, endpoint, raw-response SHA-256, parser/schema version, provider-observed timestamp, local capture timestamp, and source-rights/retention evidence identifiers. It must reject replayed, expired, mismatched, unsigned, or unverifiable evidence. A boolean-returning fixture verifier is test-only and is not a production trust anchor.
+
 ## Implementation consequences
 
 1. The new discovery contract requires an injected trusted verifier for provider signatures, source rights, and retention permission. A snapshot cannot authenticate itself by setting a boolean.
