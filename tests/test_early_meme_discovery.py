@@ -117,7 +117,7 @@ class EarlyDiscoveryTests(unittest.TestCase):
         self.assertIn("DATA_RETENTION_NOT_PERMITTED", result.reason_codes)
 
     def test_mint_substitution_is_rejected(self):
-        result = self.assess(replace(snapshot(), base_mint="DifferentMint"))
+        result = self.assess(replace(snapshot(), base_mint="8qbHbw2BbbTHBW1sbeqakYXVKRQM8Ne7pLK7m6CVfeR"))
         self.assertEqual(result.status, "REJECTED")
         self.assertIn("BASE_MINT_MISMATCH", result.reason_codes)
 
@@ -137,7 +137,7 @@ class EarlyDiscoveryTests(unittest.TestCase):
         self.assertIn("INVALID_BASE_MINT", result.reason_codes)
 
     def test_noncanonical_quote_mint_is_rejected(self):
-        result = self.assess(replace(snapshot(), quote_mint="SpoofedUSDC"))
+        result = self.assess(replace(snapshot(), quote_mint="CktRuQ2mttgRGkXJtyksdKHjUdc2C4TgDzyB98oEzy8"))
         self.assertEqual(result.status, "REJECTED")
         self.assertIn("UNSUPPORTED_QUOTE_MINT", result.reason_codes)
 
