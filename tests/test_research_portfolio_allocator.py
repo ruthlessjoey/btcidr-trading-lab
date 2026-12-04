@@ -70,14 +70,16 @@ class PortfolioAllocatorTests(unittest.TestCase):
         items = (candidate("a", group="g1"), candidate("b", group="g2"))
         state = PortfolioState(strategy_exposure_usd={"volume_ignition": Decimal("250")})
         result = allocate_portfolio(items, policy(), state)
-        self.assertEqual(result.total_proposed_notional_usd, Decimal("300"))
+        self.assertEqual(result.total_proposed_notional_usd, Decimal("250"))
+        self.assertEqual(result.decisions[0].proposed_notional_usd, Decimal("250"))
         self.assertEqual(result.decisions[1].reason_code, "PORTFOLIO_RISK_CAP")
 
     def test_correlation_group_cap_is_enforced(self):
         items = (candidate("a", group="same"), candidate("b", group="same"))
         result = allocate_portfolio(items, policy())
         self.assertEqual(result.total_proposed_notional_usd, Decimal("400"))
-        self.assertEqual(result.decisions[1].reason_code, "PORTFOLIO_RISK_CAP")
+        self.assertEqual(result.decisions[1].proposed_notional_usd, Decimal("100"))
+        self.assertEqual(result.decisions[1].reason_code, "ALLOCATED")
 
     def test_open_position_limit_is_enforced(self):
         items = (candidate("a", group="g1"), candidate("b", group="g2"))
