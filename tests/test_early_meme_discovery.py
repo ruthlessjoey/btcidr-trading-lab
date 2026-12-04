@@ -46,6 +46,7 @@ def snapshot():
         raw_response_sha256="a" * 64,
         provider_attestation_id="fixture-attestation-1",
         source_rights_evidence_id="fixture-rights-1",
+        pool_created_at_utc=NOW - timedelta(minutes=10),
         first_seen_at_utc=NOW - timedelta(minutes=4),
         provider_observed_at_utc=NOW - timedelta(seconds=30),
         captured_at_utc=NOW - timedelta(seconds=20),
@@ -125,6 +126,11 @@ class EarlyDiscoveryTests(unittest.TestCase):
         result = self.assess(replace(snapshot(), quote_mint="SpoofedUSDC"))
         self.assertEqual(result.status, "REJECTED")
         self.assertIn("UNSUPPORTED_QUOTE_MINT", result.reason_codes)
+
+    def test_missing_pool_creation_time_remains_insufficient(self):
+        result = self.assess(replace(snapshot(), pool_created_at_utc=None))
+        self.assertEqual(result.status, "INSUFFICIENT_EVIDENCE")
+        self.assertIn("MISSING_POOL_CREATED_AT_UTC", result.reason_codes)
 
     def test_stale_observation_is_insufficient_not_zero_filled(self):
         item = replace(snapshot(), captured_at_utc=NOW - timedelta(minutes=10))
