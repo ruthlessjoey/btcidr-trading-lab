@@ -129,17 +129,6 @@ def allocate_portfolio(
     _validate_state(state)
     if not isinstance(candidates, tuple):
         raise TypeError("candidates must be a tuple")
-    if state.daily_loss_usd >= _number(policy.max_daily_loss_usd, "max_daily_loss_usd"):
-        return PortfolioAllocation(tuple(
-            AllocationDecision(c.candidate_id, c.strategy_id, Decimal("0"), Decimal("0"), "DAILY_LOSS_LIMIT")
-            for c in candidates
-        ), Decimal("0"))
-    if state.drawdown_pct >= _number(policy.max_drawdown_pct, "max_drawdown_pct"):
-        return PortfolioAllocation(tuple(
-            AllocationDecision(c.candidate_id, c.strategy_id, Decimal("0"), Decimal("0"), "DRAWDOWN_LIMIT")
-            for c in candidates
-        ), Decimal("0"))
-
     seen_ids: set[str] = set()
     normalized = []
     for candidate in candidates:
@@ -159,6 +148,17 @@ def allocate_portfolio(
         if uncertainty < 0 or requested <= 0 or liquidity <= 0:
             raise ValueError("uncertainty must be nonnegative; requested size and liquidity cap must be positive")
         normalized.append((edge - uncertainty, candidate, requested, liquidity))
+
+    if state.daily_loss_usd >= _number(policy.max_daily_loss_usd, "max_daily_loss_usd"):
+        return PortfolioAllocation(tuple(
+            AllocationDecision(c.candidate_id, c.strategy_id, edge, Decimal("0"), "DAILY_LOSS_LIMIT")
+            for edge, c, _, _ in normalized
+        ), Decimal("0"))
+    if state.drawdown_pct >= _number(policy.max_drawdown_pct, "max_drawdown_pct"):
+        return PortfolioAllocation(tuple(
+            AllocationDecision(c.candidate_id, c.strategy_id, edge, Decimal("0"), "DRAWDOWN_LIMIT")
+            for edge, c, _, _ in normalized
+        ), Decimal("0"))
 
     normalized.sort(key=lambda row: (-row[0], row[1].candidate_id, row[1].strategy_id))
     total_cap = _number(policy.max_total_exposure_usd, "max_total_exposure_usd")
