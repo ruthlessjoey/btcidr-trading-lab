@@ -7,6 +7,7 @@ on:
     paths:
       - "markets/research/**"
       - "tests/test_early_meme_discovery.py"
+      - "tests/test_research_portfolio_allocator.py"
       - ".github/workflows/early-meme-discovery-offline.yml"
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -36,6 +37,8 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Compile isolated research module
-        run: python -m py_compile markets/research/early_discovery.py
+        run: python -m py_compile markets/research/early_discovery.py markets/research/portfolio_allocator.py
       - name: Run isolated offline tests
-        run: python -m unittest discover -s tests -p "test_early_meme_discovery.py" -v
+        run: |
+          python -m unittest discover -s tests -p "test_early_meme_discovery.py" -v
+          python -m unittest discover -s tests -p "test_research_portfolio_allocator.py" -v
