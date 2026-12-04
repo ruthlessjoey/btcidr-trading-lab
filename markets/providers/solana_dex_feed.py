@@ -121,7 +121,7 @@ class SolanaDexFeed:
                     minimum_delay = GECKOTERMINAL_MIN_INTERVAL_SECONDS if is_gecko else 2.0
                     time.sleep(max(minimum_delay, min(delay, 30.0)))
                     continue
-                raise SolanaDexFeedError(f"Provider returned HTTP {exc.code}") from exc
+                raise SolanaDexFeedError(f"Provider {parsed.hostname} returned HTTP {exc.code}") from exc
             except (URLError, TimeoutError, OSError) as exc:
                 raise SolanaDexFeedError(f"Provider request failed: {type(exc).__name__}") from exc
         if body is None:
