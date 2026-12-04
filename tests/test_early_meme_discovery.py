@@ -10,6 +10,7 @@ from markets.research.early_discovery import (
     CandidateSnapshot,
     EvidenceTrustDecision,
     assess_candidate,
+    canonical_evidence_sha256,
     USDC_MINT,
 )
 
@@ -70,13 +71,19 @@ def snapshot():
     )
 
 
+def trusted_decision(item):
+    return EvidenceTrustDecision(
+        True, True, True, canonical_evidence_sha256(item)
+    )
+
+
 class EarlyDiscoveryTests(unittest.TestCase):
     def assess(self, item=None, pol=None):
         return assess_candidate(
             item or snapshot(),
             pol or policy(),
             now_utc=NOW,
-            trust_verifier=lambda _: EvidenceTrustDecision(True, True, True),
+            trust_verifier=trusted_decision,
         )
 
     def test_complete_verified_evidence_is_research_ready_but_never_paper_eligible(self):
@@ -102,15 +109,33 @@ class EarlyDiscoveryTests(unittest.TestCase):
     def test_unverified_provider_blocks_even_when_metrics_pass(self):
         result = assess_candidate(
             snapshot(), policy(), now_utc=NOW,
-            trust_verifier=lambda _: EvidenceTrustDecision(False, True, True),
+            trust_verifier=lambda item: EvidenceTrustDecision(False, True, True, canonical_evidence_sha256(item)),
         )
         self.assertEqual(result.status, "BLOCKED")
         self.assertIn("PROVIDER_ATTESTATION_UNVERIFIED", result.reason_codes)
 
+    def test_attestation_digest_must_bind_the_exact_candidate_snapshot(self):
+        original = snapshot()
+        trusted_for_original = trusted_decision(original)
+        changed = replace(original, liquidity_usd=Decimal("26000"))
+        result = assess_candidate(
+            changed, policy(), now_utc=NOW,
+            trust_verifier=lambda _: trusted_for_original,
+        )
+        self.assertEqual(result.status, "BLOCKED")
+        self.assertIn("ATTESTATION_EVIDENCE_BINDING_MISMATCH", result.reason_codes)
+
+    def test_canonical_evidence_digest_is_deterministic_and_64_hex(self):
+        first = canonical_evidence_sha256(snapshot())
+        second = canonical_evidence_sha256(snapshot())
+        self.assertEqual(first, second)
+        self.assertEqual(len(first), 64)
+        self.assertRegex(first, r"^[0-9a-f]{64}$")
+
     def test_unverified_rights_and_no_retention_permission_block(self):
         result = assess_candidate(
             snapshot(), policy(), now_utc=NOW,
-            trust_verifier=lambda _: EvidenceTrustDecision(True, False, False),
+            trust_verifier=lambda item: EvidenceTrustDecision(True, False, False, canonical_evidence_sha256(item)),
         )
         self.assertEqual(result.status, "BLOCKED")
         self.assertIn("SOURCE_RIGHTS_UNVERIFIED", result.reason_codes)
