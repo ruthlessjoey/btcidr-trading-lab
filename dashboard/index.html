@@ -20,7 +20,7 @@ main{max-width:980px;margin:0 auto}.top{display:flex;justify-content:space-betwe
 <main>
 <header class="top"><div><div class="eyebrow">Twin Money Maker</div><h1>PAPER Control Room</h1><div class="sub">Read-only public status · <span id="updated">Waiting for status…</span></div></div><button class="refresh" id="refresh" type="button">Refresh ↻</button></header>
 <div class="section-head"><span class="status"><i class="dot"></i>PAPER ONLY — LIVE DISABLED</span><span class="tag" id="runStatus">LOADING</span></div>
-<section class="panel"><div class="section-head"><h2>Market · crypto:orca-spot:PUMP-SOL</h2><span class="tag" id="marketTime">No snapshot</span></div><div class="market-grid" id="market"><div class="empty">Waiting for first PAPER status snapshot.</div></div></section>
+<section class="panel"><div class="section-head"><h2>Evaluated Markets</h2><span class="tag" id="marketTime">No snapshot</span></div><div class="market-grid" id="market"><div class="empty">Waiting for first PAPER status snapshot.</div></div></section>
 <section class="panel"><div class="section-head"><h2>Account & Performance</h2><span class="tag">USD · PAPER ledger</span></div><div class="grid" id="account"><div class="empty">Loading account metrics…</div></div></section>
 <section class="panel"><div class="section-head"><h2>Active Open Positions</h2><span class="tag" id="positionCount">0 positions</span></div><div id="positions" class="empty">No open positions reported.</div></section>
 <section class="panel"><div class="section-head"><h2>Recent Executed PAPER Fills</h2><span class="tag" id="fillCount">0 fills</span></div><div id="fills" class="empty">No executed PAPER fills yet.</div><div id="zeroNote" class="notice" hidden>First-run state: the runner has not reported any executed PAPER fills. This is normal until an M6-approved PAPER order is recorded. No trade is implied by a signal or decision.</div></section>
@@ -41,15 +41,15 @@ function render(d){
 const perf=d.performance||{}, listing="crypto:orca-spot:PUMP-SOL";
 $("updated").textContent="Last status: "+stamp(d.as_of_utc);
 $("runStatus").textContent=String(d.run_status||"UNKNOWN").replaceAll("_"," ");
-const ev=(d.pool_evaluations||[]).find(x=>x.listing===listing)||{};
+const evaluations=d.pool_evaluations||[];
+$("marketTime").textContent=evaluations.length?evaluations.length+" evaluations":"No market evaluations";
+$("market").innerHTML=evaluations.length?evaluations.map(ev=>{
 const m=ev.market_metrics||{};
-$("marketTime").textContent=m.observed_at_utc?stamp(m.observed_at_utc):"Snapshot unavailable";
-$("market").innerHTML=[
-metric("Liquidity",usd(m.liquidity_usd),"DEX Screener snapshot"),
-metric("24h Volume",usd(m.volume_24h_usd),"DEX Screener snapshot"),
-metric("Mark Price",m.mark_price_usd===undefined?"—":(m.mark_price_usd===null?"—":"$"+num(m.mark_price_usd,8)),"USD per PUMP"),
-metric("Feed Divergence",m.feed_divergence_pct===undefined?"—":num(m.feed_divergence_pct,4)+"%","DEX snapshot vs latest completed GeckoTerminal close")
-].join("");
+const symbol=String(ev.listing||"Unknown market").split(":").pop();
+const decision=ev.strategy_decision||ev.status||ev.m6_status||"UNAVAILABLE";
+const status=ev.m6_status||ev.status||"—";
+return '<div class="metric"><div class="label">'+esc(symbol)+' · '+esc(status)+'</div><div class="value">'+esc(decision)+'</div><div class="hint">Liquidity '+esc(usd(m.liquidity_usd))+' · 24h '+esc(usd(m.volume_24h_usd))+'</div><div class="hint">Mark '+esc(m.mark_price_usd===undefined?"—":"$"+num(m.mark_price_usd,8))+' · Divergence '+esc(m.feed_divergence_pct===undefined?"—":num(m.feed_divergence_pct,4)+"%")+'</div></div>';
+}).join(""):'<div class="empty">No evaluated markets in this status snapshot.</div>';
 const pnl=perf.realized_net_pnl_usd??d.realized_net_pnl_usd;
 const wr=d.win_rate??perf.win_rate;
 const pf=d.profit_factor??perf.profit_factor;
