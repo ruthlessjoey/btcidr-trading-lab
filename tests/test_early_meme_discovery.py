@@ -12,7 +12,6 @@ from markets.research.early_discovery import (
     assess_candidate,
     SOL_MINT,
     USDC_MINT,
-    VERIFIED_RESEARCH_RIGHTS,
 )
 
 NOW = datetime(2026, 12, 4, 10, 0, tzinfo=timezone.utc)
@@ -25,6 +24,7 @@ def policy():
         min_volume_5m_usd=Decimal("1000"),
         max_spread_bps=Decimal("100"),
         max_price_impact_bps=Decimal("150"),
+        min_exit_capacity_usd=Decimal("5000"),
         max_top10_holder_pct=Decimal("50"),
         max_deployer_holder_pct=Decimal("10"),
         min_unique_buyers_5m=10,
@@ -175,6 +175,32 @@ class EarlyDiscoveryTests(unittest.TestCase):
         result = self.assess(replace(snapshot(), exit_capacity_usd=None))
         self.assertEqual(result.status, "INSUFFICIENT_EVIDENCE")
         self.assertIn("MISSING_EXIT_CAPACITY", result.reason_codes)
+
+    def test_exit_capacity_below_explicit_policy_floor_is_rejected(self):
+        result = self.assess(replace(snapshot(), exit_capacity_usd=Decimal("1000")))
+        self.assertEqual(result.status, "REJECTED")
+        self.assertIn("MIN_EXIT_CAPACITY_FAILED", result.reason_codes)
+
+    def test_exit_capacity_cannot_exceed_reported_pool_liquidity(self):
+        result = self.assess(replace(snapshot(), exit_capacity_usd=Decimal("30000")))
+        self.assertEqual(result.status, "REJECTED")
+        self.assertIn("EXIT_CAPACITY_EXCEEDS_LIQUIDITY", result.reason_codes)
+
+    def test_buy_and_sell_volumes_must_reconcile_to_total_volume(self):
+        item = replace(snapshot(), volume_5m_usd=Decimal("1000"))
+        result = self.assess(item)
+        self.assertEqual(result.status, "REJECTED")
+        self.assertIn("BUY_SELL_VOLUME_EXCEEDS_TOTAL", result.reason_codes)
+
+    def test_provider_observation_cannot_precede_pool_creation(self):
+        item = replace(
+            snapshot(),
+            pool_created_at_utc=NOW - timedelta(seconds=10),
+            provider_observed_at_utc=NOW - timedelta(seconds=30),
+        )
+        result = self.assess(item)
+        self.assertEqual(result.status, "INSUFFICIENT_EVIDENCE")
+        self.assertIn("PROVIDER_OBSERVATION_BEFORE_POOL_CREATION", result.reason_codes)
 
     def test_future_capture_time_is_insufficient(self):
         item = replace(snapshot(), captured_at_utc=NOW + timedelta(seconds=1))
