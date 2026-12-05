@@ -66,3 +66,49 @@ Source: https://huggingface.co/datasets/Slinky21/Pumpfun_v2_dataset
 
 **Assessment:** this is the strongest newly found rights-declared historical candidate, but it is **not admitted**. The publisher's identity, authority to license the compilation, signing-key authenticity, actual file bytes/hashes, capture-time semantics and completeness have not been independently verified. The full archive is not feasible for the strict $0/iPhone workflow. No data was downloaded. A small, precisely identified free sample may be assessed separately only after its exact size, revision, license scope, schema and integrity manifest are verified. No trust anchor should be added based only on the dataset card.
 
+
+
+## Additional historical-data lead — SolArchive / Solana public archive
+
+Research date: 5 December 2026. Documentation-only review; no data partition, index file, API endpoint, or Parquet object was requested or downloaded.
+
+Sources reviewed:
+- SolArchive website and stated dataset licence: https://solarchive.org/
+- SolArchive dataset card and repository metadata: https://huggingface.co/datasets/solarchive/solarchive
+- SolArchive README: https://huggingface.co/datasets/solarchive/solarchive/blob/main/README.md
+- PyPI package maintainer metadata for the SolArchive SDK: https://pypi.org/project/solarchive/
+
+### Rights and publisher signals
+
+The SolArchive website states that its curated Parquet distribution, schemas and organization are licensed under CC BY 4.0; it explicitly says commercial, research and educational use, redistribution and adaptation are permitted with attribution to solarchive.org. The Hugging Face dataset metadata also declares `cc-by-4.0`. The website says files are freely downloadable without API keys, registration or usage limits and describes partition-level index files with checksums.
+
+The Hugging Face repository shows one contributor, `leostera`, and a verified commit. PyPI lists `leostera` as a verified package maintainer and identifies the package author as Leandro Ostera. These are useful identity signals, but they do not independently prove that the same person controls the website, dataset compilation and all relevant licensing rights. The PyPI project links to a GitHub repository URL that returned 404 when checked through the GitHub connector; this does not prove wrongdoing, but leaves the public source-control trail unresolved.
+
+### Data coverage and suitability
+
+The Hugging Face README claims transaction, account and token coverage from October 2020 to present, daily transaction partitions, Parquet files and checksums. It describes raw transaction records with signatures, block timestamps/slots, fees, account changes, pre/post token balances and program logs.
+
+The SolArchive website's historical-readiness table is materially less complete for transaction history: it marks transaction partitions available for October 2020 through March 2022, then shows accounts/tokens without transactions for April 2022 through October 2025, with transaction availability shown again for November and December 2025. The website also says the archive is updated daily but currently lags on-chain activity by about two weeks. This conflicts with the README's broad "complete history ... to present" claim and must be reconciled against immutable partition indexes before any coverage assertion.
+
+The website describes a very large archive (over 700 TB overall and more than 4 TB for November 2025 alone); the Hugging Face dataset page categorizes its size as greater than 1 TB. This is not practical to mirror or process under the current strict $0/iPhone-only constraint. The records are raw transactions, not a ready-decoded, token-level DEX trade/candle dataset. Building a valid memecoin OOS corpus would still require program/event decoding, token/pool identity mapping, point-in-time reconstruction, and explicit treatment of missing partitions and late data.
+
+### Assessment
+
+**NOT ADMITTED for TMM research storage or backtesting at this time.** The declared CC BY 4.0 terms are a strong licensing lead, but the following blockers remain:
+
+1. Publisher authority and the relationship between the website, Hugging Face account and dataset compilation are not independently authenticated.
+2. The website coverage table conflicts with the Hugging Face README's full-history claim; transaction-partition completeness is not established.
+3. No exact dataset revision, partition index, file bytes, checksum, schema revision or capture provenance was frozen or independently verified.
+4. The stated roughly two-week update lag and incomplete transaction-coverage display do not establish a current, complete point-in-time window.
+5. Raw transaction records are not decoded DEX trades; a separate, reviewed Solana program/event decoder and historical token/pool mapping would be required.
+6. The archive's scale is incompatible with a full local mirror under the current $0/iPhone-only constraint. No storage, compute or bandwidth spending is authorized.
+
+No data was downloaded, no endpoint or index was probed, and no trust root or provider key was added. This source may be reconsidered only after publisher authority, exact immutable revision, partition coverage, provenance, schema and feasible token-specific extraction are independently evidenced.
+
+### Updated source-admission status
+
+- DEX Screener persistent research retention: **NOT ADMITTED**.
+- GeckoTerminal/CoinGecko persistent research retention: **NOT ADMITTED**.
+- Slinky21 Pumpfun v2: **NOT ADMITTED**; declared CC BY 4.0, publisher authority and exact bytes unverified.
+- SolArchive: **NOT ADMITTED**; declared CC BY 4.0, publisher/coverage provenance unresolved and dataset scale impractical.
+- No point-in-time market dataset is currently admitted.
