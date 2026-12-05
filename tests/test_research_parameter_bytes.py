@@ -87,7 +87,7 @@ class ParameterBytesTests(unittest.TestCase):
 
     def test_invalid_utf8_is_rejected(self):
         with self.assertRaises(ValueError):
-            verify_parameter_bytes(b'{"x":"\\xff"}', "a" * 64)
+            verify_parameter_bytes(b'{"x":"' + bytes([255]) + b'"}', "a" * 64)
 
     def test_size_limit_is_enforced(self):
         raw = b'{"x":"' + (b"a" * MAX_PARAMETER_BYTES) + b'"}'
