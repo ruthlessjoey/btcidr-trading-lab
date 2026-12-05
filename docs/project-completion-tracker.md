@@ -1159,3 +1159,59 @@ All nine PRs are OPEN and UNMERGED at this reconciliation. The #272–#277 appro
 4. Implement and independently review a valid statistical test and bind its exact method/configuration to the preregistered test plan.
 5. Run real-data, cost-adjusted, chronological out-of-sample evaluation only after the preceding gates pass. Keep all outputs research-only and PAPER-ineligible.
 
+
+
+## 5 December 2026 — post-merge reconciliation for PRs #272–#281
+
+This addendum supersedes the pre-merge state recorded in the 03:39 UTC reconciliation above. All ten pull requests listed below were independently approved on their exact reviewed heads, passed their recorded exact-head GitHub Actions checks, and were merged into `main` on 5 December 2026. Each was merged with a merge commit; the stacked research sequence was retargeted to `main` and merged in dependency order. No PR was merged against an unmerged parent.
+
+| PR | Change | Reviewed head | Merge commit | Exact-head checks |
+|---|---|---|---|---|
+| #272 | Early meme discovery evidence contract and portfolio allocator | `95a744fcd6143d8dee98e21fc6f948ba64e8c97c` | `bf374b9685a497445f93cfe0be0e671f0c910898` | 44/44 per Python 3.11 and 3.13 |
+| #273 | Offline walk-forward evaluator | `957a5728e731a707ae575b33705de771581009e5` | `157fdce64af47720b6238a22a4e68fd175915ee9` | 61/61 per runtime |
+| #274 | 5 December research status documentation | `46682fa87d6976050fdf94c5a751cff261211056` | `f729196a689523c1075b51de163b64ab4915e86c` | Documentation-only; workflow checks successful |
+| #275 | Minimum sample-size and Bonferroni multiple-testing gates | `008e67b064ace0c47138856a8eba1ea864e5874a` | `77e7150018ae866454238b27f37375096532db4e` | 66/66 per runtime |
+| #276 | Deterministic strategy hypothesis preregistration | `462548d247d5561f6cb200d6bfc05e0ebc75fb19` | `f77e5d98a130f1aeb36a2234da6f533345296e75` | 83/83 per runtime |
+| #277 | Preregistered hypothesis/evidence binding | `07a12cef72a8b863c695d82035841b351b5a10f1` | `41e192d9fff9952dfb93cc09c89078ae4cec11b5` | 92/92 per runtime |
+| #278 | Evaluator cost/risk/test-plan identifiers | `69523ac67fde856f75ad054af52de1aa382a02d0` | `cf161b6829ebf1743c08ece5255408520b506890` | 95/95 per runtime |
+| #279 | Frozen strategy-parameter byte verifier | `7fff7bb924648850a665ae956c667952b4d3313b` | `9c4d2e9d727d06e5c39f0c369a9b9f0fd451a0ed` | 108/108 per runtime |
+| #280 | Dataset byte-integrity verifier | `d64ce5b830c68c365920fcf15d20db005f649112` | `6e9657d3e4fb7024cb334b406d4212e07533f27a` | 123/123 per runtime |
+| #281 | Project tracker reconciliation through #280 | `a1c2e8c7f02199294d7e4502545fb880216e32ec` | `07befc42768de3ac47f73daa9547f56b09ec51f1` | Documentation-only; workflow checks successful |
+
+GitHub state was re-fetched after merging: PRs #272–#281 each report `state=closed` and `merged=true`. The recorded merge commits are the resulting merge SHAs. The exact-head checks and independent approvals were checked before each merge.
+
+### What these merges establish
+
+- The early-discovery candidate evidence contract and deterministic multi-strategy sizing proposals are integrated as offline research components.
+- The walk-forward evaluator applies explicit fee, spread, slippage and market-impact deductions to supplied completed trade records and enforces chronological OOS folds.
+- The statistical layer requires a minimum total sample and applies a Bonferroni adjustment to a supplied p-value and declared hypothesis-family count.
+- Hypothesis declarations can be frozen into deterministic family digests and bound to one OOS evidence record.
+- Parameter bytes and dataset bytes can be checked against their declared digests.
+- All work remains offline and isolated from production/M6 execution. The dataset verifier explicitly returns `research_admitted=false`, `paper_eligible=false`, and `execution_authorized=false`.
+
+### Limits that remain unchanged
+
+1. No point-in-time market dataset has been admitted with independently verified provenance, complete coverage, and durable research/retention rights.
+2. The p-value is still caller-supplied; no independently reviewed statistical test implementation computes and authenticates it.
+3. Parameter-byte identity does not prove that free-text strategy rules have been translated into deterministic signal code or that the code follows those parameters.
+4. Dataset byte integrity does not prove provider identity, capture provenance, timestamps, record schema, completeness, or legal rights.
+5. Cost/risk/test-plan identifiers are audit references; they do not prove the named implementations were actually used.
+6. Current passing tests use synthetic/offline fixtures. They are not real-market backtests and establish no net profitability or win rate.
+7. No production/M6 integration, PAPER eligibility, or execution authority is added by these merges.
+
+### Next engineering order
+
+1. Implement and independently review a deterministic statistical-test module that computes its own test statistic and p-value from validated OOS observations, records its method/configuration/version, and binds the result to the preregistered family and test plan. Do not accept caller-supplied p-values as verified evidence.
+2. Define and independently verify executable strategy rule schemas and deterministic parameter-to-code mappings. Keep thresholds unset until explicitly owner-approved; do not invent them.
+3. Continue point-in-time data-rights/provenance research without probes, downloads, account creation, payments, or credential use. Admit no dataset until durable rights, capture provenance, complete coverage and retention permission are independently evidenced.
+4. Verify cost-model implementation semantics and execution-cost assumptions against the registered cost-model IDs before any real-data evaluation.
+5. Only after all preceding gates pass, conduct real-data, cost-adjusted chronological OOS validation. Keep all outputs research-only and PAPER-ineligible pending a separate security and integration review.
+
+### Current operating status
+
+- All PRs #272–#281: **MERGED**.
+- Research evidence admission: **BLOCKED**.
+- Real-data OOS profitability evidence: **NOT ESTABLISHED**.
+- PAPER execution authorization: **NOT GRANTED**; automatic schedule remains paused and LIVE remains disabled.
+- Protected paths and protected Workstream B artifacts remain excluded.
+- Overall project completion: **UNRATED**; proposed weights remain unapproved and must not be used to calculate a percentage.
