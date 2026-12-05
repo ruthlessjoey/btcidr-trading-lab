@@ -250,6 +250,13 @@ class WalkForwardTests(unittest.TestCase):
         self.assertEqual(result.sign_test.ties, 1)
         self.assertEqual(result.sign_test.observations, 5)
 
+    def test_familywise_alpha_boundary_is_compared_exactly(self):
+        exact = evaluate_walk_forward(evidence(), policy(familywise_alpha=Decimal("0.015625")))
+        below = evaluate_walk_forward(evidence(), policy(familywise_alpha=Decimal("0.015624")))
+        self.assertTrue(exact.accepted)
+        self.assertFalse(below.accepted)
+        self.assertIn("MULTIPLE_TEST_ADJUSTED_P_VALUE_ABOVE_ALPHA", below.failure_reasons)
+
     def test_invalid_familywise_alpha_is_rejected(self):
         with self.assertRaises(ValueError):
             evaluate_walk_forward(evidence(), policy(familywise_alpha=Decimal("1")))
