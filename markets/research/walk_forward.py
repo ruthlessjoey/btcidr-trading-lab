@@ -14,6 +14,7 @@ from typing import Optional
 import re
 
 from .portfolio_allocator import SUPPORTED_STRATEGIES
+from .statistical_test import SignTestResult, compute_exact_sign_test
 
 
 @dataclass(frozen=True)
@@ -57,8 +58,6 @@ class WalkForwardEvidence:
     test_plan_id: str
     hypothesis_family_sha256: str
     hypotheses_tested: int
-    unadjusted_p_value: Decimal
-    statistical_test_id: str
     folds: tuple[WalkForwardFold, ...]
 
 
@@ -103,6 +102,7 @@ class WalkForwardResult:
     accepted: bool
     failure_reasons: tuple[str, ...]
     total_oos_trades: int
+    sign_test: SignTestResult
     bonferroni_adjusted_p_value: Decimal
     hypotheses_tested: int
     paper_eligible: bool = False
@@ -183,11 +183,6 @@ def _validate_evidence(evidence: WalkForwardEvidence) -> None:
     _sha256(evidence.hypothesis_family_sha256, "hypothesis_family_sha256")
     if isinstance(evidence.hypotheses_tested, bool) or not isinstance(evidence.hypotheses_tested, int) or evidence.hypotheses_tested < 1:
         raise ValueError("hypotheses_tested must be a positive integer")
-    p_value = _decimal(evidence.unadjusted_p_value, "unadjusted_p_value")
-    if not 0 <= p_value <= 1:
-        raise ValueError("unadjusted_p_value must be between 0 and 1")
-    if not isinstance(evidence.statistical_test_id, str) or not evidence.statistical_test_id.strip():
-        raise ValueError("statistical_test_id is required")
     if not isinstance(evidence.folds, tuple):
         raise TypeError("folds must be a tuple")
     if not evidence.folds:
@@ -330,10 +325,17 @@ def evaluate_walk_forward(
 
     observed = tuple(sorted({item.regime for item in metrics}))
     total_trades = sum(item.trade_count for item in metrics)
-    adjusted_p = min(
-        Decimal("1"),
-        _decimal(evidence.unadjusted_p_value, "unadjusted_p_value") * evidence.hypotheses_tested,
+    net_returns = tuple(
+        _decimal(trade.gross_return_bps, "gross_return_bps")
+        - _decimal(trade.fee_cost_bps, "fee_cost_bps")
+        - _decimal(trade.spread_cost_bps, "spread_cost_bps")
+        - _decimal(trade.slippage_cost_bps, "slippage_cost_bps")
+        - _decimal(trade.market_impact_cost_bps, "market_impact_cost_bps")
+        for fold in evidence.folds
+        for trade in fold.trades
     )
+    sign_test = compute_exact_sign_test(net_returns)
+    adjusted_p = min(Decimal("1"), sign_test.p_value * evidence.hypotheses_tested)
     failures: list[str] = []
     if total_trades < policy.min_total_oos_trades:
         failures.append("INSUFFICIENT_TOTAL_OOS_TRADES")
@@ -354,6 +356,7 @@ def evaluate_walk_forward(
         accepted=not failures,
         failure_reasons=tuple(failures),
         total_oos_trades=total_trades,
+        sign_test=sign_test,
         bonferroni_adjusted_p_value=adjusted_p,
         hypotheses_tested=evidence.hypotheses_tested,
         paper_eligible=False,
