@@ -25,6 +25,8 @@ class SignTestResult:
     losses: int
     ties: int
     p_value: Decimal
+    p_value_numerator: int
+    p_value_denominator: int
 
 
 def _finite_decimal(value: object) -> Decimal:
@@ -74,12 +76,14 @@ def compute_exact_sign_test(net_returns_bps: tuple[object, ...]) -> SignTestResu
             ties += 1
     observations = wins + losses
     if observations == 0:
-        p_value = Decimal("1")
+        numerator = 1
+        denominator = 1
     else:
         numerator = _upper_tail_numerator(observations, wins)
-        with localcontext() as context:
-            context.prec = 50
-            p_value = Decimal(numerator) / Decimal(1 << observations)
+        denominator = 1 << observations
+    with localcontext() as context:
+        context.prec = 50
+        p_value = Decimal(numerator) / Decimal(denominator)
     return SignTestResult(
         test_id=STATISTICAL_TEST_ID,
         alternative="greater",
@@ -89,4 +93,6 @@ def compute_exact_sign_test(net_returns_bps: tuple[object, ...]) -> SignTestResu
         losses=losses,
         ties=ties,
         p_value=p_value,
+        p_value_numerator=numerator,
+        p_value_denominator=denominator,
     )
