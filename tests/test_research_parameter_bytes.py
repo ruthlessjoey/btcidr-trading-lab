@@ -41,7 +41,7 @@ def hypothesis(parameter_sha256):
 
 class ParameterBytesTests(unittest.TestCase):
     def setUp(self):
-        self.canonical = b'{"cooldown_seconds":60,"entry_threshold":1.25,"enabled":true}'
+        self.canonical = b'{"cooldown_seconds":60,"enabled":true,"entry_threshold":1.25}'
         self.digest = sha256(self.canonical).hexdigest()
 
     def test_exact_canonical_bytes_verify(self):
