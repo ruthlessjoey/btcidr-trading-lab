@@ -112,3 +112,32 @@ No data was downloaded, no endpoint or index was probed, and no trust root or pr
 - Slinky21 Pumpfun v2: **NOT ADMITTED**; declared CC BY 4.0, publisher authority and exact bytes unverified.
 - SolArchive: **NOT ADMITTED**; declared CC BY 4.0, publisher/coverage provenance unresolved and dataset scale impractical.
 - No point-in-time market dataset is currently admitted.
+
+
+## Additional compact research lead — public Solana memecoin dataset (June 2026)
+
+Source reviewed: https://github.com/ian05012/solana-memecoin-dataset
+
+The public README describes a 20-day collection window (10–30 June 2026) focused on freshly graduated Pump.fun tokens and a GMGN trending board. It reports 44,460 token-detection snapshots, 9,500,565 wallet-level trades, 272,426 15-minute candles, 506,628 launch-to-detection sequence buckets, 11,817 wallet profiles and 15,493 wallet-funding edges. The main snapshot rows include capture timestamps, token/pool identity, holder and wallet tags, market metrics and forward-return labels. The README states that the candle file only covers each snapshot's label window (up to three days after detection), not full token history, and that the dataset needs 2 GB+ RAM for full trade-log loading.
+
+### Rights and provenance review
+
+The repository contains an MIT `LICENSE` file, and its README says the dataset and code are released under MIT. However, the README also states that the dataset itself was collected from GMGN and that the original collection pipeline mixed GMGN, DEX Screener, GeckoTerminal, Birdeye and Helius sources; wallet-funding data is attributed to Helius RPC history. The open-sourced scripts are described as a trimmed GMGN-only rewrite and do not reproduce the entire original mixed-source pipeline.
+
+The GitHub repository history shows the initial dataset commit as unsigned; later README commits are marked verified by GitHub. A verified commit authenticates the commit signature, not the author's authority to sublicense upstream provider data or the exact provenance/licence of every Parquet record. The MIT software licence alone does not independently establish that upstream provider-derived data can be retained, reused or redistributed under the same terms.
+
+### Data-quality and performance limits
+
+- The sample spans only about 20 days and one market regime.
+- The collector watches freshly graduated tokens and a trending board; the README explicitly acknowledges survivorship bias because tokens must survive long enough to be detected.
+- Forward max-return labels are backfilled after detection and must never be used as contemporaneous features; the README explicitly warns of leakage.
+- The README reports a roughly 11% 2x-within-24h rate in its sample but says this is elevated by survivorship bias.
+- The README states the original project was shelved because live expected value was not positive enough. This is the publisher's own statement, not an independently reproduced performance result.
+- Candle history is limited to each sample's forward label window, so it cannot independently provide a long chronological OOS history for all tokens.
+- The full wallet-level trade file is stated to require 2 GB+ RAM; this is not suitable for the current iPhone-only, $0 local-compute environment without a verified small sample or remote compute that remains within budget.
+
+### Assessment
+
+**NOT ADMITTED for TMM research storage/backtesting.** It is a useful schema and leakage/bias reference, but upstream data rights, exact file bytes, provenance, timestamp integrity, sample-selection completeness and durable retention authority are not independently established. The dataset's MIT declaration does not by itself resolve rights in third-party API-derived fields. No data files were downloaded, no collection scripts were executed, and no provider endpoints were probed.
+
+Reconsider only if the publisher supplies a clear source-by-source data-rights statement and an immutable data manifest, and if a small point-in-time subset can be independently checked for capture timestamps, forward-label separation, schema and integrity. Keep the dataset excluded from all performance claims until then.
