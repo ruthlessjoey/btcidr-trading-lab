@@ -142,6 +142,13 @@ def _validate_hypothesis(item: object) -> dict[str, object]:
     return _hypothesis_payload(item)
 
 
+
+def canonical_hypothesis_sha256(item: StrategyHypothesis) -> str:
+    """Return the canonical digest for one validated hypothesis declaration."""
+    payload = _validate_hypothesis(item)
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    return sha256(encoded.encode("utf-8")).hexdigest()
+
 def validate_hypothesis_family(family: HypothesisFamily) -> ValidatedHypothesisFamily:
     """Validate a complete frozen hypothesis family and return its canonical digest."""
     if not isinstance(family, HypothesisFamily):
