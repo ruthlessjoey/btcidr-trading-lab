@@ -29,7 +29,7 @@ def policy(**changes):
         min_net_expectancy_bps=Decimal("5"),
         max_drawdown_pct=Decimal("10"),
         max_worst_trade_loss_bps=Decimal("100"),
-        min_profit_factor=Decimal("1.1"),
+        min_profit_factor=None,
     )
     return replace(result, **changes)
 
@@ -176,7 +176,7 @@ class WalkForwardTests(unittest.TestCase):
         ))
         result = evaluate_walk_forward(
             evidence((only_winners, fold("f2", "range", 20))),
-            policy(),
+            policy(min_profit_factor=Decimal("1.1")),
         )
         self.assertFalse(result.accepted)
         self.assertIn(
