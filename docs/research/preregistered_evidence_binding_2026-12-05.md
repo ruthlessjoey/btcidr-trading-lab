@@ -22,7 +22,7 @@ The binding is deterministic and offline. It does not run the walk-forward evalu
 - Hashes bind normalized declarations; they are not signatures and do not prove who registered a hypothesis.
 - Matching a source-rights evidence ID does not verify the underlying licence, rights, retention permission, or data provenance.
 - Dataset SHA-256 is still a caller-supplied reference; this module does not open or hash dataset bytes.
-- The registry cannot prove that all attempted variants were declared or that the statistical p-value is valid.
+- The registry cannot prove that all attempted variants were declared. The walk-forward evaluator now computes its own exact binomial sign-test p-value from net OOS returns; the test assumes independent, identically distributed nonzero signs and does not correct serial dependence or test mean expectancy.
 - The evaluator validates identifier syntax and binds declared IDs, but it does not execute or independently verify the actual cost-model, risk-policy, or test-plan implementation. The caller must still prove that the referenced implementations match the declarations.
 - This does not authorize PAPER or LIVE activity. All authority flags remain absent/false in the upstream evaluator.
 

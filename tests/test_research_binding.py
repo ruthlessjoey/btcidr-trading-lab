@@ -65,8 +65,6 @@ def evidence(selected=None, **changes):
         test_plan_id=item.test_plan_id,
         hypothesis_family_sha256=validate_hypothesis_family(family(item)).family_sha256,
         hypotheses_tested=1,
-        unadjusted_p_value=Decimal("0.01"),
-        statistical_test_id="independent-test-v1",
         folds=(),
     )
     return replace(result, **changes)

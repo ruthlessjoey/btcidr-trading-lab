@@ -29,7 +29,7 @@ def policy(**changes):
         min_net_expectancy_bps=Decimal("5"),
         max_drawdown_pct=Decimal("10"),
         max_worst_trade_loss_bps=Decimal("100"),
-        min_profit_factor=Decimal("1.1"),
+        min_profit_factor=None,
     )
     return replace(result, **changes)
 
@@ -60,7 +60,7 @@ def fold(name, regime, start_day, trades=None):
         trades=tuple(trades if trades is not None else (
             trade(start_day, "50", sequence=0),
             trade(start_day, "60", sequence=1),
-            trade(start_day, "5", sequence=2),
+            trade(start_day, "40", sequence=2),
         )),
     )
 
@@ -77,8 +77,6 @@ def evidence(folds=None, **changes):
         test_plan_id="walk_forward_plan_v1",
         hypothesis_family_sha256="b" * 64,
         hypotheses_tested=1,
-        unadjusted_p_value=Decimal("0.01"),
-        statistical_test_id="preregistered-test-v1",
         folds=tuple(folds if folds is not None else (
             fold("f1", "trend", 10),
             fold("f2", "range", 20),
@@ -91,7 +89,7 @@ class WalkForwardTests(unittest.TestCase):
     def test_costs_are_deducted_before_acceptance(self):
         result = evaluate_walk_forward(evidence(), policy())
         self.assertEqual(result.fold_metrics[0].average_cost_bps, Decimal("15"))
-        self.assertEqual(result.fold_metrics[0].net_expectancy_bps, Decimal("70") / Decimal("3"))
+        self.assertEqual(result.fold_metrics[0].net_expectancy_bps, Decimal("35"))
         self.assertTrue(result.accepted)
 
     def test_positive_gross_can_fail_after_realistic_costs(self):
@@ -178,7 +176,7 @@ class WalkForwardTests(unittest.TestCase):
         ))
         result = evaluate_walk_forward(
             evidence((only_winners, fold("f2", "range", 20))),
-            policy(),
+            policy(min_profit_factor=Decimal("1.1")),
         )
         self.assertFalse(result.accepted)
         self.assertIn(
@@ -210,36 +208,54 @@ class WalkForwardTests(unittest.TestCase):
 
     def test_bonferroni_adjustment_accounts_for_all_tested_hypotheses(self):
         result = evaluate_walk_forward(
-            evidence(hypotheses_tested=10, unadjusted_p_value=Decimal("0.01")),
+            evidence(hypotheses_tested=10),
             policy(),
         )
-        self.assertEqual(result.bonferroni_adjusted_p_value, Decimal("0.10"))
+        self.assertEqual(result.sign_test.p_value, Decimal("0.015625"))
+        self.assertEqual(result.bonferroni_adjusted_p_value, Decimal("0.15625"))
         self.assertFalse(result.accepted)
         self.assertIn("MULTIPLE_TEST_ADJUSTED_P_VALUE_ABOVE_ALPHA", result.failure_reasons)
 
     def test_adjusted_p_value_passes_only_below_familywise_alpha(self):
-        result = evaluate_walk_forward(
-            evidence(hypotheses_tested=10, unadjusted_p_value=Decimal("0.004")),
-            policy(),
-        )
-        self.assertEqual(result.bonferroni_adjusted_p_value, Decimal("0.040"))
+        result = evaluate_walk_forward(evidence(), policy())
+        self.assertEqual(result.sign_test.p_value, Decimal("0.015625"))
+        self.assertEqual(result.bonferroni_adjusted_p_value, Decimal("0.015625"))
         self.assertTrue(result.accepted)
 
-    def test_p_value_and_family_size_are_validated(self):
-        with self.assertRaises(ValueError):
-            evaluate_walk_forward(evidence(unadjusted_p_value=Decimal("1.1")), policy())
+    def test_hypothesis_family_size_and_digest_are_validated(self):
         with self.assertRaises(ValueError):
             evaluate_walk_forward(evidence(hypotheses_tested=0), policy())
         with self.assertRaises(ValueError):
             evaluate_walk_forward(evidence(hypothesis_family_sha256="bad"), policy())
-        with self.assertRaises(ValueError):
-            evaluate_walk_forward(evidence(statistical_test_id=" "), policy())
         with self.assertRaises(ValueError):
             evaluate_walk_forward(evidence(cost_model_id=" "), policy())
         with self.assertRaises(ValueError):
             evaluate_walk_forward(evidence(risk_policy_id="Bad Policy"), policy())
         with self.assertRaises(ValueError):
             evaluate_walk_forward(evidence(test_plan_id=" "), policy())
+
+    def test_sign_test_is_computed_from_net_trade_returns(self):
+        result = evaluate_walk_forward(evidence(), policy())
+        self.assertEqual(result.sign_test.test_id, "exact_binomial_sign_v1")
+        self.assertEqual(result.sign_test.observations, 6)
+        self.assertEqual(result.sign_test.wins, 6)
+        self.assertEqual(result.sign_test.losses, 0)
+        self.assertEqual(result.sign_test.ties, 0)
+        self.assertEqual(result.sign_test.p_value, Decimal("0.015625"))
+
+    def test_sign_test_treats_zero_returns_as_ties(self):
+        zero = trade(10, gross="15", fee="5", spread="4", slippage="3", impact="3")
+        altered = fold("f1", "trend", 10, (zero, trade(10, sequence=1), trade(10, sequence=2)))
+        result = evaluate_walk_forward(evidence((altered, fold("f2", "range", 20))), policy())
+        self.assertEqual(result.sign_test.ties, 1)
+        self.assertEqual(result.sign_test.observations, 5)
+
+    def test_familywise_alpha_boundary_is_compared_exactly(self):
+        exact = evaluate_walk_forward(evidence(), policy(familywise_alpha=Decimal("0.015625")))
+        below = evaluate_walk_forward(evidence(), policy(familywise_alpha=Decimal("0.015624")))
+        self.assertTrue(exact.accepted)
+        self.assertFalse(below.accepted)
+        self.assertIn("MULTIPLE_TEST_ADJUSTED_P_VALUE_ABOVE_ALPHA", below.failure_reasons)
 
     def test_invalid_familywise_alpha_is_rejected(self):
         with self.assertRaises(ValueError):
