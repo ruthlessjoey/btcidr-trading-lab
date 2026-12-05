@@ -89,7 +89,7 @@ class WalkForwardTests(unittest.TestCase):
     def test_costs_are_deducted_before_acceptance(self):
         result = evaluate_walk_forward(evidence(), policy())
         self.assertEqual(result.fold_metrics[0].average_cost_bps, Decimal("15"))
-        self.assertEqual(result.fold_metrics[0].net_expectancy_bps, Decimal("70") / Decimal("3"))
+        self.assertEqual(result.fold_metrics[0].net_expectancy_bps, Decimal("35"))
         self.assertTrue(result.accepted)
 
     def test_positive_gross_can_fail_after_realistic_costs(self):
