@@ -1,0 +1,31 @@
+# Preregistered hypothesis to OOS evidence binding
+
+Date: 5 December 2026
+
+## Purpose
+
+This contract closes a linkage gap between the strategy-hypothesis registry and the offline walk-forward evaluator. Previously, the evaluator accepted a caller-supplied hypothesis digest, family digest, family count, strategy identifier, parameter digest, and source-rights evidence identifier independently. This binding requires those values to identify one exact member of the complete preregistered family.
+
+## Checks
+
+The binding:
+- Revalidates the complete hypothesis family and recomputes its canonical family digest.
+- Requires the evaluation's family digest and tested-hypothesis count to equal that complete registry result.
+- Requires the evaluation hypothesis digest to identify exactly one registered family member.
+- Requires strategy ID, frozen parameter digest, and source-rights evidence reference to match that member.
+- Returns the registered cost-model, risk-policy, and test-plan identifiers alongside the binding result.
+
+The binding is deterministic and offline. It does not run the walk-forward evaluator; callers must separately pass the same evidence through the evaluator and preserve the returned binding with the result.
+
+## Security and evidence limits
+
+- Hashes bind normalized declarations; they are not signatures and do not prove who registered a hypothesis.
+- Matching a source-rights evidence ID does not verify the underlying licence, rights, retention permission, or data provenance.
+- Dataset SHA-256 is still a caller-supplied reference; this module does not open or hash dataset bytes.
+- The registry cannot prove that all attempted variants were declared or that the statistical p-value is valid.
+- Cost-model, risk-policy, and test-plan identifiers are returned for audit linkage, not executed or independently verified here.
+- This does not authorize PAPER or LIVE activity. All authority flags remain absent/false in the upstream evaluator.
+
+## Required follow-up
+
+Before any real-data evaluation, independently admit a point-in-time dataset with verified byte-level provenance and durable research rights, then independently review the statistical test and cost model. No provider is admitted by this change.
