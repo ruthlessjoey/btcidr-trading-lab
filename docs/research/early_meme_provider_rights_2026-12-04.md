@@ -66,3 +66,78 @@ Source: https://huggingface.co/datasets/Slinky21/Pumpfun_v2_dataset
 
 **Assessment:** this is the strongest newly found rights-declared historical candidate, but it is **not admitted**. The publisher's identity, authority to license the compilation, signing-key authenticity, actual file bytes/hashes, capture-time semantics and completeness have not been independently verified. The full archive is not feasible for the strict $0/iPhone workflow. No data was downloaded. A small, precisely identified free sample may be assessed separately only after its exact size, revision, license scope, schema and integrity manifest are verified. No trust anchor should be added based only on the dataset card.
 
+
+
+## Additional historical-data lead — SolArchive / Solana public archive
+
+Research date: 5 December 2026. Documentation-only review; no data partition, index file, API endpoint, or Parquet object was requested or downloaded.
+
+Sources reviewed:
+- SolArchive website and stated dataset licence: https://solarchive.org/
+- SolArchive dataset card and repository metadata: https://huggingface.co/datasets/solarchive/solarchive
+- SolArchive README: https://huggingface.co/datasets/solarchive/solarchive/blob/main/README.md
+- PyPI package maintainer metadata for the SolArchive SDK: https://pypi.org/project/solarchive/
+
+### Rights and publisher signals
+
+The SolArchive website states that its curated Parquet distribution, schemas and organization are licensed under CC BY 4.0; it explicitly says commercial, research and educational use, redistribution and adaptation are permitted with attribution to solarchive.org. The Hugging Face dataset metadata also declares `cc-by-4.0`. The website says files are freely downloadable without API keys, registration or usage limits and describes partition-level index files with checksums.
+
+The Hugging Face repository shows one contributor, `leostera`, and a verified commit. PyPI lists `leostera` as a verified package maintainer and identifies the package author as Leandro Ostera. These are useful identity signals, but they do not independently prove that the same person controls the website, dataset compilation and all relevant licensing rights. The PyPI project links to a GitHub repository URL that returned 404 when checked through the GitHub connector; this does not prove wrongdoing, but leaves the public source-control trail unresolved.
+
+### Data coverage and suitability
+
+The Hugging Face README claims transaction, account and token coverage from October 2020 to present, daily transaction partitions, Parquet files and checksums. It describes raw transaction records with signatures, block timestamps/slots, fees, account changes, pre/post token balances and program logs.
+
+The SolArchive website's historical-readiness table is materially less complete for transaction history: it marks transaction partitions available for October 2020 through March 2022, then shows accounts/tokens without transactions for April 2022 through October 2025, with transaction availability shown again for November and December 2025. The website also says the archive is updated daily but currently lags on-chain activity by about two weeks. This conflicts with the README's broad "complete history ... to present" claim and must be reconciled against immutable partition indexes before any coverage assertion.
+
+The website describes a very large archive (over 700 TB overall and more than 4 TB for November 2025 alone); the Hugging Face dataset page categorizes its size as greater than 1 TB. This is not practical to mirror or process under the current strict $0/iPhone-only constraint. The records are raw transactions, not a ready-decoded, token-level DEX trade/candle dataset. Building a valid memecoin OOS corpus would still require program/event decoding, token/pool identity mapping, point-in-time reconstruction, and explicit treatment of missing partitions and late data.
+
+### Assessment
+
+**NOT ADMITTED for TMM research storage or backtesting at this time.** The declared CC BY 4.0 terms are a strong licensing lead, but the following blockers remain:
+
+1. Publisher authority and the relationship between the website, Hugging Face account and dataset compilation are not independently authenticated.
+2. The website coverage table conflicts with the Hugging Face README's full-history claim; transaction-partition completeness is not established.
+3. No exact dataset revision, partition index, file bytes, checksum, schema revision or capture provenance was frozen or independently verified.
+4. The stated roughly two-week update lag and incomplete transaction-coverage display do not establish a current, complete point-in-time window.
+5. Raw transaction records are not decoded DEX trades; a separate, reviewed Solana program/event decoder and historical token/pool mapping would be required.
+6. The archive's scale is incompatible with a full local mirror under the current $0/iPhone-only constraint. No storage, compute or bandwidth spending is authorized.
+
+No data was downloaded, no endpoint or index was probed, and no trust root or provider key was added. This source may be reconsidered only after publisher authority, exact immutable revision, partition coverage, provenance, schema and feasible token-specific extraction are independently evidenced.
+
+### Updated source-admission status
+
+- DEX Screener persistent research retention: **NOT ADMITTED**.
+- GeckoTerminal/CoinGecko persistent research retention: **NOT ADMITTED**.
+- Slinky21 Pumpfun v2: **NOT ADMITTED**; declared CC BY 4.0, publisher authority and exact bytes unverified.
+- SolArchive: **NOT ADMITTED**; declared CC BY 4.0, publisher/coverage provenance unresolved and dataset scale impractical.
+- No point-in-time market dataset is currently admitted.
+
+
+## Additional compact research lead — public Solana memecoin dataset (June 2026)
+
+Source reviewed: https://github.com/ian05012/solana-memecoin-dataset
+
+The public README describes a 20-day collection window (10–30 June 2026) focused on freshly graduated Pump.fun tokens and a GMGN trending board. It reports 44,460 token-detection snapshots, 9,500,565 wallet-level trades, 272,426 15-minute candles, 506,628 launch-to-detection sequence buckets, 11,817 wallet profiles and 15,493 wallet-funding edges. The main snapshot rows include capture timestamps, token/pool identity, holder and wallet tags, market metrics and forward-return labels. The README states that the candle file only covers each snapshot's label window (up to three days after detection), not full token history, and that the dataset needs 2 GB+ RAM for full trade-log loading.
+
+### Rights and provenance review
+
+The repository contains an MIT `LICENSE` file, and its README says the dataset and code are released under MIT. However, the README also states that the dataset itself was collected from GMGN and that the original collection pipeline mixed GMGN, DEX Screener, GeckoTerminal, Birdeye and Helius sources; wallet-funding data is attributed to Helius RPC history. The open-sourced scripts are described as a trimmed GMGN-only rewrite and do not reproduce the entire original mixed-source pipeline.
+
+The GitHub repository history shows the initial dataset commit as unsigned; later README commits are marked verified by GitHub. A verified commit authenticates the commit signature, not the author's authority to sublicense upstream provider data or the exact provenance/licence of every Parquet record. The MIT software licence alone does not independently establish that upstream provider-derived data can be retained, reused or redistributed under the same terms.
+
+### Data-quality and performance limits
+
+- The sample spans only about 20 days and one market regime.
+- The collector watches freshly graduated tokens and a trending board; the README explicitly acknowledges survivorship bias because tokens must survive long enough to be detected.
+- Forward max-return labels are backfilled after detection and must never be used as contemporaneous features; the README explicitly warns of leakage.
+- The README reports a roughly 11% 2x-within-24h rate in its sample but says this is elevated by survivorship bias.
+- The README states the original project was shelved because live expected value was not positive enough. This is the publisher's own statement, not an independently reproduced performance result.
+- Candle history is limited to each sample's forward label window, so it cannot independently provide a long chronological OOS history for all tokens.
+- The full wallet-level trade file is stated to require 2 GB+ RAM; this is not suitable for the current iPhone-only, $0 local-compute environment without a verified small sample or remote compute that remains within budget.
+
+### Assessment
+
+**NOT ADMITTED for TMM research storage/backtesting.** It is a useful schema and leakage/bias reference, but upstream data rights, exact file bytes, provenance, timestamp integrity, sample-selection completeness and durable retention authority are not independently established. The dataset's MIT declaration does not by itself resolve rights in third-party API-derived fields. No data files were downloaded, no collection scripts were executed, and no provider endpoints were probed.
+
+Reconsider only if the publisher supplies a clear source-by-source data-rights statement and an immutable data manifest, and if a small point-in-time subset can be independently checked for capture timestamps, forward-label separation, schema and integrity. Keep the dataset excluded from all performance claims until then.
