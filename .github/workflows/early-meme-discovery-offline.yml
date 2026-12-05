@@ -8,6 +8,7 @@ on:
       - research/walk-forward-statistical-controls-20261205
       - research/strategy-hypothesis-registry-20261205
       - research/hypothesis-evaluation-binding-20261205
+      - research/evaluation-contract-identifiers-20261205
     paths:
       - "markets/research/**"
       - "tests/test_early_meme_discovery.py"
@@ -24,6 +25,8 @@ on:
       - research/walk-forward-evaluation-20261205
       - research/walk-forward-statistical-controls-20261205
       - research/strategy-hypothesis-registry-20261205
+      - research/hypothesis-evaluation-binding-20261205
+      - research/evaluation-contract-identifiers-20261205
     paths:
       - "markets/research/**"
       - "tests/test_early_meme_discovery.py"

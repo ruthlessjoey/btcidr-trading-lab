@@ -52,6 +52,9 @@ class WalkForwardEvidence:
     parameter_sha256: str
     dataset_sha256: str
     source_rights_evidence_id: str
+    cost_model_id: str
+    risk_policy_id: str
+    test_plan_id: str
     hypothesis_family_sha256: str
     hypotheses_tested: int
     unadjusted_p_value: Decimal
@@ -129,6 +132,11 @@ def _sha256(value: object, field: str) -> None:
         raise ValueError(f"{field} must be a lowercase SHA-256 hex digest")
 
 
+def _identifier(value: object, field: str) -> None:
+    if not isinstance(value, str) or re.fullmatch(r"[a-z0-9][a-z0-9._-]{2,63}", value) is None:
+        raise ValueError(f"{field} must be a lowercase stable identifier")
+
+
 def _validate_policy(policy: WalkForwardPolicy) -> None:
     if not isinstance(policy, WalkForwardPolicy):
         raise TypeError("policy must be WalkForwardPolicy")
@@ -169,6 +177,9 @@ def _validate_evidence(evidence: WalkForwardEvidence) -> None:
     _sha256(evidence.dataset_sha256, "dataset_sha256")
     if not isinstance(evidence.source_rights_evidence_id, str) or not evidence.source_rights_evidence_id.strip():
         raise ValueError("source_rights_evidence_id is required")
+    _identifier(evidence.cost_model_id, "cost_model_id")
+    _identifier(evidence.risk_policy_id, "risk_policy_id")
+    _identifier(evidence.test_plan_id, "test_plan_id")
     _sha256(evidence.hypothesis_family_sha256, "hypothesis_family_sha256")
     if isinstance(evidence.hypotheses_tested, bool) or not isinstance(evidence.hypotheses_tested, int) or evidence.hypotheses_tested < 1:
         raise ValueError("hypotheses_tested must be a positive integer")

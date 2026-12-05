@@ -60,6 +60,9 @@ def evidence(selected=None, **changes):
         parameter_sha256=item.parameter_sha256,
         dataset_sha256="b" * 64,
         source_rights_evidence_id=item.source_rights_evidence_id,
+        cost_model_id=item.cost_model_id,
+        risk_policy_id=item.risk_policy_id,
+        test_plan_id=item.test_plan_id,
         hypothesis_family_sha256=validate_hypothesis_family(family(item)).family_sha256,
         hypotheses_tested=1,
         unadjusted_p_value=Decimal("0.01"),
@@ -104,6 +107,18 @@ class ResearchBindingTests(unittest.TestCase):
     def test_rights_evidence_reference_mismatch_is_rejected(self):
         with self.assertRaises(ValueError):
             bind_walk_forward_evidence(family(), evidence(source_rights_evidence_id="other-rights-record"))
+
+    def test_cost_model_mismatch_is_rejected(self):
+        with self.assertRaises(ValueError):
+            bind_walk_forward_evidence(family(), evidence(cost_model_id="alternate_cost_v1"))
+
+    def test_risk_policy_mismatch_is_rejected(self):
+        with self.assertRaises(ValueError):
+            bind_walk_forward_evidence(family(), evidence(risk_policy_id="alternate_risk_v1"))
+
+    def test_test_plan_mismatch_is_rejected(self):
+        with self.assertRaises(ValueError):
+            bind_walk_forward_evidence(family(), evidence(test_plan_id="alternate_plan_v1"))
 
     def test_changed_family_cannot_reuse_old_evidence(self):
         original = hypothesis()

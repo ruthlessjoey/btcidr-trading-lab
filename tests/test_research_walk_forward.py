@@ -72,6 +72,9 @@ def evidence(folds=None, **changes):
         parameter_sha256=HASH,
         dataset_sha256=HASH,
         source_rights_evidence_id="rights-record-001",
+        cost_model_id="round_trip_costs_v1",
+        risk_policy_id="paper_risk_v1",
+        test_plan_id="walk_forward_plan_v1",
         hypothesis_family_sha256="b" * 64,
         hypotheses_tested=1,
         unadjusted_p_value=Decimal("0.01"),
@@ -231,6 +234,12 @@ class WalkForwardTests(unittest.TestCase):
             evaluate_walk_forward(evidence(hypothesis_family_sha256="bad"), policy())
         with self.assertRaises(ValueError):
             evaluate_walk_forward(evidence(statistical_test_id=" "), policy())
+        with self.assertRaises(ValueError):
+            evaluate_walk_forward(evidence(cost_model_id=" "), policy())
+        with self.assertRaises(ValueError):
+            evaluate_walk_forward(evidence(risk_policy_id="Bad Policy"), policy())
+        with self.assertRaises(ValueError):
+            evaluate_walk_forward(evidence(test_plan_id=" "), policy())
 
     def test_invalid_familywise_alpha_is_rejected(self):
         with self.assertRaises(ValueError):
