@@ -14,6 +14,7 @@ class ExactSignTestTests(unittest.TestCase):
     def test_all_wins_have_exact_binomial_tail(self):
         result = compute_exact_sign_test((1, 2, 3, 4, 5, 6))
         self.assertEqual(result.p_value, Decimal("0.015625"))
+        self.assertEqual((result.p_value_numerator, result.p_value_denominator), (1, 64))
         self.assertEqual((result.observations, result.wins, result.losses, result.ties), (6, 6, 0, 0))
 
     def test_four_wins_two_losses_has_exact_tail(self):
