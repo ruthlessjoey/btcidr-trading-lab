@@ -66,7 +66,7 @@ def _identifier(value: object, field: str) -> str:
 def _validate_group(group: object, field: str) -> tuple[RuleCondition, ...]:
     if not isinstance(group, RuleGroup):
         raise TypeError(f"{field} must be RuleGroup")
-    if group.mode not in _ALLOWED_GROUP_MODES:
+    if not isinstance(group.mode, str) or group.mode not in _ALLOWED_GROUP_MODES:
         raise ValueError(f"{field}.mode must be 'all' or 'any'")
     if not isinstance(group.conditions, tuple) or not group.conditions:
         raise ValueError(f"{field}.conditions must be a non-empty tuple")
@@ -78,7 +78,7 @@ def _validate_group(group: object, field: str) -> tuple[RuleCondition, ...]:
         feature = _identifier(condition.feature_id, f"{field}.feature_id")
         key = _identifier(condition.parameter_key, f"{field}.parameter_key")
         unit = _identifier(condition.unit, f"{field}.unit")
-        if condition.operator not in _ALLOWED_OPERATORS:
+        if not isinstance(condition.operator, str) or condition.operator not in _ALLOWED_OPERATORS:
             raise ValueError(f"{field}.operator is unsupported")
         identity = (feature, condition.operator, key, unit)
         if identity in seen:
@@ -99,7 +99,7 @@ def _parameter_document(parameter_bytes: bytes, expected_sha256: str) -> tuple[s
     if set(payload) != {"schema_version", "parameters"}:
         raise ValueError("parameter document must contain exactly schema_version and parameters")
     version = payload["schema_version"]
-    if isinstance(version, bool) or version != _PARAMETER_SCHEMA_VERSION:
+    if isinstance(version, bool) or not isinstance(version, int) or version != _PARAMETER_SCHEMA_VERSION:
         raise ValueError("unsupported parameter document schema_version")
     raw_parameters = payload["parameters"]
     if not isinstance(raw_parameters, dict) or not raw_parameters:
@@ -135,7 +135,7 @@ def compile_rule_plan(
         raise TypeError("rule_set must be StrategyRuleSet")
     if rule_set.strategy_id not in SUPPORTED_STRATEGIES:
         raise ValueError("unsupported strategy_id")
-    if isinstance(rule_set.schema_version, bool) or rule_set.schema_version != 1:
+    if isinstance(rule_set.schema_version, bool) or not isinstance(rule_set.schema_version, int) or rule_set.schema_version != 1:
         raise ValueError("unsupported rule schema_version")
 
     groups = {
@@ -167,6 +167,9 @@ def compile_rule_plan(
             "mode": getattr(rule_set, group_name).mode,
             "conditions": bound_conditions,
         }
+
+    if referenced != set(parameters):
+        raise ValueError("parameter document contains unreferenced parameter keys")
 
     plan = {
         "schema_version": 1,
