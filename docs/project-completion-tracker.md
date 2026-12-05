@@ -1215,3 +1215,49 @@ GitHub state was re-fetched after merging: PRs #272–#281 each report `state=cl
 - PAPER execution authorization: **NOT GRANTED**; automatic schedule remains paused and LIVE remains disabled.
 - Protected paths and protected Workstream B artifacts remain excluded.
 - Overall project completion: **UNRATED**; proposed weights remain unapproved and must not be used to calculate a percentage.
+
+
+## 5 December 2026 — post-merge reconciliation for PRs #282–#284 and typed-rule PR #285
+
+This addendum supersedes the previous PR-state snapshot for the latest research/documentation work.
+
+| PR | Change | Reviewed head | Merge commit | Verification |
+|---|---|---|---|---|
+| #282 | Post-merge reconciliation for PRs #272–#281 | `0a817b1b991b742ba8068d75b12dd3785110723a` | `20cff6eacf14d82847d18e32701fbe9b01645764` | Independent approval; successful recorded workflow checks |
+| #283 | Computed exact binomial sign-test p-values from net OOS trade returns | `15199be65327de83d31fb2092452f7a7c9a40f02` | `a9d1f1910fea955eab523b3a6f06fb9742d8a0e3` | Independent approval; exact-head run #90, 135/135 tests on Python 3.11 and 3.13 |
+| #284 | Scope broad TMM Alpha PR workflows to relevant code paths | `f6dab033b0c9681f7a394b703a6bc137da0c5631` | `486e31dcf1b2100727e74846811fe410298a986a` | Independent approval; workflow-trigger-only change; no dedicated workflow run reported |
+| #285 | Typed declarative rule schema and frozen parameter binding | `be783186b38a2c3cf743ab9b7b520c38b9cba1af` | — | OPEN; independent review pending; run #94 passed 144/144 tests on Python 3.11 and 144/144 on Python 3.13 |
+
+GitHub was re-fetched after merge and confirms #282–#284 are closed with `merged=true`. PR #285 remains open and unmerged. Do not merge #285 until its independent review is approved on the current head and its exact-head checks remain successful.
+
+### New research safeguards
+
+- The walk-forward evaluator now computes a fixed one-sided exact binomial sign-test p-value from net OOS trade returns. It retains the exact rational numerator/denominator for the family-wise alpha comparison and no longer accepts caller-supplied p-values.
+- The sign test assumes independent, identically distributed nonzero trade signs. It excludes zero-return ties and does not correct serial dependence or test mean expectancy/payoff magnitude. The evaluator's separate net-expectancy, drawdown, worst-loss, fold and sample-size gates remain necessary.
+- PR #284 scopes the Solana PAPER E2E, TMM Alpha Learning and TMM Alpha Safe Component PR workflows to their relevant paths, so unrelated research-only PRs no longer launch broad M5–M6/learning/replay suites.
+
+### Typed-rule work in PR #285
+
+- Adds typed rule conditions with stable feature IDs, fixed comparison operators, parameter keys, units, and explicit `all`/`any` groups for entry, exit and invalidation.
+- Binds every parameter reference to exact canonical frozen parameter bytes and rejects missing/unreferenced keys, unsupported schemas/operators, duplicate conditions, unit mismatches, malformed numeric values and digest mismatches.
+- Produces a deterministic canonical rule-plan JSON and SHA-256 digest.
+- This is a declarative compiler only. It does not define or calculate feature values, indicators, candle semantics, market events, signals or orders. No thresholds are invented, and no signal engine or M6/PAPER/LIVE path is connected.
+- Exact-head isolated run #94 completed successfully: **144/144 tests on Python 3.11 and 144/144 on Python 3.13**.
+
+### Current operating status
+
+- PRs #272–#284: **MERGED**.
+- PR #285: **OPEN; independent review pending**.
+- Research evidence admission: **BLOCKED** pending verified data provenance, complete point-in-time coverage and durable rights.
+- Real-data OOS profitability evidence: **NOT ESTABLISHED**.
+- PAPER execution authorization: **NOT GRANTED**; automatic schedule remains paused and LIVE remains disabled.
+- Protected paths and protected Workstream B artifacts remain excluded.
+- Overall project completion: **UNRATED**; proposed weights remain unapproved and must not be used to calculate a percentage.
+
+### Next engineering priorities
+
+1. Complete independent review of PR #285 on its exact head.
+2. Define and independently review an authoritative feature catalog and deterministic feature-calculation semantics before any signal evaluation. Keep feature IDs declarative until then.
+3. Verify cost-model implementation semantics and actual execution-cost assumptions against registered cost-model IDs.
+4. Continue point-in-time data-rights/provenance research without probes, downloads, account creation, payments or credential use.
+5. Only after the preceding gates pass, conduct real-data, cost-adjusted chronological OOS validation. Keep all outputs research-only and PAPER-ineligible pending a separate security and integration review.
