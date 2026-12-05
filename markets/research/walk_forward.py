@@ -52,6 +52,10 @@ class WalkForwardEvidence:
     parameter_sha256: str
     dataset_sha256: str
     source_rights_evidence_id: str
+    hypothesis_family_sha256: str
+    hypotheses_tested: int
+    unadjusted_p_value: Decimal
+    statistical_test_id: str
     folds: tuple[WalkForwardFold, ...]
 
 
@@ -61,6 +65,8 @@ class WalkForwardPolicy:
 
     min_oos_folds: int
     min_trades_per_fold: int
+    min_total_oos_trades: int
+    familywise_alpha: Decimal
     required_regimes: tuple[str, ...]
     min_win_rate: Decimal
     min_net_expectancy_bps: Decimal
@@ -93,6 +99,9 @@ class WalkForwardResult:
     observed_regimes: tuple[str, ...]
     accepted: bool
     failure_reasons: tuple[str, ...]
+    total_oos_trades: int
+    bonferroni_adjusted_p_value: Decimal
+    hypotheses_tested: int
     paper_eligible: bool = False
     execution_authorized: bool = False
 
@@ -123,7 +132,7 @@ def _sha256(value: object, field: str) -> None:
 def _validate_policy(policy: WalkForwardPolicy) -> None:
     if not isinstance(policy, WalkForwardPolicy):
         raise TypeError("policy must be WalkForwardPolicy")
-    for field in ("min_oos_folds", "min_trades_per_fold"):
+    for field in ("min_oos_folds", "min_trades_per_fold", "min_total_oos_trades"):
         value = getattr(policy, field)
         if isinstance(value, bool) or not isinstance(value, int) or value < 1:
             raise ValueError(f"{field} must be a positive integer")
@@ -135,6 +144,9 @@ def _validate_policy(policy: WalkForwardPolicy) -> None:
     drawdown = _decimal(policy.max_drawdown_pct, "max_drawdown_pct")
     if not 0 < drawdown <= 100:
         raise ValueError("max_drawdown_pct must be in (0, 100]")
+    alpha = _decimal(policy.familywise_alpha, "familywise_alpha")
+    if not 0 < alpha < 1:
+        raise ValueError("familywise_alpha must be between 0 and 1 exclusively")
     if _decimal(policy.max_worst_trade_loss_bps, "max_worst_trade_loss_bps") < 0:
         raise ValueError("max_worst_trade_loss_bps must be nonnegative")
     if policy.min_profit_factor is not None and _decimal(policy.min_profit_factor, "min_profit_factor") <= 0:
@@ -157,6 +169,14 @@ def _validate_evidence(evidence: WalkForwardEvidence) -> None:
     _sha256(evidence.dataset_sha256, "dataset_sha256")
     if not isinstance(evidence.source_rights_evidence_id, str) or not evidence.source_rights_evidence_id.strip():
         raise ValueError("source_rights_evidence_id is required")
+    _sha256(evidence.hypothesis_family_sha256, "hypothesis_family_sha256")
+    if isinstance(evidence.hypotheses_tested, bool) or not isinstance(evidence.hypotheses_tested, int) or evidence.hypotheses_tested < 1:
+        raise ValueError("hypotheses_tested must be a positive integer")
+    p_value = _decimal(evidence.unadjusted_p_value, "unadjusted_p_value")
+    if not 0 <= p_value <= 1:
+        raise ValueError("unadjusted_p_value must be between 0 and 1")
+    if not isinstance(evidence.statistical_test_id, str) or not evidence.statistical_test_id.strip():
+        raise ValueError("statistical_test_id is required")
     if not isinstance(evidence.folds, tuple):
         raise TypeError("folds must be a tuple")
     if not evidence.folds:
@@ -298,7 +318,16 @@ def evaluate_walk_forward(
         metrics.append(_fold_metrics(fold, policy))
 
     observed = tuple(sorted({item.regime for item in metrics}))
+    total_trades = sum(item.trade_count for item in metrics)
+    adjusted_p = min(
+        Decimal("1"),
+        _decimal(evidence.unadjusted_p_value, "unadjusted_p_value") * evidence.hypotheses_tested,
+    )
     failures: list[str] = []
+    if total_trades < policy.min_total_oos_trades:
+        failures.append("INSUFFICIENT_TOTAL_OOS_TRADES")
+    if adjusted_p > _decimal(policy.familywise_alpha, "familywise_alpha"):
+        failures.append("MULTIPLE_TEST_ADJUSTED_P_VALUE_ABOVE_ALPHA")
     if len(metrics) < policy.min_oos_folds:
         failures.append("INSUFFICIENT_OOS_FOLDS")
     missing_regimes = sorted(set(policy.required_regimes) - set(observed))
@@ -313,6 +342,9 @@ def evaluate_walk_forward(
         observed_regimes=observed,
         accepted=not failures,
         failure_reasons=tuple(failures),
+        total_oos_trades=total_trades,
+        bonferroni_adjusted_p_value=adjusted_p,
+        hypotheses_tested=evidence.hypotheses_tested,
         paper_eligible=False,
         execution_authorized=False,
     )
