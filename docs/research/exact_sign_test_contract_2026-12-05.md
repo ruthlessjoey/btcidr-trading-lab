@@ -11,7 +11,7 @@ The fixed test is `exact_binomial_sign_v1`:
 - Null hypothesis: the probability of a positive net trade return is at most 0.5.
 - Alternative: the probability of a positive net trade return is greater than 0.5.
 - Positive and negative net returns are counted; exact zero returns are reported as ties and excluded from the effective sign-test sample.
-- The p-value is the exact upper tail of a Binomial(n, 0.5) distribution.
+- The p-value is the exact upper tail of a Binomial(n, 0.5) distribution. The numerator and denominator are retained as integers, and the family-wise alpha gate compares the rational value exactly rather than relying on rounded display decimals.
 - The existing Bonferroni adjustment multiplies this computed p-value by the preregistered hypothesis-family count, capped at 1.
 
 ## Assumptions and limitations
