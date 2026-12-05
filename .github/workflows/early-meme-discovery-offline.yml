@@ -5,6 +5,7 @@ on:
     branches:
       - research/early-meme-discovery-snapshot-20261204
       - research/walk-forward-evaluation-20261205
+      - research/walk-forward-statistical-controls-20261205
     paths:
       - "markets/research/**"
       - "tests/test_early_meme_discovery.py"
@@ -16,6 +17,7 @@ on:
     branches:
       - main
       - research/early-meme-discovery-snapshot-20261204
+      - research/walk-forward-evaluation-20261205
     paths:
       - "markets/research/**"
       - "tests/test_early_meme_discovery.py"
