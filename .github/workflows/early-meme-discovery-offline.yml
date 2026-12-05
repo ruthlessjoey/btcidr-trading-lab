@@ -9,6 +9,7 @@ on:
       - research/strategy-hypothesis-registry-20261205
       - research/hypothesis-evaluation-binding-20261205
       - research/evaluation-contract-identifiers-20261205
+      - research/frozen-parameter-byte-verifier-20261205
     paths:
       - "markets/research/**"
       - "tests/test_early_meme_discovery.py"
@@ -16,6 +17,8 @@ on:
       - "tests/test_research_walk_forward.py"
       - "tests/test_strategy_hypotheses.py"
       - "tests/test_research_binding.py"
+      - "tests/test_research_parameter_bytes.py"
+      - "tests/test_research_parameter_bytes.py"
       - ".github/workflows/early-meme-discovery-offline.yml"
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -27,6 +30,7 @@ on:
       - research/strategy-hypothesis-registry-20261205
       - research/hypothesis-evaluation-binding-20261205
       - research/evaluation-contract-identifiers-20261205
+      - research/frozen-parameter-byte-verifier-20261205
     paths:
       - "markets/research/**"
       - "tests/test_early_meme_discovery.py"
@@ -55,7 +59,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Compile isolated research modules
-        run: python -m py_compile markets/research/early_discovery.py markets/research/portfolio_allocator.py markets/research/walk_forward.py markets/research/strategy_hypotheses.py markets/research/research_binding.py
+        run: python -m py_compile markets/research/early_discovery.py markets/research/portfolio_allocator.py markets/research/walk_forward.py markets/research/strategy_hypotheses.py markets/research/research_binding.py markets/research/parameter_bytes.py
       - name: Run isolated offline tests
         run: |
           python -m unittest discover -s tests -p "test_early_meme_discovery.py" -v
@@ -63,3 +67,4 @@ jobs:
           python -m unittest discover -s tests -p "test_research_walk_forward.py" -v
           python -m unittest discover -s tests -p "test_strategy_hypotheses.py" -v
           python -m unittest discover -s tests -p "test_research_binding.py" -v
+          python -m unittest discover -s tests -p "test_research_parameter_bytes.py" -v
