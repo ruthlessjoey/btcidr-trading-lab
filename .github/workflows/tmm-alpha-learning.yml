@@ -15,6 +15,19 @@ on:
   pull_request:
     branches:
       - main
+    paths:
+      - "markets/paper/**"
+      - "markets/providers/solana_dex_feed.py"
+      - "markets/strategies/meme_momentum_s1.py"
+      - "markets/strategies/test_solana_meme_quote_compatibility.py"
+      - "markets/learning/**"
+      - "config/solana_approved_pools.json"
+      - "runner.py"
+      - "scripts/check_candidate_pools.py"
+      - "tests/test_e2e_solana_paper.py"
+      - "tests/test_alpha_components.py"
+      - "tests/test_learning_and_batch.py"
+      - "tests/test_historical_replay_pump.py"
   workflow_dispatch:
     inputs:
       run_live_replay:

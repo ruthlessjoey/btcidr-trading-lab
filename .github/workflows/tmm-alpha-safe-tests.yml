@@ -12,6 +12,11 @@ on:
   pull_request:
     branches:
       - main
+    paths:
+      - "markets/providers/solana_dex_feed.py"
+      - "markets/strategies/meme_momentum_s1.py"
+      - "tests/test_alpha_components.py"
+      - "markets/strategies/test_solana_meme_quote_compatibility.py"
 
 permissions:
   contents: read
