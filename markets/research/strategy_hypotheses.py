@@ -148,8 +148,10 @@ def validate_hypothesis_family(family: HypothesisFamily) -> ValidatedHypothesisF
         raise TypeError("family must be HypothesisFamily")
     family_id = _identifier(family.family_id, "family_id")
     declared = _positive_int(family.declared_total_hypotheses, "declared_total_hypotheses")
-    if not isinstance(family.hypotheses, tuple) or not family.hypotheses:
-        raise ValueError("hypotheses must be a non-empty tuple")
+    if not isinstance(family.hypotheses, tuple):
+        raise TypeError("hypotheses must be a tuple")
+    if not family.hypotheses:
+        raise ValueError("hypotheses must be non-empty")
     if declared != len(family.hypotheses):
         raise ValueError("declared_total_hypotheses must equal the complete supplied family size")
 
