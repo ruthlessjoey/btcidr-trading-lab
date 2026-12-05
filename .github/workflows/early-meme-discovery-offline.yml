@@ -18,6 +18,7 @@ on:
       - "tests/test_strategy_hypotheses.py"
       - "tests/test_research_binding.py"
       - "tests/test_research_parameter_bytes.py"
+      - "tests/test_research_parameter_bytes.py"
       - ".github/workflows/early-meme-discovery-offline.yml"
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
