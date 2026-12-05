@@ -12,8 +12,8 @@ The binding:
 - Revalidates the complete hypothesis family and recomputes its canonical family digest.
 - Requires the evaluation's family digest and tested-hypothesis count to equal that complete registry result.
 - Requires the evaluation hypothesis digest to identify exactly one registered family member.
-- Requires strategy ID, frozen parameter digest, and source-rights evidence reference to match that member.
-- Returns the registered cost-model, risk-policy, and test-plan identifiers alongside the binding result.
+- Requires strategy ID, frozen parameter digest, source-rights evidence reference, cost-model ID, risk-policy ID, and test-plan ID to match that member.
+- The walk-forward evaluator now requires and validates those three execution-context identifiers; the binding rejects any mismatch rather than merely echoing registry values.
 
 The binding is deterministic and offline. It does not run the walk-forward evaluator; callers must separately pass the same evidence through the evaluator and preserve the returned binding with the result.
 
@@ -23,7 +23,7 @@ The binding is deterministic and offline. It does not run the walk-forward evalu
 - Matching a source-rights evidence ID does not verify the underlying licence, rights, retention permission, or data provenance.
 - Dataset SHA-256 is still a caller-supplied reference; this module does not open or hash dataset bytes.
 - The registry cannot prove that all attempted variants were declared or that the statistical p-value is valid.
-- Cost-model, risk-policy, and test-plan identifiers are returned for audit linkage, not executed or independently verified here.
+- The evaluator validates identifier syntax and binds declared IDs, but it does not execute or independently verify the actual cost-model, risk-policy, or test-plan implementation. The caller must still prove that the referenced implementations match the declarations.
 - This does not authorize PAPER or LIVE activity. All authority flags remain absent/false in the upstream evaluator.
 
 ## Required follow-up
