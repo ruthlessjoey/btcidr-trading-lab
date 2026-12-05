@@ -17,7 +17,7 @@ from .strategy_hypotheses import (
 )
 
 MAX_PARAMETER_BYTES = 64 * 1024
-_SHA256_RE = re.compile(r"[0-9a-f]{64}\\Z")
+_SHA256_RE = re.compile(r"[0-9a-f]{64}")
 
 
 @dataclass(frozen=True)
