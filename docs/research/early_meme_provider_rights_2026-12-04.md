@@ -1,0 +1,68 @@
+# Early Solana meme discovery — public-source rights assessment
+
+Date: 4 December 2026
+Scope: public documentation review only. No provider API requests, dataset downloads, account creation, keys, or paid services were used.
+
+## Decision
+
+**No reviewed source is admitted by this assessment for durable point-in-time research storage or redistribution.** Existing public-feed use in the production PAPER workflow is a separate, previously configured operational path; this document does not expand its retention rights or approve new persistent collection.
+
+## DEX Screener
+
+The published API Terms grant a limited, revocable licence and prohibit using the API Services to construct, enhance, or market a product or service whose primary purpose directly competes with DEX Screener. The same terms state that commercial and non-commercial use are possible subject to the restrictions, prohibit resale or redistribution of API Services, and state that users do not acquire ownership of the API data.
+
+Source: https://docs.dexscreener.com/api/api-terms-and-conditions
+
+**Assessment:** the free API is a possible source for narrowly scoped, current, read-only discovery, but the terms do not grant ownership of the underlying data. Whether TMM's proposed scanner/analytics use is within the non-competing permitted scope, and whether durable raw/derived research retention is permitted for this use, should be clarified before storing a point-in-time research dataset. Until then, do not persist DEX Screener responses, create a historical archive from them, or redistribute source-derived records.
+
+## GeckoTerminal / CoinGecko API terms
+
+GeckoTerminal's website terms incorporate its API Terms of Service. The linked CoinGecko API Terms state that permitted use depends on the selected plan, prohibit excessive or abusive requests, require prominent “Powered by CoinGecko” attribution, discourage caching/storage, and place specific conditions on any caching. They also restrict copying, storing, or deriving from API data except where expressly permitted. The terms provide for deletion of stored data on termination.
+
+Sources:
+- https://www.geckoterminal.com/terms-conditions
+- https://www.coingecko.com/en/api_terms
+
+**Assessment:** a free endpoint is not a durable research-data licence. The reviewed terms do not support admitting GeckoTerminal output into a long-lived historical backtest corpus or redistributing derived candidate intelligence without a clearly applicable permission. Keep it out of the new persistent discovery dataset unless written permission or an applicable plan expressly covers that use.
+
+## Solana public RPC
+
+Solana's official documentation publishes per-IP rate limits for public mainnet RPC and explicitly says public endpoints are not intended for production applications; it recommends dedicated/private RPC infrastructure for production.
+
+Source: https://solana.com/developers/docs/references/clusters
+
+**Assessment:** public RPC may support low-volume development and spot checks, but it is not a production-grade discovery/holder-data service and does not solve the full holder concentration, LP, and executable-exit evidence requirements. The public largest-token-accounts method limitation documented in the prior project assessment remains relevant; do not infer holder concentration from unavailable fields.
+
+## Identity and trust-verification requirements
+
+The offline contract now validates `token_mint`, `base_mint`, `pool_address`, and `quote_mint` as Solana public keys: each must use the base58 alphabet and decode to exactly 32 bytes. This is syntax/length validation only; it does not prove that an address exists, is a mint, belongs to the stated pool, or is controlled by the named provider.
+
+The offline contract now computes `canonical_evidence_sha256` over every normalized snapshot field and requires the injected trust decision to return the exact matching `attested_evidence_sha256`. A digest mismatch blocks the candidate, so a trust result cannot be reused after changing the market identity, metrics, raw-response hash, parser version or timestamps. This is binding, not authentication: the digest alone is not a signature and does not establish trust.
+
+Before any provider evidence is admitted, the future trusted verifier must cryptographically verify a signature over that digest using an independently pinned provider key, and separately validate the source-rights/retention evidence. It must reject replayed, expired, mismatched, unsigned, revoked, or unverifiable evidence. A boolean-returning fixture verifier is test-only and is not a production trust anchor.
+
+## Implementation consequences
+
+1. The new discovery contract requires an injected trusted verifier for provider signatures, source rights, and retention permission. A snapshot cannot authenticate itself by setting a boolean.
+2. Raw response SHA-256, parser version, provider-attestation ID, source-rights evidence ID, pool-creation time, first-seen time, provider observation time, and local capture time are required evidence fields.
+3. Unknown market cap stays unknown. Market cap is computed only from independently supplied circulating supply and price; FDV is reported separately and never substituted.
+4. Missing holder, authority, liquidity, spread, price-impact, flow, or exit-capacity evidence cannot pass the research gate.
+5. The module is offline and does not call providers, persist records, or create PAPER orders. A RESEARCH_READY result is a research-schema result only; paper eligibility is permanently false in this module.
+6. A separate source-admission decision and independently verified provider trust anchor are required before any persistent collection or strategy backtest.
+
+## Status
+
+- Current public-source rights for persistent research storage: **NOT ADMITTED**.
+- Production early-launch discovery: **NOT ENABLED**.
+- Real-data strategy validation: **BLOCKED**.
+- Profitability: **NOT ESTABLISHED**.
+- TMM execution: **PAPER-only; LIVE disabled**.
+
+## Additional historical-data lead — Slinky21 Pumpfun v2
+
+A newly surfaced Hugging Face dataset card declares CC BY 4.0 and states that local retention of unmodified files is permitted for research reproducibility, backtesting and auditing. It reports approximately 2.447 billion rows and 363 GB, with an asserted first-party Solana RPC/Geyser ingestion path and an `ingested_at` timestamp. The card also claims commercial and non-commercial local analysis/modeling are permitted.
+
+Source: https://huggingface.co/datasets/Slinky21/Pumpfun_v2_dataset
+
+**Assessment:** this is the strongest newly found rights-declared historical candidate, but it is **not admitted**. The publisher's identity, authority to license the compilation, signing-key authenticity, actual file bytes/hashes, capture-time semantics and completeness have not been independently verified. The full archive is not feasible for the strict $0/iPhone workflow. No data was downloaded. A small, precisely identified free sample may be assessed separately only after its exact size, revision, license scope, schema and integrity manifest are verified. No trust anchor should be added based only on the dataset card.
+

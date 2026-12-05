@@ -22,6 +22,11 @@ on:
         required: false
         default: false
         type: boolean
+      run_live_paper_smoke:
+        description: "Run one public-feed PAPER cycle against PUMP/SOL"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -46,7 +51,7 @@ jobs:
           tests/test_historical_replay_pump.py
           markets/strategies/test_solana_meme_quote_compatibility.py
       - name: Run optional live GeckoTerminal PUMP/SOL 5m replay
-        if: (github.event_name == 'workflow_dispatch' && inputs.run_live_replay) || github.event_name == 'pull_request'
+        if: github.event_name == 'workflow_dispatch' && inputs.run_live_replay
         env:
           TMM_REPLAY_LIVE_GECKO: "1"
           TMM_REPLAY_DB_PATH: /tmp/live_replay.db
@@ -66,11 +71,12 @@ jobs:
           Path("/tmp/pump-only.json").write_text(json.dumps(source))
           PY
       - name: Run live public-feed PUMP PAPER once
+        if: github.event_name == 'workflow_dispatch' && inputs.run_live_paper_smoke
         run: |
           python runner.py --paper-once --config /tmp/pump-only.json \
             --db /tmp/tmm-pump-live-smoke.db --status /tmp/tmm-pump-paper-status.json
       - name: Upload exact PAPER smoke status
-        if: always()
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.run_live_paper_smoke
         uses: actions/upload-artifact@v4
         with:
           name: tmm-pump-paper-smoke-status
