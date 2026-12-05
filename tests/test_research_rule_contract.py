@@ -116,6 +116,14 @@ class TypedRuleContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             compile_rule_plan(rule_set(), invalid, digest)
 
+    def test_unreferenced_parameter_is_rejected(self):
+        payload = json.loads(self.parameters)
+        payload["parameters"]["unused.parameter"] = {"value": 7, "unit": "count"}
+        raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+        digest = hashlib.sha256(raw).hexdigest()
+        with self.assertRaisesRegex(ValueError, "unreferenced"):
+            compile_rule_plan(rule_set(), raw, digest)
+
     def test_boolean_parameter_is_rejected_as_numeric(self):
         invalid = b'{"parameters":{"entry.volume_multiple":{"unit":"ratio","value":true},"exit.stop_distance":{"unit":"fraction","value":0.04}},"schema_version":1}'
         digest = hashlib.sha256(invalid).hexdigest()
