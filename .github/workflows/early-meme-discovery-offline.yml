@@ -7,12 +7,14 @@ on:
       - research/walk-forward-evaluation-20261205
       - research/walk-forward-statistical-controls-20261205
       - research/strategy-hypothesis-registry-20261205
+      - research/hypothesis-evaluation-binding-20261205
     paths:
       - "markets/research/**"
       - "tests/test_early_meme_discovery.py"
       - "tests/test_research_portfolio_allocator.py"
       - "tests/test_research_walk_forward.py"
       - "tests/test_strategy_hypotheses.py"
+      - "tests/test_research_binding.py"
       - ".github/workflows/early-meme-discovery-offline.yml"
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -21,6 +23,7 @@ on:
       - research/early-meme-discovery-snapshot-20261204
       - research/walk-forward-evaluation-20261205
       - research/walk-forward-statistical-controls-20261205
+      - research/strategy-hypothesis-registry-20261205
     paths:
       - "markets/research/**"
       - "tests/test_early_meme_discovery.py"
