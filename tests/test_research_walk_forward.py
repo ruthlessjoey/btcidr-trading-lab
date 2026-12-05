@@ -22,6 +22,8 @@ def policy(**changes):
     result = WalkForwardPolicy(
         min_oos_folds=2,
         min_trades_per_fold=3,
+        min_total_oos_trades=6,
+        familywise_alpha=Decimal("0.05"),
         required_regimes=("trend", "range"),
         min_win_rate=Decimal("0.66"),
         min_net_expectancy_bps=Decimal("5"),
@@ -70,6 +72,10 @@ def evidence(folds=None, **changes):
         parameter_sha256=HASH,
         dataset_sha256=HASH,
         source_rights_evidence_id="rights-record-001",
+        hypothesis_family_sha256="b" * 64,
+        hypotheses_tested=1,
+        unadjusted_p_value=Decimal("0.01"),
+        statistical_test_id="preregistered-test-v1",
         folds=tuple(folds if folds is not None else (
             fold("f1", "trend", 10),
             fold("f2", "range", 20),
@@ -189,6 +195,46 @@ class WalkForwardTests(unittest.TestCase):
                 evidence((fold("same", "trend", 10), fold("same", "range", 20))),
                 policy(),
             )
+
+    def test_total_sample_size_gate_fails_closed(self):
+        result = evaluate_walk_forward(
+            evidence(),
+            policy(min_total_oos_trades=7),
+        )
+        self.assertFalse(result.accepted)
+        self.assertEqual(result.total_oos_trades, 6)
+        self.assertIn("INSUFFICIENT_TOTAL_OOS_TRADES", result.failure_reasons)
+
+    def test_bonferroni_adjustment_accounts_for_all_tested_hypotheses(self):
+        result = evaluate_walk_forward(
+            evidence(hypotheses_tested=10, unadjusted_p_value=Decimal("0.01")),
+            policy(),
+        )
+        self.assertEqual(result.bonferroni_adjusted_p_value, Decimal("0.10"))
+        self.assertFalse(result.accepted)
+        self.assertIn("MULTIPLE_TEST_ADJUSTED_P_VALUE_ABOVE_ALPHA", result.failure_reasons)
+
+    def test_adjusted_p_value_passes_only_below_familywise_alpha(self):
+        result = evaluate_walk_forward(
+            evidence(hypotheses_tested=10, unadjusted_p_value=Decimal("0.004")),
+            policy(),
+        )
+        self.assertEqual(result.bonferroni_adjusted_p_value, Decimal("0.040"))
+        self.assertTrue(result.accepted)
+
+    def test_p_value_and_family_size_are_validated(self):
+        with self.assertRaises(ValueError):
+            evaluate_walk_forward(evidence(unadjusted_p_value=Decimal("1.1")), policy())
+        with self.assertRaises(ValueError):
+            evaluate_walk_forward(evidence(hypotheses_tested=0), policy())
+        with self.assertRaises(ValueError):
+            evaluate_walk_forward(evidence(hypothesis_family_sha256="bad"), policy())
+        with self.assertRaises(ValueError):
+            evaluate_walk_forward(evidence(statistical_test_id=" "), policy())
+
+    def test_invalid_familywise_alpha_is_rejected(self):
+        with self.assertRaises(ValueError):
+            evaluate_walk_forward(evidence(), policy(familywise_alpha=Decimal("1")))
 
     def test_authority_flags_remain_false_even_when_research_gate_passes(self):
         result = evaluate_walk_forward(evidence(), policy())
