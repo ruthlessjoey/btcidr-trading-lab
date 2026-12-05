@@ -336,10 +336,16 @@ def evaluate_walk_forward(
     )
     sign_test = compute_exact_sign_test(net_returns)
     adjusted_p = min(Decimal("1"), sign_test.p_value * evidence.hypotheses_tested)
+    alpha = _decimal(policy.familywise_alpha, "familywise_alpha")
+    alpha_numerator, alpha_denominator = alpha.as_integer_ratio()
+    adjusted_exceeds_alpha = (
+        sign_test.p_value_numerator * evidence.hypotheses_tested * alpha_denominator
+        > alpha_numerator * sign_test.p_value_denominator
+    )
     failures: list[str] = []
     if total_trades < policy.min_total_oos_trades:
         failures.append("INSUFFICIENT_TOTAL_OOS_TRADES")
-    if adjusted_p > _decimal(policy.familywise_alpha, "familywise_alpha"):
+    if adjusted_exceeds_alpha:
         failures.append("MULTIPLE_TEST_ADJUSTED_P_VALUE_ABOVE_ALPHA")
     if len(metrics) < policy.min_oos_folds:
         failures.append("INSUFFICIENT_OOS_FOLDS")
