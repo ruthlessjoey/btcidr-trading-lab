@@ -78,6 +78,7 @@ class ResearchBindingTests(unittest.TestCase):
         self.assertEqual(result.family_id, "volume-family-v1")
         self.assertEqual(result.hypotheses_tested, 1)
         self.assertEqual(result.cost_model_id, item.cost_model_id)
+        self.assertEqual(result.cost_model_sha256, item.cost_model_sha256)
         self.assertEqual(result.risk_policy_id, item.risk_policy_id)
         self.assertFalse(hasattr(result, "paper_eligible"))
         self.assertFalse(hasattr(result, "execution_authorized"))
@@ -105,6 +106,10 @@ class ResearchBindingTests(unittest.TestCase):
     def test_rights_evidence_reference_mismatch_is_rejected(self):
         with self.assertRaises(ValueError):
             bind_walk_forward_evidence(family(), evidence(source_rights_evidence_id="other-rights-record"))
+
+    def test_cost_model_digest_mismatch_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "cost_model_sha256"):
+            bind_walk_forward_evidence(family(), evidence(cost_model_sha256="c" * 64))
 
     def test_cost_model_mismatch_is_rejected(self):
         with self.assertRaises(ValueError):
