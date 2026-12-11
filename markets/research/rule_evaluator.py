@@ -274,3 +274,38 @@ def evaluate_rule_plan(
         invalidation_satisfied=satisfied["invalidation"],
         condition_results=tuple(results),
     )
+
+
+
+def evaluate_compiled_rule_plan(compiled_plan: object, feature_values: Sequence[FeatureValue]) -> RulePlanEvaluation:
+    """Evaluate the CompiledRulePlan contract without importing its compiler module.
+
+    The caller must supply the exact compiled object returned by the upstream
+    rule compiler. The false authorization flags are checked again at this
+    boundary; this function still returns research booleans only.
+    """
+    required_attributes = (
+        "strategy_id",
+        "schema_version",
+        "parameter_sha256",
+        "rule_plan_sha256",
+        "canonical_plan_json",
+        "execution_authorized",
+        "paper_eligible",
+    )
+    if any(not hasattr(compiled_plan, name) for name in required_attributes):
+        raise TypeError("compiled_plan does not implement the CompiledRulePlan contract")
+    version = compiled_plan.schema_version
+    if isinstance(version, bool) or not isinstance(version, int) or version != 1:
+        raise RuleEvaluationError("compiled plan schema_version is unsupported")
+    if compiled_plan.execution_authorized is not False or compiled_plan.paper_eligible is not False:
+        raise RuleEvaluationError("compiled plan must remain research-only and execution-disabled")
+    result = evaluate_rule_plan(
+        compiled_plan.canonical_plan_json,
+        compiled_plan.rule_plan_sha256,
+        compiled_plan.parameter_sha256,
+        feature_values,
+    )
+    if compiled_plan.strategy_id != result.strategy_id:
+        raise RuleEvaluationError("compiled plan strategy_id does not match canonical plan")
+    return result
