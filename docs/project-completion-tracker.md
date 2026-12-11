@@ -1265,7 +1265,7 @@ GitHub was re-fetched after merge and confirms #282–#284 are closed with `merg
 
 ## 11 December 2026 — deterministic research pipeline progress
 
-This addendum records the exact GitHub state checked on 11 December 2026. Default branch remains `main` at `486e31dcf1b2100727e74846811fe410298a986a`. PRs #285–#290 are open and unmerged.
+This addendum records the exact GitHub state checked on 11 December 2026. Default branch remains `main` at `486e31dcf1b2100727e74846811fe410298a986a`. PRs #285–#291 are open and unmerged.
 
 | PR | Exact head | Change | Exact-head verification | Independent review |
 |---|---|---|---|---|
@@ -1275,6 +1275,7 @@ This addendum records the exact GitHub state checked on 11 December 2026. Defaul
 | #288 | `2d64c7af49f59865f5da4ff76173de334bbd1094` | Immutable deterministic OHLCV feature catalog, basis-candle binding and pure rule evaluator/compiled-plan adapter; stacked-PR CI trigger correction | Offline workflow #118: 162/162 tests on Python 3.11 and 162/162 on Python 3.13; PR check run #948 succeeded | Re-review requested after workflow update |
 | #289 | `36fa2143efd2226f62630e79ec8a4de4d60d0364` | Reject missing volume in the Solana meme momentum adapter and pure calculation function | Exact-head safe-component, compatibility and Solana PAPER E2E workflows succeeded | APPROVED on exact head |
 | #290 | `30f8315837869b814c03573863636607d686de35` | Actual typed compiler → catalogued features → rule evaluator integration; compiler validates feature IDs/units | Offline workflow #120: 166/166 tests on Python 3.11 and 166/166 on Python 3.13 | Review requested; pending |
+| #291 | `90e69d1c8aa05ff6c4fcdcfc45ca6c97d81bda85` | Versioned round-trip cost aggregation model bound to walk-forward evaluation | Offline workflow #121: 138/138 tests on Python 3.11 and 138/138 on Python 3.13 | Review requested; pending |
 
 ### What #288 establishes
 
@@ -1296,6 +1297,14 @@ This addendum records the exact GitHub state checked on 11 December 2026. Defaul
 - This proves a deterministic offline code path on synthetic fixtures only. It does not prove market-data provenance, profitability, live signal quality, or execution readiness.
 - PR #290 is intentionally stacked on PR #288 and includes the compiler source from PR #285. After #285 and #288 merge, retarget #290 to `main`, rerun checks and obtain independent review on the final head.
 
+### What #291 establishes
+
+- The `round_trip_costs_v1` identifier now resolves to one canonical, SHA-256-pinned aggregation specification.
+- Walk-forward validation rejects unregistered cost-model IDs and uses the same calculation function for fold metrics and sign-test net returns.
+- Walk-forward results record the model ID and exact model digest.
+- The model only adds four caller-supplied round-trip cost components (fee, spread, slippage and market impact). It does not estimate or independently verify those component values or their provenance. No market-cost assumptions or default rates were invented.
+- Exact-head isolated run #121 passed 138/138 tests on Python 3.11 and 138/138 on Python 3.13.
+
 ### What #289 establishes
 
 - Missing candle volume is no longer silently converted to reported zero.
@@ -1316,6 +1325,7 @@ This addendum records the exact GitHub state checked on 11 December 2026. Defaul
 - PRs #285, #287 and #289: **OPEN; independent review APPROVED on exact current heads; not merged**.
 - PRs #286 and #288: **OPEN; updated heads require refreshed independent review; not merged**.
 - PR #290: **OPEN; exact-head CI passed; independent review pending; stacked on #288**.
+- PR #291: **OPEN; exact-head CI passed; independent review pending**.
 - Research evidence admission: **BLOCKED**.
 - Real-data OOS profitability evidence: **NOT ESTABLISHED**.
 - PAPER execution authorization: **NOT GRANTED**; automatic schedule remains paused.
