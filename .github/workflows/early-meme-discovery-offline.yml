@@ -66,7 +66,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Compile isolated research modules
-        run: python -m py_compile markets/research/early_discovery.py markets/research/portfolio_allocator.py markets/research/walk_forward.py markets/research/strategy_hypotheses.py markets/research/research_binding.py markets/research/parameter_bytes.py markets/research/dataset_integrity.py markets/research/statistical_test.py
+        run: python -m py_compile markets/research/early_discovery.py markets/research/portfolio_allocator.py markets/research/walk_forward.py markets/research/strategy_hypotheses.py markets/research/research_binding.py markets/research/parameter_bytes.py markets/research/dataset_integrity.py markets/research/statistical_test.py markets/research/cost_model.py
       - name: Run isolated offline tests
         run: |
           python -m unittest discover -s tests -p "test_early_meme_discovery.py" -v
