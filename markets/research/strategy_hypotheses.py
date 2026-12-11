@@ -39,7 +39,7 @@ class StrategyHypothesis:
     registered_at_utc: datetime
     evaluation_started_at_utc: datetime
     test_plan_id: str
-    cost_model_sha256: str = COST_MODEL_SHA256
+    cost_model_sha256: str
 
 
 @dataclass(frozen=True)
