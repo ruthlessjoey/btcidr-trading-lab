@@ -108,7 +108,7 @@ def _validated_window(candles: Sequence[Candle], feature_id: str) -> tuple[Candl
     if len(window) > 1:
         intervals = [
             window[index].open_time_s - window[index - 1].open_time_s
-            for index in range(1, len(window), latest)
+            for index in range(1, len(window))
         ]
         if any(delta <= 0 for delta in intervals):
             raise FeatureCalculationError("candle timestamps must be strictly increasing")
