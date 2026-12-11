@@ -7,7 +7,7 @@ Those inputs still require independent market/provider provenance.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, localcontext
 from hashlib import sha256
 import json
 
@@ -21,6 +21,9 @@ class CostModelSpec:
     unit: str
     input_scope: str
     estimation_scope: str
+    decimal_precision: int
+    max_significant_digits: int
+    max_abs_exponent: int
 
 
 @dataclass(frozen=True)
@@ -62,6 +65,9 @@ ROUND_TRIP_COST_MODEL_V1 = CostModelSpec(
     unit="bps",
     input_scope="each component is an explicit total round-trip cost per trade",
     estimation_scope="aggregation only; no component estimation or provenance verification",
+    decimal_precision=256,
+    max_significant_digits=64,
+    max_abs_exponent=64,
 )
 
 
@@ -74,6 +80,9 @@ def _canonical_spec(spec: CostModelSpec) -> str:
         "unit": spec.unit,
         "input_scope": spec.input_scope,
         "estimation_scope": spec.estimation_scope,
+        "decimal_precision": spec.decimal_precision,
+        "max_significant_digits": spec.max_significant_digits,
+        "max_abs_exponent": spec.max_abs_exponent,
     }, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
 
 
@@ -98,6 +107,13 @@ def _decimal(value: object, field: str) -> Decimal:
         raise ValueError(f"{field} must be a finite decimal") from exc
     if not result.is_finite():
         raise ValueError(f"{field} must be a finite decimal")
+    parts = result.as_tuple()
+    if len(parts.digits) > ROUND_TRIP_COST_MODEL_V1.max_significant_digits:
+        raise ValueError(f"{field} exceeds the cost model significant-digit limit")
+    if abs(parts.exponent) > ROUND_TRIP_COST_MODEL_V1.max_abs_exponent:
+        raise ValueError(f"{field} exceeds the cost model exponent limit")
+    if result and abs(result.adjusted()) > ROUND_TRIP_COST_MODEL_V1.max_abs_exponent:
+        raise ValueError(f"{field} exceeds the cost model magnitude limit")
     return result
 
 
@@ -116,8 +132,10 @@ def calculate_trade_costs(
     impact = _decimal(market_impact_cost_bps, "market_impact_cost_bps")
     if min(fee, spread, slippage, impact) < 0:
         raise ValueError("trading cost inputs must be nonnegative")
-    total = fee + spread + slippage + impact
-    net = gross - total
+    with localcontext() as context:
+        context.prec = ROUND_TRIP_COST_MODEL_V1.decimal_precision
+        total = fee + spread + slippage + impact
+        net = gross - total
     if net <= Decimal("-10000"):
         raise ValueError("net trade return must be greater than -10000 bps")
     return CostModelResult(
