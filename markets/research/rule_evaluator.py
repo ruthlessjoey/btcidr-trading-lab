@@ -13,7 +13,7 @@ import json
 import re
 from typing import Sequence
 
-from .feature_calculations import FEATURE_CATALOG, FeatureValue
+from .feature_calculations import FEATURE_CATALOG, FeatureValue, calculate_features
 from .portfolio_allocator import SUPPORTED_STRATEGIES
 
 _SHA256_RE = re.compile(r"[0-9a-f]{64}\Z")
@@ -310,3 +310,40 @@ def evaluate_compiled_rule_plan(compiled_plan: object, feature_values: Sequence[
     if compiled_plan.strategy_id != result.strategy_id:
         raise RuleEvaluationError("compiled plan strategy_id does not match canonical plan")
     return result
+
+
+
+def evaluate_compiled_rule_plan_from_candles(compiled_plan: object, candles: Sequence[object]) -> RulePlanEvaluation:
+    """Calculate the plan's exact feature set from validated candles, then evaluate it.
+
+    This is an offline research orchestration helper. It accepts no provider,
+    account, order, or execution interfaces and returns only the existing
+    research-only rule evaluation result.
+    """
+    required_attributes = (
+        "strategy_id",
+        "schema_version",
+        "parameter_sha256",
+        "rule_plan_sha256",
+        "canonical_plan_json",
+        "execution_authorized",
+        "paper_eligible",
+    )
+    if any(not hasattr(compiled_plan, name) for name in required_attributes):
+        raise TypeError("compiled_plan does not implement the CompiledRulePlan contract")
+    version = compiled_plan.schema_version
+    if isinstance(version, bool) or not isinstance(version, int) or version != 1:
+        raise RuleEvaluationError("compiled plan schema_version is unsupported")
+    if compiled_plan.execution_authorized is not False or compiled_plan.paper_eligible is not False:
+        raise RuleEvaluationError("compiled plan must remain research-only and execution-disabled")
+
+    plan, _, _ = _validate_plan(
+        compiled_plan.canonical_plan_json,
+        compiled_plan.rule_plan_sha256,
+        compiled_plan.parameter_sha256,
+    )
+    if compiled_plan.strategy_id != plan["strategy_id"]:
+        raise RuleEvaluationError("compiled plan strategy_id does not match canonical plan")
+    _, required_features = _validate_conditions(plan)
+    feature_values = calculate_features(candles, tuple(sorted(required_features)))
+    return evaluate_compiled_rule_plan(compiled_plan, feature_values)
