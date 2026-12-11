@@ -7,7 +7,7 @@ import hashlib
 import json
 
 from markets.candles import Candle
-from markets.research.feature_calculations import calculate_feature
+from markets.research.feature_calculations import calculate_features
 from markets.research.rule_contract import (
     RuleCondition, RuleGroup, StrategyRuleSet, compile_rule_plan,
 )
@@ -270,11 +270,11 @@ class CompilerFeatureEvaluatorIntegrationTests(unittest.TestCase):
             Candle(300, 100, 101, 99, 100, 10),
             Candle(600, 100, 103, 100, 102, 12),
         ]
-        values = [
-            calculate_feature(candles, "close_return_bps_1"),
-            calculate_feature(candles, "candle_body_bps_1"),
-            calculate_feature(candles, "close_location_bps_1"),
-        ]
+        values = calculate_features(candles, (
+            "close_return_bps_1",
+            "candle_body_bps_1",
+            "close_location_bps_1",
+        ))
         return candles, values
 
     def test_actual_compiler_output_flows_through_features_and_evaluator(self):
