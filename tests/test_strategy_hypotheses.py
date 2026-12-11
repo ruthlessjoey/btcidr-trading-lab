@@ -4,6 +4,7 @@ import unittest
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
+from markets.research.cost_model import COST_MODEL_SHA256
 from markets.research.strategy_hypotheses import (
     HypothesisFamily,
     StrategyHypothesis,
@@ -30,6 +31,7 @@ def hypothesis(hypothesis_id="volume-a", **changes):
         invalidation_conditions=("liquidity floor breached", "mint authority risk changes"),
         parameter_sha256=HASH,
         cost_model_id="round_trip_costs_v1",
+        cost_model_sha256=COST_MODEL_SHA256,
         risk_policy_id="paper_risk_v1",
         source_rights_evidence_id="rights-record-001",
         registered_at_utc=REGISTERED,
@@ -52,6 +54,13 @@ def family(items=None, **changes):
 
 
 class StrategyHypothesisTests(unittest.TestCase):
+    def test_hypothesis_is_bound_to_registered_cost_model_digest(self):
+        item = hypothesis()
+        self.assertEqual(item.cost_model_sha256, COST_MODEL_SHA256)
+        changed = replace(item, cost_model_sha256="b" * 64)
+        with self.assertRaisesRegex(ValueError, "cost model identity and digest"):
+            validate_hypothesis_family(family((changed,)))
+
     def test_complete_family_returns_stable_digest(self):
         first = validate_hypothesis_family(family())
         second = validate_hypothesis_family(family())

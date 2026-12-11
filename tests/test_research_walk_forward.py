@@ -3,7 +3,9 @@ from __future__ import annotations
 import unittest
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal
+from decimal import Decimal, localcontext
+
+from markets.research.cost_model import COST_MODEL_SHA256, calculate_trade_costs
 
 from markets.research.walk_forward import (
     TradeRecord,
@@ -77,6 +79,7 @@ def evidence(folds=None, **changes):
         test_plan_id="walk_forward_plan_v1",
         hypothesis_family_sha256="b" * 64,
         hypotheses_tested=1,
+        cost_model_sha256=COST_MODEL_SHA256,
         folds=tuple(folds if folds is not None else (
             fold("f1", "trend", 10),
             fold("f2", "range", 20),
@@ -91,6 +94,40 @@ class WalkForwardTests(unittest.TestCase):
         self.assertEqual(result.fold_metrics[0].average_cost_bps, Decimal("15"))
         self.assertEqual(result.fold_metrics[0].net_expectancy_bps, Decimal("35"))
         self.assertTrue(result.accepted)
+        self.assertEqual(result.cost_model_id, "round_trip_costs_v1")
+        self.assertEqual(result.cost_model_sha256, COST_MODEL_SHA256)
+
+    def test_cost_model_aggregates_explicit_round_trip_components(self):
+        result = calculate_trade_costs("50", "5", "4", "3", "3")
+        self.assertEqual(result.total_cost_bps, Decimal("15"))
+        self.assertEqual(result.net_return_bps, Decimal("35"))
+        self.assertEqual(result.model_id, "round_trip_costs_v1")
+        self.assertEqual(result.model_sha256, COST_MODEL_SHA256)
+
+    def test_cost_model_arithmetic_ignores_caller_decimal_context(self):
+        with localcontext() as context:
+            context.prec = 6
+            result = calculate_trade_costs(
+                "12345678901234567890.1234", "0.0006", "0.0001", "0.0002", "0.0003"
+            )
+        self.assertEqual(result.total_cost_bps, Decimal("0.0012"))
+        self.assertEqual(result.net_return_bps, Decimal("12345678901234567890.1222"))
+
+    def test_cost_model_rejects_negative_nonfinite_and_over_100_percent_costs(self):
+        with self.assertRaisesRegex(ValueError, "nonnegative"):
+            calculate_trade_costs("50", "-1", "0", "0", "0")
+        with self.assertRaisesRegex(ValueError, "finite decimal"):
+            calculate_trade_costs("NaN", "0", "0", "0", "0")
+        with self.assertRaisesRegex(ValueError, "greater than -10000"):
+            calculate_trade_costs("-9990", "10", "0", "0", "0")
+
+    def test_walk_forward_rejects_unregistered_cost_model_id(self):
+        with self.assertRaisesRegex(ValueError, "unsupported cost_model_id"):
+            evaluate_walk_forward(evidence(cost_model_id="unregistered_cost_model_v2"), policy())
+
+    def test_walk_forward_rejects_unregistered_cost_model_digest(self):
+        with self.assertRaisesRegex(ValueError, "cost_model_sha256"):
+            evaluate_walk_forward(evidence(cost_model_sha256="c" * 64), policy())
 
     def test_positive_gross_can_fail_after_realistic_costs(self):
         bad = fold("f1", "trend", 10, tuple(

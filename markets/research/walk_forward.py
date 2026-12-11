@@ -15,6 +15,7 @@ import re
 
 from .portfolio_allocator import SUPPORTED_STRATEGIES
 from .statistical_test import SignTestResult, compute_exact_sign_test
+from .cost_model import COST_MODEL_SHA256, calculate_trade_costs, require_supported_cost_model
 
 
 @dataclass(frozen=True)
@@ -58,6 +59,7 @@ class WalkForwardEvidence:
     test_plan_id: str
     hypothesis_family_sha256: str
     hypotheses_tested: int
+    cost_model_sha256: str
     folds: tuple[WalkForwardFold, ...]
 
 
@@ -105,6 +107,8 @@ class WalkForwardResult:
     sign_test: SignTestResult
     bonferroni_adjusted_p_value: Decimal
     hypotheses_tested: int
+    cost_model_id: str
+    cost_model_sha256: str
     paper_eligible: bool = False
     execution_authorized: bool = False
 
@@ -178,6 +182,10 @@ def _validate_evidence(evidence: WalkForwardEvidence) -> None:
     if not isinstance(evidence.source_rights_evidence_id, str) or not evidence.source_rights_evidence_id.strip():
         raise ValueError("source_rights_evidence_id is required")
     _identifier(evidence.cost_model_id, "cost_model_id")
+    require_supported_cost_model(evidence.cost_model_id)
+    _sha256(evidence.cost_model_sha256, "cost_model_sha256")
+    if evidence.cost_model_sha256 != COST_MODEL_SHA256:
+        raise ValueError("cost_model_sha256 does not match the registered cost model")
     _identifier(evidence.risk_policy_id, "risk_policy_id")
     _identifier(evidence.test_plan_id, "test_plan_id")
     _sha256(evidence.hypothesis_family_sha256, "hypothesis_family_sha256")
@@ -230,17 +238,16 @@ def _fold_metrics(fold: WalkForwardFold, policy: WalkForwardPolicy) -> FoldMetri
         if previous_exit is not None and entry < previous_exit:
             raise ValueError("trades must be chronological and non-overlapping within a fold")
         previous_exit = exit_
-        gross = _decimal(trade.gross_return_bps, "gross_return_bps")
-        fee = _decimal(trade.fee_cost_bps, "fee_cost_bps")
-        spread = _decimal(trade.spread_cost_bps, "spread_cost_bps")
-        slippage = _decimal(trade.slippage_cost_bps, "slippage_cost_bps")
-        impact = _decimal(trade.market_impact_cost_bps, "market_impact_cost_bps")
-        if min(fee, spread, slippage, impact) < 0:
-            raise ValueError("trading cost inputs must be nonnegative")
-        total_cost = fee + spread + slippage + impact
-        net = gross - total_cost
-        if net <= Decimal("-10000"):
-            raise ValueError("net trade return must be greater than -10000 bps")
+        cost_result = calculate_trade_costs(
+            trade.gross_return_bps,
+            trade.fee_cost_bps,
+            trade.spread_cost_bps,
+            trade.slippage_cost_bps,
+            trade.market_impact_cost_bps,
+        )
+        gross = cost_result.gross_return_bps
+        total_cost = cost_result.total_cost_bps
+        net = cost_result.net_return_bps
         gross_returns.append(gross)
         costs.append(total_cost)
         net_returns.append(net)
@@ -326,11 +333,13 @@ def evaluate_walk_forward(
     observed = tuple(sorted({item.regime for item in metrics}))
     total_trades = sum(item.trade_count for item in metrics)
     net_returns = tuple(
-        _decimal(trade.gross_return_bps, "gross_return_bps")
-        - _decimal(trade.fee_cost_bps, "fee_cost_bps")
-        - _decimal(trade.spread_cost_bps, "spread_cost_bps")
-        - _decimal(trade.slippage_cost_bps, "slippage_cost_bps")
-        - _decimal(trade.market_impact_cost_bps, "market_impact_cost_bps")
+        calculate_trade_costs(
+            trade.gross_return_bps,
+            trade.fee_cost_bps,
+            trade.spread_cost_bps,
+            trade.slippage_cost_bps,
+            trade.market_impact_cost_bps,
+        ).net_return_bps
         for fold in evidence.folds
         for trade in fold.trades
     )
@@ -365,6 +374,8 @@ def evaluate_walk_forward(
         sign_test=sign_test,
         bonferroni_adjusted_p_value=adjusted_p,
         hypotheses_tested=evidence.hypotheses_tested,
+        cost_model_id=evidence.cost_model_id,
+        cost_model_sha256=COST_MODEL_SHA256,
         paper_eligible=False,
         execution_authorized=False,
     )

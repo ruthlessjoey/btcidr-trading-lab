@@ -13,6 +13,7 @@ import json
 import re
 
 from .portfolio_allocator import SUPPORTED_STRATEGIES
+from .cost_model import COST_MODEL_SHA256
 
 
 _HASH_RE = re.compile(r"[0-9a-f]{64}\Z")
@@ -38,6 +39,7 @@ class StrategyHypothesis:
     registered_at_utc: datetime
     evaluation_started_at_utc: datetime
     test_plan_id: str
+    cost_model_sha256: str
 
 
 @dataclass(frozen=True)
@@ -111,6 +113,7 @@ def _hypothesis_payload(item: StrategyHypothesis) -> dict[str, object]:
         "invalidation_conditions": list(item.invalidation_conditions),
         "parameter_sha256": item.parameter_sha256,
         "cost_model_id": item.cost_model_id,
+        "cost_model_sha256": item.cost_model_sha256,
         "risk_policy_id": item.risk_policy_id,
         "source_rights_evidence_id": item.source_rights_evidence_id,
         "registered_at_utc": registered.isoformat(),
@@ -136,6 +139,8 @@ def _validate_hypothesis(item: object) -> dict[str, object]:
     if not isinstance(item.parameter_sha256, str) or _HASH_RE.fullmatch(item.parameter_sha256) is None:
         raise ValueError("parameter_sha256 must be a lowercase SHA-256 digest")
     _identifier(item.cost_model_id, "cost_model_id")
+    if item.cost_model_id != "round_trip_costs_v1" or item.cost_model_sha256 != COST_MODEL_SHA256:
+        raise ValueError("cost model identity and digest must match the registered implementation")
     _identifier(item.risk_policy_id, "risk_policy_id")
     _nonempty(item.source_rights_evidence_id, "source_rights_evidence_id")
     _identifier(item.test_plan_id, "test_plan_id")

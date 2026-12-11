@@ -5,6 +5,7 @@ from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
+from markets.research.cost_model import COST_MODEL_SHA256
 from markets.research.research_binding import bind_walk_forward_evidence
 from markets.research.strategy_hypotheses import (
     HypothesisFamily,
@@ -34,6 +35,7 @@ def hypothesis(**changes):
         invalidation_conditions=("frozen invalidation condition",),
         parameter_sha256=HASH,
         cost_model_id="round_trip_costs_v1",
+        cost_model_sha256=COST_MODEL_SHA256,
         risk_policy_id="paper_risk_v1",
         source_rights_evidence_id="rights-record-001",
         registered_at_utc=REGISTERED,
@@ -61,6 +63,7 @@ def evidence(selected=None, **changes):
         dataset_sha256="b" * 64,
         source_rights_evidence_id=item.source_rights_evidence_id,
         cost_model_id=item.cost_model_id,
+        cost_model_sha256=item.cost_model_sha256,
         risk_policy_id=item.risk_policy_id,
         test_plan_id=item.test_plan_id,
         hypothesis_family_sha256=validate_hypothesis_family(family(item)).family_sha256,
@@ -78,6 +81,7 @@ class ResearchBindingTests(unittest.TestCase):
         self.assertEqual(result.family_id, "volume-family-v1")
         self.assertEqual(result.hypotheses_tested, 1)
         self.assertEqual(result.cost_model_id, item.cost_model_id)
+        self.assertEqual(result.cost_model_sha256, item.cost_model_sha256)
         self.assertEqual(result.risk_policy_id, item.risk_policy_id)
         self.assertFalse(hasattr(result, "paper_eligible"))
         self.assertFalse(hasattr(result, "execution_authorized"))
@@ -105,6 +109,10 @@ class ResearchBindingTests(unittest.TestCase):
     def test_rights_evidence_reference_mismatch_is_rejected(self):
         with self.assertRaises(ValueError):
             bind_walk_forward_evidence(family(), evidence(source_rights_evidence_id="other-rights-record"))
+
+    def test_cost_model_digest_mismatch_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "cost_model_sha256"):
+            bind_walk_forward_evidence(family(), evidence(cost_model_sha256="c" * 64))
 
     def test_cost_model_mismatch_is_rejected(self):
         with self.assertRaises(ValueError):

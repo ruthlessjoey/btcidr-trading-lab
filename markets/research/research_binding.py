@@ -25,6 +25,7 @@ class ResearchEvidenceBinding:
     strategy_id: str
     parameter_sha256: str
     cost_model_id: str
+    cost_model_sha256: str
     risk_policy_id: str
     source_rights_evidence_id: str
     test_plan_id: str
@@ -57,6 +58,7 @@ def bind_walk_forward_evidence(
         ("parameter_sha256", evidence.parameter_sha256, hypothesis.parameter_sha256),
         ("source_rights_evidence_id", evidence.source_rights_evidence_id, hypothesis.source_rights_evidence_id),
         ("cost_model_id", evidence.cost_model_id, hypothesis.cost_model_id),
+        ("cost_model_sha256", evidence.cost_model_sha256, hypothesis.cost_model_sha256),
         ("risk_policy_id", evidence.risk_policy_id, hypothesis.risk_policy_id),
         ("test_plan_id", evidence.test_plan_id, hypothesis.test_plan_id),
     )
@@ -72,6 +74,7 @@ def bind_walk_forward_evidence(
         strategy_id=hypothesis.strategy_id,
         parameter_sha256=hypothesis.parameter_sha256,
         cost_model_id=hypothesis.cost_model_id,
+        cost_model_sha256=hypothesis.cost_model_sha256,
         risk_policy_id=hypothesis.risk_policy_id,
         source_rights_evidence_id=hypothesis.source_rights_evidence_id,
         test_plan_id=hypothesis.test_plan_id,
