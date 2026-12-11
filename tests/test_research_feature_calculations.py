@@ -34,10 +34,8 @@ class FeatureCalculationTests(unittest.TestCase):
             FEATURE_CATALOG["unreviewed_feature"] = FEATURE_CATALOG["close_return_bps_1"]
 
     def test_close_return_uses_latest_two_closes(self):
-        result = calculate_feature(
-            [candle(1, 100, 101, 99, 100), candle(2, 100, 102, 100, 101)],
-            "close_return_bps_1",
-        )
+        rows = [candle(1, 100, 101, 99, 100), candle(2, 100, 102, 100, 101)]
+        result = calculate_feature(rows, "close_return_bps_1")
         self.assertEqual(result.value, Decimal("100"))
         self.assertEqual(result.unit, "bps")
         self.assertEqual(result.observations, 2)
