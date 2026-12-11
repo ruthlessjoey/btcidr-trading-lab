@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation, localcontext
+from hashlib import sha256
 from typing import Sequence
 
 from ..candles import Candle
@@ -27,6 +28,8 @@ class FeatureValue:
     value: Decimal
     unit: str
     observations: int
+    basis_open_time_s: int
+    basis_candle_sha256: str
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -34,6 +37,8 @@ class FeatureValue:
             "value": str(self.value),
             "unit": self.unit,
             "observations": self.observations,
+            "basis_open_time_s": self.basis_open_time_s,
+            "basis_candle_sha256": self.basis_candle_sha256,
         }
 
 
@@ -112,11 +117,15 @@ def _validated_window(candles: Sequence[Candle], feature_id: str) -> tuple[Candl
     return window
 
 
-def _result(feature_id: str, value: Decimal, observations: int) -> FeatureValue:
+def _result(feature_id: str, value: Decimal, observations: int, basis_candle: Candle) -> FeatureValue:
     if not value.is_finite():
         raise FeatureCalculationError("calculated feature must be finite")
     definition = FEATURE_CATALOG[feature_id]
-    return FeatureValue(feature_id, value, definition.unit, observations)
+    basis_digest = sha256(basis_candle.to_json().encode("utf-8")).hexdigest()
+    return FeatureValue(
+        feature_id, value, definition.unit, observations,
+        basis_candle.open_time_s, basis_digest,
+    )
 
 
 def _calculate_feature(candles: Sequence[Candle], feature_id: str) -> FeatureValue:
@@ -127,7 +136,7 @@ def _calculate_feature(candles: Sequence[Candle], feature_id: str) -> FeatureVal
     if feature_id == "close_return_bps_1":
         previous_close = _decimal(window[-2].close, "previous close")
         value = (_decimal(latest.close, "latest close") / previous_close - 1) * 10000
-        return _result(feature_id, value, 2)
+        return _result(feature_id, value, 2, latest)
 
     if feature_id == "sma_gap_bps_20":
         closes = [_decimal(item.close, "close") for item in window]
@@ -183,7 +192,7 @@ def _calculate_feature(candles: Sequence[Candle], feature_id: str) -> FeatureVal
             (_decimal(latest.close, "close") - _decimal(latest.open, "open"))
             / _decimal(latest.open, "open") * 10000
         )
-        return _result(feature_id, value, 1)
+        return _result(feature_id, value, 1, latest)
 
     if feature_id == "close_location_bps_1":
         high = _decimal(latest.high, "high")
