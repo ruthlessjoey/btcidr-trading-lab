@@ -159,7 +159,7 @@ def _calculate_feature(candles: Sequence[Candle], feature_id: str) -> FeatureVal
 
     if feature_id == "atr_bps_14":
         true_ranges = []
-        for index in range(1, len(window), latest):
+        for index in range(1, len(window)):
             current = window[index]
             previous_close = _decimal(window[index - 1].close, "previous close")
             high = _decimal(current.high, "high")
