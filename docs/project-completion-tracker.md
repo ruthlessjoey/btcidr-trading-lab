@@ -1275,7 +1275,7 @@ This addendum records the exact GitHub state checked on 11 December 2026. Defaul
 | #288 | `2d64c7af49f59865f5da4ff76173de334bbd1094` | Immutable deterministic OHLCV feature catalog, basis-candle binding and pure rule evaluator/compiled-plan adapter; stacked-PR CI trigger correction | Offline workflow #118: 162/162 tests on Python 3.11 and 162/162 on Python 3.13; PR check run #948 succeeded | Re-review requested after workflow update |
 | #289 | `36fa2143efd2226f62630e79ec8a4de4d60d0364` | Reject missing volume in the Solana meme momentum adapter and pure calculation function | Exact-head safe-component, compatibility and Solana PAPER E2E workflows succeeded | APPROVED on exact head |
 | #290 | `2be611b0d01547a6415be94a7abecc00646b9000` | Actual typed compiler → deterministic feature-set calculation → rule evaluator; compiler validates feature IDs/units | Offline workflow #132: 166/166 tests on Python 3.11 and 166/166 on Python 3.13 | Review requested; pending |
-| #291 | `26b898e67876d038f833d098ba1069faf9f0fb7a` | Versioned round-trip cost aggregation model; cost-model digest bound into preregistered hypotheses and OOS evidence | Code workflow #130 on code head `175b02967fb80030dce58fb53f438aadab84e901`: 142/142 tests on Python 3.11 and 142/142 on Python 3.13; final commit is documentation-only | Review requested; pending |
+| #291 | `cc3c384cede3226a08d2a838ded1202a1311771a` | Versioned round-trip cost aggregation model; required explicit cost-model digest bound into preregistered hypotheses and OOS evidence | Code workflow #136 on code head `b63ac0e717f60afe6ba0a1098456a165eb49828e`: 142/142 tests on Python 3.11 and 142/142 on Python 3.13; final commit is documentation-only | Review requested; pending |
 | #292 | `7daeb3c16c98937d755f66419eed27b2c085bd74` | Additional free-data rights assessment: Zinteck/MELT, The Glitch List SOL/USDT and Kamat companion data; all remain NOT ADMITTED | Documentation-only | Review requested; pending |
 
 ### What #288 establishes
@@ -1304,7 +1304,7 @@ This addendum records the exact GitHub state checked on 11 December 2026. Defaul
 - Walk-forward validation rejects unregistered cost-model IDs and uses the same calculation function for fold metrics and sign-test net returns.
 - Walk-forward results record the model ID and exact model digest.
 - The model only adds four caller-supplied round-trip cost components (fee, spread, slippage and market impact). It does not estimate or independently verify those component values or their provenance. No market-cost assumptions or default rates were invented.
-- The exact cost-model digest is included in preregistered hypotheses and walk-forward evidence; the binding layer compares both model ID and digest. The canonical spec pins Decimal precision and input bounds, and calculations use a local Decimal context.
+- The exact cost-model digest is a required explicit field in preregistered hypotheses and walk-forward evidence; no implicit default is used. The binding layer compares both model ID and digest. The canonical spec pins Decimal precision and input bounds, and calculations use a local Decimal context.
 - Exact code-head isolated run #130 passed 142/142 tests on Python 3.11 and 142/142 on Python 3.13.
 - Exact-head isolated run #121 passed 138/138 tests on Python 3.11 and 138/138 on Python 3.13.
 
