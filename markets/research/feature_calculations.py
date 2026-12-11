@@ -108,7 +108,7 @@ def _validated_window(candles: Sequence[Candle], feature_id: str) -> tuple[Candl
     if len(window) > 1:
         intervals = [
             window[index].open_time_s - window[index - 1].open_time_s
-            for index in range(1, len(window))
+            for index in range(1, len(window), latest)
         ]
         if any(delta <= 0 for delta in intervals):
             raise FeatureCalculationError("candle timestamps must be strictly increasing")
@@ -202,7 +202,7 @@ def _calculate_feature(candles: Sequence[Candle], feature_id: str) -> FeatureVal
         value = (
             (_decimal(latest.close, "close") - low) / (high - low) * 10000
         )
-        return _result(feature_id, value, 1)
+        return _result(feature_id, value, 1, latest)
 
     raise FeatureCalculationError(f"feature has no calculation implementation: {feature_id}")
 
