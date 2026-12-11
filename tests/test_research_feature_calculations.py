@@ -38,6 +38,8 @@ class FeatureCalculationTests(unittest.TestCase):
         self.assertEqual(result.value, Decimal("100"))
         self.assertEqual(result.unit, "bps")
         self.assertEqual(result.observations, 2)
+        self.assertEqual(result.basis_open_time_s, 120)
+        self.assertEqual(len(result.basis_candle_sha256), 64)
 
     def test_sma_gap_uses_exactly_latest_twenty_closes(self):
         rows = [candle(i, 100, 101, 99, 100) for i in range(1, 21)]
