@@ -1274,7 +1274,7 @@ This addendum records the exact GitHub state checked on 11 December 2026. Defaul
 | #287 | `cdfbb8f638b8e33b066857082bf8c199801a8e86` | SolArchive and compact Solana dataset rights leads; both remain NOT ADMITTED | Documentation-only; no data downloaded or endpoint probed; CodeQL passed | MERGED as `6201afd1368e59bb8492621de35731484cd10963` |
 | #288 | `2d64c7af49f59865f5da4ff76173de334bbd1094` | Immutable deterministic OHLCV feature catalog, basis-candle binding and pure rule evaluator/compiled-plan adapter; stacked-PR CI trigger correction | Offline workflow #118: 162/162 tests on Python 3.11 and 162/162 on Python 3.13; PR check run #948 succeeded | Re-review requested after workflow update |
 | #289 | `36fa2143efd2226f62630e79ec8a4de4d60d0364` | Reject missing volume in the Solana meme momentum adapter and pure calculation function | Exact-head safe-component, compatibility and Solana PAPER E2E workflows and CodeQL succeeded | MERGED as `b57f70ec1f7163ffb9a88ce096732ceeb7115284` |
-| #290 | `2be611b0d01547a6415be94a7abecc00646b9000` | Actual typed compiler → deterministic feature-set calculation → rule evaluator; compiler validates feature IDs/units | Offline workflow #132: 166/166 tests on Python 3.11 and 166/166 on Python 3.13 | Review requested; pending |
+| #290 | `c4cdc3e6f8c2ebf97a8f7e1fc368f4c3a526164e` | Actual typed compiler → one-call candle/feature-set/rule evaluator; compiler validates feature IDs/units | Offline workflow #139: 168/168 tests on Python 3.11 and 168/168 on Python 3.13 | Review requested; pending |
 | #291 | `cc3c384cede3226a08d2a838ded1202a1311771a` | Versioned round-trip cost aggregation model; required explicit cost-model digest bound into preregistered hypotheses and OOS evidence | Code workflow #136 on code head `b63ac0e717f60afe6ba0a1098456a165eb49828e`: 142/142 tests on Python 3.11 and 142/142 on Python 3.13; final commit is documentation-only | Review requested; pending |
 | #292 | `7daeb3c16c98937d755f66419eed27b2c085bd74` | Additional free-data rights assessment: Zinteck/MELT, The Glitch List SOL/USDT and Kamat companion data; all remain NOT ADMITTED | Documentation-only | Review requested; pending |
 
@@ -1292,9 +1292,9 @@ This addendum records the exact GitHub state checked on 11 December 2026. Defaul
 
 - It imports the actual typed compiler implementation from PR #285 and exercises its real `CompiledRulePlan` output, not a structurally similar mock object.
 - The compiler now checks feature IDs and units against the immutable catalog before emitting a plan; unknown IDs and unit mismatches are rejected before evaluation.
-- It calculates catalogued OHLCV features from validated candle fixtures and sends those exact values through the compiled-plan evaluator.
+- It exposes a one-call offline evaluator that verifies the compiled plan, derives the exact required feature IDs, calculates the catalogued OHLCV feature set from validated candles and evaluates those exact values.
 - It verifies the parameter/rule digests and basis-candle identity survive the full path, and rejects a mutated execution-authorization flag.
-- Exact-head isolated run #120 passed 166/166 tests on both supported Python runtimes.
+- Exact-head isolated run #139 passed 168/168 tests on both supported Python runtimes.
 - This proves a deterministic offline code path on synthetic fixtures only. It does not prove market-data provenance, profitability, live signal quality, or execution readiness.
 - PR #290 is intentionally stacked on PR #288 and includes the compiler source from PR #285. After #285 and #288 merge, retarget #290 to `main`, rerun checks and obtain independent review on the final head.
 
