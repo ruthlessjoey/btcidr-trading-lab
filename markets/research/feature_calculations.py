@@ -142,7 +142,7 @@ def _calculate_feature(candles: Sequence[Candle], feature_id: str) -> FeatureVal
         closes = [_decimal(item.close, "close") for item in window]
         mean_close = sum(closes, Decimal("0")) / Decimal(len(closes))
         value = (closes[-1] / mean_close - 1) * 10000
-        return _result(feature_id, value, len(window))
+        return _result(feature_id, value, len(window), latest)
 
     if feature_id == "volume_ratio_bps_20":
         volumes = [item.volume for item in window]
@@ -155,11 +155,11 @@ def _calculate_feature(candles: Sequence[Candle], feature_id: str) -> FeatureVal
         ) / Decimal(20)
         if baseline <= 0:
             raise FeatureCalculationError("volume baseline must be positive")
-        return _result(feature_id, latest_volume / baseline * 10000, len(window))
+        return _result(feature_id, latest_volume / baseline * 10000, len(window), latest)
 
     if feature_id == "atr_bps_14":
         true_ranges = []
-        for index in range(1, len(window)):
+        for index in range(1, len(window), latest):
             current = window[index]
             previous_close = _decimal(window[index - 1].close, "previous close")
             high = _decimal(current.high, "high")
@@ -171,7 +171,7 @@ def _calculate_feature(candles: Sequence[Candle], feature_id: str) -> FeatureVal
             ))
         atr = sum(true_ranges, Decimal("0")) / Decimal(14)
         value = atr / _decimal(latest.close, "latest close") * 10000
-        return _result(feature_id, value, len(window))
+        return _result(feature_id, value, len(window), latest)
 
     if feature_id == "realized_volatility_bps_20":
         closes = [_decimal(item.close, "close") for item in window]
@@ -185,7 +185,7 @@ def _calculate_feature(candles: Sequence[Candle], feature_id: str) -> FeatureVal
                 Decimal("0"),
             ) / Decimal(20)
             value = variance.sqrt() * Decimal(10000)
-        return _result(feature_id, value, len(window))
+        return _result(feature_id, value, len(window), latest)
 
     if feature_id == "candle_body_bps_1":
         value = (
