@@ -1270,30 +1270,31 @@ This addendum records the exact GitHub state checked on 11 December 2026. Defaul
 | PR | Exact head | Change | Exact-head verification | Independent review |
 |---|---|---|---|---|
 | #285 | `be783186b38a2c3cf743ab9b7b520c38b9cba1af` | Typed declarative entry/exit/invalidation rules bound to frozen parameter bytes | Offline workflow #94: 144/144 tests on Python 3.11 and 144/144 on Python 3.13 | APPROVED on exact head |
-| #286 | Updated by this reconciliation | Tracker reconciliation | Documentation-only | Previous approval will need refresh after this tracker update |
+| #286 | `abfbf094f4f7ff4348da33f4acf58e8da94d84e6` | Tracker reconciliation | Documentation-only | Re-review requested after tracker update |
 | #287 | `cdfbb8f638b8e33b066857082bf8c199801a8e86` | SolArchive and compact Solana dataset rights leads; both remain NOT ADMITTED | Documentation-only; no data downloaded or endpoint probed | APPROVED on exact head |
-| #288 | `96b382304f0431bfc28e9ac559bace1e1de9931f` | Immutable deterministic OHLCV feature catalog, basis-candle binding and pure rule evaluator/compiled-plan adapter | Offline workflow #113: 162/162 tests on Python 3.11 and 162/162 on Python 3.13; CodeQL run #941 succeeded | APPROVED on exact head |
+| #288 | `2d64c7af49f59865f5da4ff76173de334bbd1094` | Immutable deterministic OHLCV feature catalog, basis-candle binding and pure rule evaluator/compiled-plan adapter; stacked-PR CI trigger correction | Offline workflow #118: 162/162 tests on Python 3.11 and 162/162 on Python 3.13; PR check run #948 succeeded | Re-review requested after workflow update |
 | #289 | `36fa2143efd2226f62630e79ec8a4de4d60d0364` | Reject missing volume in the Solana meme momentum adapter and pure calculation function | Exact-head safe-component, compatibility and Solana PAPER E2E workflows succeeded | APPROVED on exact head |
-| #290 | `049c63e2cc541c4e7d7f14508269e3df4f84edb8` | Stacked integration test of actual typed compiler → calculated features → rule evaluator | Offline workflow #114: 164/164 tests on Python 3.11 and 164/164 on Python 3.13 | Requested; pending |
+| #290 | `30f8315837869b814c03573863636607d686de35` | Actual typed compiler → catalogued features → rule evaluator integration; compiler validates feature IDs/units | Offline workflow #120: 166/166 tests on Python 3.11 and 166/166 on Python 3.13 | Review requested; pending |
 
 ### What #288 establishes
 
 - Seven fixed feature IDs with explicit units, lookback lengths and documented semantics: one-period close return, 20-candle SMA gap, 20-period volume ratio, 14-period ATR, 20-return realized volatility, candle body and close location.
 - Calculations use Decimal arithmetic in a fixed 40-digit local context; the feature catalog is immutable.
 - Each calculated feature includes the basis candle open time and canonical-candle SHA-256. The evaluator rejects feature snapshots whose basis candles differ.
-- The evaluator verifies canonical rule-plan and preregistered parameter digests, supported feature IDs/units, operators, exact feature inputs and entry/exit/invalidation group semantics. It returns research-only booleans and condition results, not BUY/SELL decisions.
+- The evaluator verifies canonical rule-plan and preregistered parameter digests, supported feature IDs/units, operators and exact feature inputs. It returns research-only entry/exit/invalidation booleans and condition results, not BUY/SELL decisions.
 - The compiled-plan adapter rechecks schema and false PAPER/LIVE flags.
 - Insufficient history, unsupported features, nonuniform timestamps, missing/zero volume baselines, zero-range close location, duplicate requests, mismatched digests and mixed-basis inputs fail closed.
 - No thresholds, strategy decisions, data admission, PAPER eligibility or execution authority are added.
 
 ### What #290 establishes
 
-- It imports the actual typed compiler implementation from #285, rather than a structurally similar mock object.
-- It calculates three supported OHLCV features from validated candle fixtures and sends those exact values through the compiled plan evaluator.
-- It verifies the compiler's canonical parameter/rule digests and feature basis-candle identity survive the complete path.
-- It verifies a mutated execution-authorization flag is rejected.
+- It imports the actual typed compiler implementation from PR #285 and exercises its real `CompiledRulePlan` output, not a structurally similar mock object.
+- The compiler now checks feature IDs and units against the immutable catalog before emitting a plan; unknown IDs and unit mismatches are rejected before evaluation.
+- It calculates catalogued OHLCV features from validated candle fixtures and sends those exact values through the compiled-plan evaluator.
+- It verifies the parameter/rule digests and basis-candle identity survive the full path, and rejects a mutated execution-authorization flag.
+- Exact-head isolated run #120 passed 166/166 tests on both supported Python runtimes.
 - This proves a deterministic offline code path on synthetic fixtures only. It does not prove market-data provenance, profitability, live signal quality, or execution readiness.
-- PR #290 is intentionally stacked on the PR #288 branch and includes the compiler source from #285. It must be retargeted to `main` and revalidated after #285 and #288 merge.
+- PR #290 is intentionally stacked on PR #288 and includes the compiler source from PR #285. After #285 and #288 merge, retarget #290 to `main`, rerun checks and obtain independent review on the final head.
 
 ### What #289 establishes
 
@@ -1304,16 +1305,16 @@ This addendum records the exact GitHub state checked on 11 December 2026. Defaul
 
 ### Remaining hard blockers and next work
 
-1. Obtain explicit owner authorization before merging PRs #285–#289; reviewer approval alone is not merge authorization. After merge, retarget #290 to `main`, rerun exact-head CI and obtain independent review on its final head.
-2. Extend the compiler itself to validate feature IDs and units against the authoritative feature catalog before emitting a plan; currently unsupported IDs can be compiled but are rejected by the evaluator. Add compiler-to-catalog tests.
-3. Freeze only owner-approved parameter documents and bind exact bytes to the tested feature/rule behavior. No strategy thresholds are inferred or invented.
-4. Verify cost-model implementation semantics and execution-cost assumptions against registered cost-model IDs.
-5. Continue point-in-time data-rights/provenance research without probes, downloads, account creation, payments or credential use. No dataset is admitted until durable rights, capture provenance, complete coverage and retention permission are independently evidenced.
-6. Only after all prior gates pass, conduct real-data, cost-adjusted chronological OOS validation. Keep all outputs research-only and PAPER-ineligible pending separate security/integration review.
+1. Obtain explicit owner authorization before merging PRs #285–#289; reviewer approval alone is not merge authorization. After merge, retarget #290 to `main`, rerun exact-head CI and obtain independent approval on its final head.
+2. Bind frozen parameter documents to the exact compiler/catalog behavior; thresholds remain unset until owner-approved.
+3. Verify cost-model implementation semantics and execution-cost assumptions against registered cost-model IDs.
+4. Continue point-in-time data-rights/provenance research without probes, downloads, account creation, payments or credential use. No dataset is admitted until durable rights, capture provenance, complete coverage and retention permission are independently evidenced.
+5. Only after all prior gates pass, conduct real-data, cost-adjusted chronological OOS validation. Keep all outputs research-only and PAPER-ineligible pending separate security/integration review.
 
 ### Current operating status
 
-- PRs #285–#289: **OPEN; independent review APPROVED on exact current heads; not merged**.
+- PRs #285, #287 and #289: **OPEN; independent review APPROVED on exact current heads; not merged**.
+- PRs #286 and #288: **OPEN; updated heads require refreshed independent review; not merged**.
 - PR #290: **OPEN; exact-head CI passed; independent review pending; stacked on #288**.
 - Research evidence admission: **BLOCKED**.
 - Real-data OOS profitability evidence: **NOT ESTABLISHED**.
