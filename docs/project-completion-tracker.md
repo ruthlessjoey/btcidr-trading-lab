@@ -1261,3 +1261,53 @@ GitHub was re-fetched after merge and confirms #282–#284 are closed with `merg
 3. Verify cost-model implementation semantics and actual execution-cost assumptions against registered cost-model IDs.
 4. Continue point-in-time data-rights/provenance research without probes, downloads, account creation, payments or credential use.
 5. Only after the preceding gates pass, conduct real-data, cost-adjusted chronological OOS validation. Keep all outputs research-only and PAPER-ineligible pending a separate security and integration review.
+
+
+## 11 December 2026 — deterministic feature and missing-volume safeguards
+
+This addendum records the current GitHub state checked on 11 December 2026. The default branch remains \`main\` at \`486e31dcf1b2100727e74846811fe410298a986a\`. None of the PRs below has been merged.
+
+| PR | Exact head | Change | Exact-head verification | Independent review |
+|---|---|---|---|---|
+| #285 | \`be783186b38a2c3cf743ab9b7b520c38b9cba1af\` | Typed declarative entry/exit/invalidation rules bound to frozen parameter bytes | Dedicated offline workflow #94: 144/144 tests on Python 3.11 and 144/144 on Python 3.13 | Requested; no review submitted |
+| #286 | Updated by this documentation addendum | Tracker reconciliation | Documentation-only | Requested; pending on updated head |
+| #287 | \`cdfbb8f638b8e33b066857082bf8c199801a8e86\` | SolArchive and compact Solana dataset rights leads; both remain NOT ADMITTED | PR workflow #912 succeeded | Requested; no review submitted |
+| #288 | \`eb9ed52caa78f93b0f1c5100e005261f302770e9\` | Deterministic offline OHLCV feature catalog and calculations | Exact-head isolated workflow run \`48724630183\`: 148/148 tests on Python 3.11 and 148/148 on Python 3.13 | Requested; no review submitted |
+| #289 | \`36fa2143efd2226f62630e79ec8a4de4d60d0364\` | Reject missing volume in the Solana meme momentum adapter and pure calculation function | Exact-head safe-component workflow run \`48724822120\`: 3/3 component tests and 5/5 strategy compatibility tests | Requested; no review submitted |
+
+### What #288 establishes
+
+- Seven fixed feature IDs with explicit units, lookback lengths and documented semantics: one-period close return, 20-candle SMA gap, 20-period volume ratio, 14-period ATR, 20-return realized volatility, candle body and close location.
+- Calculations use Decimal arithmetic in a fixed 40-digit local context.
+- Insufficient history, unsupported features, nonuniform timestamps, missing/zero volume baselines, zero-range close location and duplicate requests fail closed.
+- No thresholds, BUY/SELL signals, strategy decisions, data admission, PAPER eligibility or execution authority are added.
+- Feature IDs are not yet bound into the typed rule compiler. That integration remains a next engineering task.
+
+### What #289 establishes
+
+- Missing candle volume is no longer silently converted to a reported zero.
+- Both the strategy adapter and pure momentum function reject missing volume explicitly.
+- Reported zero volume remains distinct from missing volume.
+- This is an input-integrity safeguard, not a profitability or strategy-performance result.
+
+### Remaining hard blockers and next work
+
+1. #285–#289 remain open and unmerged pending independent review and exact-head CI/acceptance.
+2. Integrate the authoritative feature catalog into the typed rule contract so unsupported feature IDs and unit mismatches are rejected before evaluation.
+3. Implement a deterministic, side-effect-free rule evaluator that consumes calculated feature values and produces research-only entry/exit/invalidation outcomes. It must not create orders or grant PAPER/LIVE authority.
+4. Freeze only owner-approved parameter documents and bind their exact bytes to strategy behavior. Do not infer or invent thresholds.
+5. No point-in-time dataset has been admitted with independently verified provenance, complete coverage and durable rights. No real-data OOS profitability evidence exists.
+6. Cost-model implementation semantics remain unverified against registered cost-model IDs.
+7. Keep all outputs research-only; PAPER execution authorization remains NOT GRANTED and LIVE remains disabled.
+
+### Current operating status
+
+- Main branch: \`486e31dcf1b2100727e74846811fe410298a986a\`.
+- Research feature calculation: implemented on PR #288; exact-head isolated tests passed; not merged.
+- Missing-volume guard: implemented on PR #289; exact-head safe-component tests passed; not merged.
+- Dataset admission: BLOCKED.
+- Real-data OOS profitability: NOT ESTABLISHED.
+- PAPER execution authorization: NOT GRANTED.
+- LIVE: DISABLED.
+- Protected paths and Workstream B artifacts: remain excluded.
+- Overall project completion: UNRATED.
