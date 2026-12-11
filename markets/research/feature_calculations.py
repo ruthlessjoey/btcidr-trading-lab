@@ -4,6 +4,7 @@ This module defines calculation semantics only. It does not choose thresholds,
 generate orders, fetch market data, infer missing candles, or authorize PAPER/LIVE.
 Inputs must already be normalized and validated by markets.candles.Candle.
 The feature catalog is immutable so feature identity and units cannot drift at runtime.
+Every result hashes the canonical basis candle so separate features can be snapshot-aligned.
 """
 from __future__ import annotations
 
