@@ -41,8 +41,10 @@ on:
       - research/frozen-parameter-byte-verifier-20261205
       - research/dataset-byte-integrity-contract-20261205
       - research/computed-sign-test-20261205
+      - research/compiler-feature-evaluator-integration-20261211
     paths:
       - "markets/research/**"
+      - "tests/test_research_rule_evaluator.py"
       - "tests/test_early_meme_discovery.py"
       - "tests/test_research_portfolio_allocator.py"
       - "tests/test_research_walk_forward.py"
