@@ -1265,7 +1265,7 @@ GitHub was re-fetched after merge and confirms #282–#284 are closed with `merg
 
 ## 11 December 2026 — deterministic research pipeline progress
 
-This addendum records the exact GitHub state checked on 11 December 2026. Default branch remains `main` at `486e31dcf1b2100727e74846811fe410298a986a`. PRs #285–#291 are open and unmerged.
+This addendum records the exact GitHub state checked on 11 December 2026. Default branch remains `main` at `486e31dcf1b2100727e74846811fe410298a986a`. PRs #285–#292 are open and unmerged.
 
 | PR | Exact head | Change | Exact-head verification | Independent review |
 |---|---|---|---|---|
@@ -1276,6 +1276,7 @@ This addendum records the exact GitHub state checked on 11 December 2026. Defaul
 | #289 | `36fa2143efd2226f62630e79ec8a4de4d60d0364` | Reject missing volume in the Solana meme momentum adapter and pure calculation function | Exact-head safe-component, compatibility and Solana PAPER E2E workflows succeeded | APPROVED on exact head |
 | #290 | `30f8315837869b814c03573863636607d686de35` | Actual typed compiler → catalogued features → rule evaluator integration; compiler validates feature IDs/units | Offline workflow #120: 166/166 tests on Python 3.11 and 166/166 on Python 3.13 | Review requested; pending |
 | #291 | `26b898e67876d038f833d098ba1069faf9f0fb7a` | Versioned round-trip cost aggregation model; cost-model digest bound into preregistered hypotheses and OOS evidence | Code workflow #130 on code head `175b02967fb80030dce58fb53f438aadab84e901`: 142/142 tests on Python 3.11 and 142/142 on Python 3.13; final commit is documentation-only | Review requested; pending |
+| #292 | `7daeb3c16c98937d755f66419eed27b2c085bd74` | Additional free-data rights assessment: Zinteck/MELT, The Glitch List SOL/USDT and Kamat companion data; all remain NOT ADMITTED | Documentation-only | Review requested; pending |
 
 ### What #288 establishes
 
@@ -1307,6 +1308,13 @@ This addendum records the exact GitHub state checked on 11 December 2026. Defaul
 - Exact code-head isolated run #130 passed 142/142 tests on Python 3.11 and 142/142 on Python 3.13.
 - Exact-head isolated run #121 passed 138/138 tests on Python 3.11 and 138/138 on Python 3.13.
 
+### What #292 establishes
+
+- Adds three public dataset leads to the rights assessment without downloading data or probing endpoints.
+- Zinteck/MELT is relevant to Pump.fun launch behavior but declares CC BY-NC 4.0, is approximately 25.5 GB, and has unresolved publisher/upstream provenance; NOT ADMITTED.
+- The Glitch List pack is SOL/USDT context, not memecoin-token history; its `other`/personal research and trading-bot terms need authoritative verification; NOT ADMITTED.
+- Kamat’s CC BY 4.0 companion dataset is a small system-specific paper-trade/rejection benchmark, not general market history or independent profitability evidence; NOT ADMITTED as market data.
+
 ### What #289 establishes
 
 - Missing candle volume is no longer silently converted to reported zero.
@@ -1328,6 +1336,7 @@ This addendum records the exact GitHub state checked on 11 December 2026. Defaul
 - PRs #286 and #288: **OPEN; updated heads require refreshed independent review; not merged**.
 - PR #290: **OPEN; exact-head CI passed; independent review pending; stacked on #288**.
 - PR #291: **OPEN; exact-head code CI passed; final docs-only head awaits independent review**.
+- PR #292: **OPEN; documentation-only rights assessment; independent review pending**.
 - Research evidence admission: **BLOCKED**.
 - Real-data OOS profitability evidence: **NOT ESTABLISHED**.
 - PAPER execution authorization: **NOT GRANTED**; automatic schedule remains paused.
