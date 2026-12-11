@@ -34,3 +34,10 @@ This contract defines reproducible feature calculations over already-normalized 
 This module calculates features only. It does not establish candle completeness, market identity, source rights, point-in-time provenance, listing survival bias, or data admission. Those remain separate gates. It does not bind feature IDs to strategy rules; that integration must validate each rule's feature ID and unit against this catalog. It does not compute entry/exit/invalidation decisions.
 
 All outputs remain research-only. This module adds no PAPER eligibility or execution authority. Profitability remains NOT ESTABLISHED.
+
+
+## Pure typed rule evaluation
+
+The research layer also includes a pure evaluator for canonical, SHA-256-pinned rule-plan JSON. It validates the rule-plan digest, preregistered parameter digest, canonical JSON representation, supported strategy, exact entry/exit/invalidation groups, supported feature IDs, feature units, parameter identifiers and comparison operators. It then compares the supplied FeatureValue objects and returns only three booleans plus condition-level results.
+
+The evaluator does not create BUY/SELL decisions, orders, positions, state or execution authority. It requires feature inputs to match the exact referenced feature set and rejects duplicate, missing, extra, malformed or wrong-unit feature values. The upstream compiler remains responsible for verifying frozen parameter bytes; this evaluator's hash checks do not authenticate who authored the plan or the provenance of market data.
