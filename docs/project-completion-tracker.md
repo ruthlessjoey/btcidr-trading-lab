@@ -1280,6 +1280,7 @@ This addendum records the current GitHub state checked on 11 December 2026. The 
 - Seven fixed feature IDs with explicit units, lookback lengths and documented semantics: one-period close return, 20-candle SMA gap, 20-period volume ratio, 14-period ATR, 20-return realized volatility, candle body and close location.
 - Calculations use Decimal arithmetic in a fixed 40-digit local context.
 - A pure evaluator verifies canonical rule-plan and preregistered parameter digests, supported feature IDs/units, operators, exact feature inputs and entry/exit/invalidation group semantics; it returns booleans only, not BUY/SELL decisions.
+- A CompiledRulePlan adapter rechecks the compiler object schema and false PAPER/LIVE flags before evaluation; contract tests use a structurally equivalent object, not the still-unmerged compiler implementation.
 - Each feature result includes the basis candle open time and canonical-candle SHA-256; the evaluator rejects mixed-basis feature snapshots.
 - Insufficient history, unsupported features, nonuniform timestamps, missing/zero volume baselines, zero-range close location and duplicate requests fail closed.
 - No thresholds, BUY/SELL signals, strategy decisions, data admission, PAPER eligibility or execution authority are added.
