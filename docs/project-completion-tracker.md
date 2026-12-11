@@ -1263,54 +1263,61 @@ GitHub was re-fetched after merge and confirms #282–#284 are closed with `merg
 5. Only after the preceding gates pass, conduct real-data, cost-adjusted chronological OOS validation. Keep all outputs research-only and PAPER-ineligible pending a separate security and integration review.
 
 
-## 11 December 2026 — deterministic feature and missing-volume safeguards
+## 11 December 2026 — deterministic research pipeline progress
 
-This addendum records the current GitHub state checked on 11 December 2026. The default branch remains \`main\` at \`486e31dcf1b2100727e74846811fe410298a986a\`. None of the PRs below has been merged.
+This addendum records the exact GitHub state checked on 11 December 2026. Default branch remains `main` at `486e31dcf1b2100727e74846811fe410298a986a`. PRs #285–#290 are open and unmerged.
 
 | PR | Exact head | Change | Exact-head verification | Independent review |
 |---|---|---|---|---|
-| #285 | \`be783186b38a2c3cf743ab9b7b520c38b9cba1af\` | Typed declarative entry/exit/invalidation rules bound to frozen parameter bytes | Dedicated offline workflow #94: 144/144 tests on Python 3.11 and 144/144 on Python 3.13 | Requested; no review submitted |
-| #286 | Updated by this documentation addendum | Tracker reconciliation | Documentation-only | Requested; pending on updated head |
-| #287 | \`cdfbb8f638b8e33b066857082bf8c199801a8e86\` | SolArchive and compact Solana dataset rights leads; both remain NOT ADMITTED | PR workflow #912 succeeded | Requested; no review submitted |
-| #288 | \`eb9ed52caa78f93b0f1c5100e005261f302770e9\` | Deterministic offline OHLCV feature catalog and calculations | Exact-head isolated workflow run \`48724630183\`: 148/148 tests on Python 3.11 and 148/148 on Python 3.13 | Requested; no review submitted |
-| #289 | \`36fa2143efd2226f62630e79ec8a4de4d60d0364\` | Reject missing volume in the Solana meme momentum adapter and pure calculation function | Exact-head safe-component workflow run \`48724822120\`: 3/3 component tests and 5/5 strategy compatibility tests | Requested; no review submitted |
+| #285 | `be783186b38a2c3cf743ab9b7b520c38b9cba1af` | Typed declarative entry/exit/invalidation rules bound to frozen parameter bytes | Offline workflow #94: 144/144 tests on Python 3.11 and 144/144 on Python 3.13 | APPROVED on exact head |
+| #286 | Updated by this reconciliation | Tracker reconciliation | Documentation-only | Previous approval will need refresh after this tracker update |
+| #287 | `cdfbb8f638b8e33b066857082bf8c199801a8e86` | SolArchive and compact Solana dataset rights leads; both remain NOT ADMITTED | Documentation-only; no data downloaded or endpoint probed | APPROVED on exact head |
+| #288 | `96b382304f0431bfc28e9ac559bace1e1de9931f` | Immutable deterministic OHLCV feature catalog, basis-candle binding and pure rule evaluator/compiled-plan adapter | Offline workflow #113: 162/162 tests on Python 3.11 and 162/162 on Python 3.13; CodeQL run #941 succeeded | APPROVED on exact head |
+| #289 | `36fa2143efd2226f62630e79ec8a4de4d60d0364` | Reject missing volume in the Solana meme momentum adapter and pure calculation function | Exact-head safe-component, compatibility and Solana PAPER E2E workflows succeeded | APPROVED on exact head |
+| #290 | `049c63e2cc541c4e7d7f14508269e3df4f84edb8` | Stacked integration test of actual typed compiler → calculated features → rule evaluator | Offline workflow #114: 164/164 tests on Python 3.11 and 164/164 on Python 3.13 | Requested; pending |
 
 ### What #288 establishes
 
 - Seven fixed feature IDs with explicit units, lookback lengths and documented semantics: one-period close return, 20-candle SMA gap, 20-period volume ratio, 14-period ATR, 20-return realized volatility, candle body and close location.
-- Calculations use Decimal arithmetic in a fixed 40-digit local context.
-- A pure evaluator verifies canonical rule-plan and preregistered parameter digests, supported feature IDs/units, operators, exact feature inputs and entry/exit/invalidation group semantics; it returns booleans only, not BUY/SELL decisions.
-- A CompiledRulePlan adapter rechecks the compiler object schema and false PAPER/LIVE flags before evaluation; contract tests use a structurally equivalent object, not the still-unmerged compiler implementation.
-- Each feature result includes the basis candle open time and canonical-candle SHA-256; the evaluator rejects mixed-basis feature snapshots.
-- Insufficient history, unsupported features, nonuniform timestamps, missing/zero volume baselines, zero-range close location and duplicate requests fail closed.
-- No thresholds, BUY/SELL signals, strategy decisions, data admission, PAPER eligibility or execution authority are added.
-- The evaluator checks feature IDs and units before evaluating a canonical plan, but the separate typed compiler in PR #285 has not yet been integrated with the feature catalog. That integration remains a next engineering task.
+- Calculations use Decimal arithmetic in a fixed 40-digit local context; the feature catalog is immutable.
+- Each calculated feature includes the basis candle open time and canonical-candle SHA-256. The evaluator rejects feature snapshots whose basis candles differ.
+- The evaluator verifies canonical rule-plan and preregistered parameter digests, supported feature IDs/units, operators, exact feature inputs and entry/exit/invalidation group semantics. It returns research-only booleans and condition results, not BUY/SELL decisions.
+- The compiled-plan adapter rechecks schema and false PAPER/LIVE flags.
+- Insufficient history, unsupported features, nonuniform timestamps, missing/zero volume baselines, zero-range close location, duplicate requests, mismatched digests and mixed-basis inputs fail closed.
+- No thresholds, strategy decisions, data admission, PAPER eligibility or execution authority are added.
+
+### What #290 establishes
+
+- It imports the actual typed compiler implementation from #285, rather than a structurally similar mock object.
+- It calculates three supported OHLCV features from validated candle fixtures and sends those exact values through the compiled plan evaluator.
+- It verifies the compiler's canonical parameter/rule digests and feature basis-candle identity survive the complete path.
+- It verifies a mutated execution-authorization flag is rejected.
+- This proves a deterministic offline code path on synthetic fixtures only. It does not prove market-data provenance, profitability, live signal quality, or execution readiness.
+- PR #290 is intentionally stacked on the PR #288 branch and includes the compiler source from #285. It must be retargeted to `main` and revalidated after #285 and #288 merge.
 
 ### What #289 establishes
 
-- Missing candle volume is no longer silently converted to a reported zero.
+- Missing candle volume is no longer silently converted to reported zero.
 - Both the strategy adapter and pure momentum function reject missing volume explicitly.
 - Reported zero volume remains distinct from missing volume.
 - This is an input-integrity safeguard, not a profitability or strategy-performance result.
 
 ### Remaining hard blockers and next work
 
-1. #285–#289 remain open and unmerged pending independent review and exact-head CI/acceptance.
-2. Integrate the authoritative feature catalog into the typed rule contract so unsupported feature IDs and unit mismatches are rejected before evaluation.
-3. Implement a deterministic, side-effect-free rule evaluator that consumes calculated feature values and produces research-only entry/exit/invalidation outcomes. It must not create orders or grant PAPER/LIVE authority.
-4. Freeze only owner-approved parameter documents and bind their exact bytes to strategy behavior. Do not infer or invent thresholds.
-5. No point-in-time dataset has been admitted with independently verified provenance, complete coverage and durable rights. No real-data OOS profitability evidence exists.
-6. Cost-model implementation semantics remain unverified against registered cost-model IDs.
-7. Keep all outputs research-only; PAPER execution authorization remains NOT GRANTED and LIVE remains disabled.
+1. Obtain explicit owner authorization before merging PRs #285–#289; reviewer approval alone is not merge authorization. After merge, retarget #290 to `main`, rerun exact-head CI and obtain independent review on its final head.
+2. Extend the compiler itself to validate feature IDs and units against the authoritative feature catalog before emitting a plan; currently unsupported IDs can be compiled but are rejected by the evaluator. Add compiler-to-catalog tests.
+3. Freeze only owner-approved parameter documents and bind exact bytes to the tested feature/rule behavior. No strategy thresholds are inferred or invented.
+4. Verify cost-model implementation semantics and execution-cost assumptions against registered cost-model IDs.
+5. Continue point-in-time data-rights/provenance research without probes, downloads, account creation, payments or credential use. No dataset is admitted until durable rights, capture provenance, complete coverage and retention permission are independently evidenced.
+6. Only after all prior gates pass, conduct real-data, cost-adjusted chronological OOS validation. Keep all outputs research-only and PAPER-ineligible pending separate security/integration review.
 
 ### Current operating status
 
-- Main branch: \`486e31dcf1b2100727e74846811fe410298a986a\`.
-- Research feature calculation: implemented on PR #288; exact-head isolated tests passed; not merged.
-- Missing-volume guard: implemented on PR #289; exact-head safe-component tests passed; not merged.
-- Dataset admission: BLOCKED.
-- Real-data OOS profitability: NOT ESTABLISHED.
-- PAPER execution authorization: NOT GRANTED.
-- LIVE: DISABLED.
+- PRs #285–#289: **OPEN; independent review APPROVED on exact current heads; not merged**.
+- PR #290: **OPEN; exact-head CI passed; independent review pending; stacked on #288**.
+- Research evidence admission: **BLOCKED**.
+- Real-data OOS profitability evidence: **NOT ESTABLISHED**.
+- PAPER execution authorization: **NOT GRANTED**; automatic schedule remains paused.
+- LIVE: **DISABLED**.
 - Protected paths and Workstream B artifacts: remain excluded.
-- Overall project completion: UNRATED.
+- Overall project completion: **UNRATED**; proposed weights remain unapproved and must not be used to calculate a percentage.
