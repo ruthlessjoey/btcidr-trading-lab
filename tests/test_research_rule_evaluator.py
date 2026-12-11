@@ -48,12 +48,20 @@ def build_plan(groups=None):
     return encoded, hashlib.sha256(encoded.encode("utf-8")).hexdigest(), plan["parameter_sha256"]
 
 
+BASIS_OPEN = 1260
+BASIS_HASH = "c" * 64
+
+
+def fv(feature_id, value, unit, observations, basis_open=BASIS_OPEN, basis_hash=BASIS_HASH):
+    return FeatureValue(feature_id, Decimal(str(value)), unit, observations, basis_open, basis_hash)
+
+
 def features():
     return [
-        FeatureValue("close_return_bps_1", Decimal("100"), "bps", 2),
-        FeatureValue("volume_ratio_bps_20", Decimal("20000"), "ratio_bps", 21),
-        FeatureValue("candle_body_bps_1", Decimal("500"), "bps", 1),
-        FeatureValue("close_location_bps_1", Decimal("7500"), "bps", 1),
+        fv("close_return_bps_1", "100", "bps", 2),
+        fv("volume_ratio_bps_20", "20000", "ratio_bps", 21),
+        fv("candle_body_bps_1", "500", "bps", 1),
+        fv("close_location_bps_1", "7500", "bps", 1),
     ]
 
 
@@ -67,6 +75,8 @@ class RuleEvaluatorTests(unittest.TestCase):
         self.assertFalse(result.paper_eligible)
         self.assertFalse(result.execution_authorized)
         self.assertEqual(len(result.condition_results), 4)
+        self.assertEqual(result.basis_open_time_s, BASIS_OPEN)
+        self.assertEqual(result.basis_candle_sha256, BASIS_HASH)
 
     def test_any_group_succeeds_when_one_condition_matches(self):
         groups = {
@@ -112,9 +122,9 @@ class RuleEvaluatorTests(unittest.TestCase):
                 }
                 encoded, rule_hash, parameter_hash = build_plan(groups)
                 data = [
-                    FeatureValue("close_return_bps_1", Decimal("2"), "bps", 2),
-                    FeatureValue("candle_body_bps_1", Decimal("1"), "bps", 1),
-                    FeatureValue("close_location_bps_1", Decimal("1"), "bps", 1),
+                    fv("close_return_bps_1", "2", "bps", 2),
+                    fv("candle_body_bps_1", "1", "bps", 1),
+                    fv("close_location_bps_1", "1", "bps", 1),
                 ]
                 result = evaluate_rule_plan(encoded, rule_hash, parameter_hash, data)
                 self.assertEqual(result.entry_satisfied, expected)
@@ -171,23 +181,30 @@ class RuleEvaluatorTests(unittest.TestCase):
             evaluate_rule_plan(encoded, rule_hash, parameter_hash, data[:-1])
         with self.assertRaisesRegex(RuleEvaluationError, "extra"):
             evaluate_rule_plan(encoded, rule_hash, parameter_hash, data + [
-                FeatureValue("atr_bps_14", Decimal("100"), "bps", 15)
+                fv("atr_bps_14", "100", "bps", 15)
             ])
         with self.assertRaisesRegex(RuleEvaluationError, "duplicate feature"):
             evaluate_rule_plan(encoded, rule_hash, parameter_hash, data + [data[0]])
         wrong_unit = data.copy()
-        wrong_unit[0] = FeatureValue("close_return_bps_1", Decimal("100"), "ratio_bps", 2)
+        wrong_unit[0] = fv("close_return_bps_1", "100", "ratio_bps", 2)
         with self.assertRaisesRegex(RuleEvaluationError, "unit mismatch"):
             evaluate_rule_plan(encoded, rule_hash, parameter_hash, wrong_unit)
+
+    def test_features_from_different_basis_candles_are_rejected(self):
+        encoded, rule_hash, parameter_hash = build_plan()
+        data = features()
+        data[-1] = fv("close_location_bps_1", "7500", "bps", 1, BASIS_OPEN + 300, "d" * 64)
+        with self.assertRaisesRegex(RuleEvaluationError, "one exact basis candle"):
+            evaluate_rule_plan(encoded, rule_hash, parameter_hash, data)
 
     def test_invalid_observation_count_and_non_decimal_value_are_rejected(self):
         encoded, rule_hash, parameter_hash = build_plan()
         data = features()
-        data[0] = FeatureValue("close_return_bps_1", Decimal("100"), "bps", 1)
+        data[0] = fv("close_return_bps_1", "100", "bps", 1)
         with self.assertRaisesRegex(RuleEvaluationError, "observation count"):
             evaluate_rule_plan(encoded, rule_hash, parameter_hash, data)
         data = features()
-        data[0] = FeatureValue("close_return_bps_1", 100.0, "bps", 2)
+        data[0] = FeatureValue("close_return_bps_1", 100.0, "bps", 2, BASIS_OPEN, BASIS_HASH)
         with self.assertRaisesRegex(RuleEvaluationError, "finite Decimal"):
             evaluate_rule_plan(encoded, rule_hash, parameter_hash, data)
 
