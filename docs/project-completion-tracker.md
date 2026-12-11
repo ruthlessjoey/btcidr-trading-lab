@@ -1275,7 +1275,7 @@ This addendum records the exact GitHub state checked on 11 December 2026. Defaul
 | #288 | `2d64c7af49f59865f5da4ff76173de334bbd1094` | Immutable deterministic OHLCV feature catalog, basis-candle binding and pure rule evaluator/compiled-plan adapter; stacked-PR CI trigger correction | Offline workflow #118: 162/162 tests on Python 3.11 and 162/162 on Python 3.13; PR check run #948 succeeded | Re-review requested after workflow update |
 | #289 | `36fa2143efd2226f62630e79ec8a4de4d60d0364` | Reject missing volume in the Solana meme momentum adapter and pure calculation function | Exact-head safe-component, compatibility and Solana PAPER E2E workflows succeeded | APPROVED on exact head |
 | #290 | `30f8315837869b814c03573863636607d686de35` | Actual typed compiler → catalogued features → rule evaluator integration; compiler validates feature IDs/units | Offline workflow #120: 166/166 tests on Python 3.11 and 166/166 on Python 3.13 | Review requested; pending |
-| #291 | `90e69d1c8aa05ff6c4fcdcfc45ca6c97d81bda85` | Versioned round-trip cost aggregation model bound to walk-forward evaluation | Offline workflow #121: 138/138 tests on Python 3.11 and 138/138 on Python 3.13 | Review requested; pending |
+| #291 | `26b898e67876d038f833d098ba1069faf9f0fb7a` | Versioned round-trip cost aggregation model; cost-model digest bound into preregistered hypotheses and OOS evidence | Code workflow #130 on code head `175b02967fb80030dce58fb53f438aadab84e901`: 142/142 tests on Python 3.11 and 142/142 on Python 3.13; final commit is documentation-only | Review requested; pending |
 
 ### What #288 establishes
 
@@ -1303,6 +1303,8 @@ This addendum records the exact GitHub state checked on 11 December 2026. Defaul
 - Walk-forward validation rejects unregistered cost-model IDs and uses the same calculation function for fold metrics and sign-test net returns.
 - Walk-forward results record the model ID and exact model digest.
 - The model only adds four caller-supplied round-trip cost components (fee, spread, slippage and market impact). It does not estimate or independently verify those component values or their provenance. No market-cost assumptions or default rates were invented.
+- The exact cost-model digest is included in preregistered hypotheses and walk-forward evidence; the binding layer compares both model ID and digest. The canonical spec pins Decimal precision and input bounds, and calculations use a local Decimal context.
+- Exact code-head isolated run #130 passed 142/142 tests on Python 3.11 and 142/142 on Python 3.13.
 - Exact-head isolated run #121 passed 138/138 tests on Python 3.11 and 138/138 on Python 3.13.
 
 ### What #289 establishes
@@ -1325,7 +1327,7 @@ This addendum records the exact GitHub state checked on 11 December 2026. Defaul
 - PRs #285, #287 and #289: **OPEN; independent review APPROVED on exact current heads; not merged**.
 - PRs #286 and #288: **OPEN; updated heads require refreshed independent review; not merged**.
 - PR #290: **OPEN; exact-head CI passed; independent review pending; stacked on #288**.
-- PR #291: **OPEN; exact-head CI passed; independent review pending**.
+- PR #291: **OPEN; exact-head code CI passed; final docs-only head awaits independent review**.
 - Research evidence admission: **BLOCKED**.
 - Real-data OOS profitability evidence: **NOT ESTABLISHED**.
 - PAPER execution authorization: **NOT GRANTED**; automatic schedule remains paused.
