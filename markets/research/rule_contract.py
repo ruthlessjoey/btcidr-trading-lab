@@ -1,8 +1,10 @@
 """Typed, offline rule-to-parameter binding for preregistered research.
 
 This module compiles declarative rule references plus frozen parameter bytes
-into a deterministic plan. It does not calculate indicators, generate signals,
-evaluate market data, optimize thresholds, or authorize PAPER/LIVE execution.
+into a deterministic plan. Feature IDs and units are checked against the
+immutable OHLCV feature catalog before a plan can be emitted. It does not
+calculate indicators, generate signals, evaluate market data, optimize
+thresholds, or authorize PAPER/LIVE execution.
 """
 from __future__ import annotations
 
