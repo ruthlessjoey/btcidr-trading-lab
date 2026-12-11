@@ -64,6 +64,44 @@ class CompilerFeatureEvaluatorIntegrationTests(unittest.TestCase):
         self.assertFalse(result.paper_eligible)
         self.assertFalse(result.execution_authorized)
 
+    def test_compiler_rejects_unknown_feature_ids_before_plan_creation(self):
+        parameters = json.dumps({
+            "schema_version": 1,
+            "parameters": {
+                "entry_floor": {"value": 50, "unit": "bps"},
+                "exit_floor": {"value": -50, "unit": "bps"},
+                "invalidation_floor": {"value": 1000, "unit": "bps"},
+            },
+        }, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        digest = hashlib.sha256(parameters).hexdigest()
+        rules = StrategyRuleSet(
+            "volume_ignition", 1,
+            RuleGroup("all", (RuleCondition("unlisted_feature", "gt", "entry_floor", "bps"),)),
+            RuleGroup("all", (RuleCondition("candle_body_bps_1", "lt", "exit_floor", "bps"),)),
+            RuleGroup("all", (RuleCondition("close_location_bps_1", "lte", "invalidation_floor", "bps"),)),
+        )
+        with self.assertRaisesRegex(ValueError, "authoritative feature catalog"):
+            compile_rule_plan(rules, parameters, digest)
+
+    def test_compiler_rejects_feature_unit_mismatch_before_plan_creation(self):
+        parameters = json.dumps({
+            "schema_version": 1,
+            "parameters": {
+                "entry_floor": {"value": 50, "unit": "bps"},
+                "exit_floor": {"value": -50, "unit": "bps"},
+                "invalidation_floor": {"value": 1000, "unit": "bps"},
+            },
+        }, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        digest = hashlib.sha256(parameters).hexdigest()
+        rules = StrategyRuleSet(
+            "volume_ignition", 1,
+            RuleGroup("all", (RuleCondition("volume_ratio_bps_20", "gt", "entry_floor", "bps"),)),
+            RuleGroup("all", (RuleCondition("candle_body_bps_1", "lt", "exit_floor", "bps"),)),
+            RuleGroup("all", (RuleCondition("close_location_bps_1", "lte", "invalidation_floor", "bps"),)),
+        )
+        with self.assertRaisesRegex(ValueError, "does not match feature catalog"):
+            compile_rule_plan(rules, parameters, digest)
+
     def test_compiler_output_is_rejected_if_execution_flags_are_mutated(self):
         parameters = json.dumps({
             "schema_version": 1,
