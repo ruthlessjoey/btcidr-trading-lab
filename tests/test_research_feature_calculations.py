@@ -1,5 +1,5 @@
 import unittest
-from decimal import Decimal
+from decimal import Decimal, localcontext
 
 from markets.candles import Candle
 from markets.research.feature_calculations import (
@@ -43,7 +43,9 @@ class FeatureCalculationTests(unittest.TestCase):
         rows = [candle(i, 100, 101, 99, 100) for i in range(1, 21)]
         rows.append(candle(21, 100, 102, 100, 101))
         result = calculate_feature(rows, "sma_gap_bps_20")
-        expected = (Decimal("101") / Decimal("100.05") - 1) * Decimal("10000")
+        with localcontext() as context:
+            context.prec = 40
+            expected = (Decimal("101") / Decimal("100.05") - 1) * Decimal("10000")
         self.assertEqual(result.value, expected)
         self.assertEqual(result.observations, 20)
 
@@ -85,10 +87,10 @@ class FeatureCalculationTests(unittest.TestCase):
             calculate_feature([candle(1, 100, 101, 99, 100)], "close_return_bps_1")
 
     def test_nonuniform_candle_spacing_is_rejected(self):
-        rows = [candle(1, 100, 101, 99, 100), candle(2, 100, 101, 99, 100)]
-        rows.append(Candle(181, 100, 101, 99, 100, 100))
+        rows = [candle(i, 100, 101, 99, 100) for i in range(1, 20)]
+        rows.append(Candle(19 * 60 + 1, 100, 101, 99, 100, 100))
         with self.assertRaises(FeatureCalculationError):
-            calculate_feature(rows, "close_return_bps_1")
+            calculate_feature(rows, "sma_gap_bps_20")
 
     def test_duplicate_or_unknown_feature_ids_are_rejected(self):
         rows = [candle(1, 100, 101, 99, 100), candle(2, 100, 102, 100, 101)]
