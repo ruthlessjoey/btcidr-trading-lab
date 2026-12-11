@@ -5,6 +5,7 @@ from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
+from markets.research.cost_model import COST_MODEL_SHA256
 from markets.research.research_binding import bind_walk_forward_evidence
 from markets.research.strategy_hypotheses import (
     HypothesisFamily,
@@ -61,6 +62,7 @@ def evidence(selected=None, **changes):
         dataset_sha256="b" * 64,
         source_rights_evidence_id=item.source_rights_evidence_id,
         cost_model_id=item.cost_model_id,
+        cost_model_sha256=item.cost_model_sha256,
         risk_policy_id=item.risk_policy_id,
         test_plan_id=item.test_plan_id,
         hypothesis_family_sha256=validate_hypothesis_family(family(item)).family_sha256,
