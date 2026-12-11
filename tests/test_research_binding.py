@@ -35,6 +35,7 @@ def hypothesis(**changes):
         invalidation_conditions=("frozen invalidation condition",),
         parameter_sha256=HASH,
         cost_model_id="round_trip_costs_v1",
+        cost_model_sha256=COST_MODEL_SHA256,
         risk_policy_id="paper_risk_v1",
         source_rights_evidence_id="rights-record-001",
         registered_at_utc=REGISTERED,
