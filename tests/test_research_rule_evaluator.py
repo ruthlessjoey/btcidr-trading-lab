@@ -1,10 +1,15 @@
 import hashlib
 import json
 import unittest
+from types import SimpleNamespace
 from decimal import Decimal
 
 from markets.research.feature_calculations import FeatureValue
-from markets.research.rule_evaluator import RuleEvaluationError, evaluate_rule_plan
+from markets.research.rule_evaluator import (
+    RuleEvaluationError,
+    evaluate_compiled_rule_plan,
+    evaluate_rule_plan,
+)
 
 
 def build_plan(groups=None):
@@ -66,6 +71,30 @@ def features():
 
 
 class RuleEvaluatorTests(unittest.TestCase):
+    def test_compiled_plan_contract_is_accepted_without_execution_authority(self):
+        encoded, rule_hash, parameter_hash = build_plan()
+        compiled = SimpleNamespace(
+            strategy_id="volume_ignition", schema_version=1,
+            parameter_sha256=parameter_hash, rule_plan_sha256=rule_hash,
+            canonical_plan_json=encoded, execution_authorized=False, paper_eligible=False,
+        )
+        result = evaluate_compiled_rule_plan(compiled, features())
+        self.assertTrue(result.entry_satisfied)
+
+    def test_compiled_plan_with_execution_flags_or_mismatched_identity_is_rejected(self):
+        encoded, rule_hash, parameter_hash = build_plan()
+        compiled = SimpleNamespace(
+            strategy_id="volume_ignition", schema_version=1,
+            parameter_sha256=parameter_hash, rule_plan_sha256=rule_hash,
+            canonical_plan_json=encoded, execution_authorized=True, paper_eligible=False,
+        )
+        with self.assertRaisesRegex(RuleEvaluationError, "execution-disabled"):
+            evaluate_compiled_rule_plan(compiled, features())
+        compiled.execution_authorized = False
+        compiled.strategy_id = "breakout_retest"
+        with self.assertRaisesRegex(RuleEvaluationError, "does not match"):
+            evaluate_compiled_rule_plan(compiled, features())
+
     def test_hash_pinned_plan_evaluates_all_three_groups(self):
         encoded, rule_hash, parameter_hash = build_plan()
         result = evaluate_rule_plan(encoded, rule_hash, parameter_hash, features())
