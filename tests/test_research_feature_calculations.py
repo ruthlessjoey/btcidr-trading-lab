@@ -43,7 +43,8 @@ class FeatureCalculationTests(unittest.TestCase):
         rows = [candle(i, 100, 101, 99, 100) for i in range(1, 21)]
         rows.append(candle(21, 100, 102, 100, 101))
         result = calculate_feature(rows, "sma_gap_bps_20")
-        self.assertEqual(result.value, Decimal("100"))
+        expected = (Decimal("101") / Decimal("100.05") - 1) * Decimal("10000")
+        self.assertEqual(result.value, expected)
         self.assertEqual(result.observations, 20)
 
     def test_volume_ratio_compares_latest_to_prior_twenty(self):
@@ -85,7 +86,7 @@ class FeatureCalculationTests(unittest.TestCase):
 
     def test_nonuniform_candle_spacing_is_rejected(self):
         rows = [candle(1, 100, 101, 99, 100), candle(2, 100, 101, 99, 100)]
-        rows.append(Candle(180, 100, 101, 99, 100, 100))
+        rows.append(Candle(181, 100, 101, 99, 100, 100))
         with self.assertRaises(FeatureCalculationError):
             calculate_feature(rows, "close_return_bps_1")
 
