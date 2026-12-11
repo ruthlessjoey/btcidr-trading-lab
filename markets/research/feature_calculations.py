@@ -88,6 +88,8 @@ def _decimal(value: object, field: str) -> Decimal:
 def _validated_window(candles: Sequence[Candle], feature_id: str) -> tuple[Candle, ...]:
     if isinstance(candles, (str, bytes)) or not isinstance(candles, (tuple, list)):
         raise TypeError("candles must be a tuple or list of Candle values")
+    if not isinstance(feature_id, str):
+        raise TypeError("feature_id must be text")
     definition = FEATURE_CATALOG.get(feature_id)
     if definition is None:
         raise FeatureCalculationError(f"unsupported feature_id: {feature_id}")
@@ -117,7 +119,7 @@ def _result(feature_id: str, value: Decimal, observations: int) -> FeatureValue:
     return FeatureValue(feature_id, value, definition.unit, observations)
 
 
-def calculate_feature(candles: Sequence[Candle], feature_id: str) -> FeatureValue:
+def _calculate_feature(candles: Sequence[Candle], feature_id: str) -> FeatureValue:
     """Calculate one catalogued feature using only the supplied trailing candles."""
     window = _validated_window(candles, feature_id)
     latest = window[-1]
@@ -194,6 +196,13 @@ def calculate_feature(candles: Sequence[Candle], feature_id: str) -> FeatureValu
         return _result(feature_id, value, 1)
 
     raise FeatureCalculationError(f"feature has no calculation implementation: {feature_id}")
+
+
+def calculate_feature(candles: Sequence[Candle], feature_id: str) -> FeatureValue:
+    """Calculate with a fixed Decimal precision independent of caller context."""
+    with localcontext() as context:
+        context.prec = 40
+        return _calculate_feature(candles, feature_id)
 
 
 def calculate_features(
