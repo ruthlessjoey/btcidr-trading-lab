@@ -15,6 +15,7 @@ import re
 
 from .portfolio_allocator import SUPPORTED_STRATEGIES
 from .statistical_test import SignTestResult, compute_exact_sign_test
+from .cost_model import COST_MODEL_SHA256, calculate_trade_costs, require_supported_cost_model
 
 
 @dataclass(frozen=True)
