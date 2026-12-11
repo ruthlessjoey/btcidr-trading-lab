@@ -24,6 +24,7 @@ on:
       - "tests/test_research_dataset_integrity.py"
       - "tests/test_research_feature_calculations.py"
       - "tests/test_research_rule_evaluator.py"
+      - "tests/test_research_rule_integration.py"
       - "tests/test_research_parameter_bytes.py"
       - ".github/workflows/early-meme-discovery-offline.yml"
   pull_request:
@@ -81,3 +82,4 @@ jobs:
           python -m unittest discover -s tests -p "test_research_statistical_test.py" -v
           python -m unittest discover -s tests -p "test_research_feature_calculations.py" -v
           python -m unittest discover -s tests -p "test_research_rule_evaluator.py" -v
+          python -m unittest discover -s tests -p "test_research_rule_integration.py" -v
