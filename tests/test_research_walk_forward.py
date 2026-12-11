@@ -79,6 +79,7 @@ def evidence(folds=None, **changes):
         test_plan_id="walk_forward_plan_v1",
         hypothesis_family_sha256="b" * 64,
         hypotheses_tested=1,
+        cost_model_sha256=COST_MODEL_SHA256,
         folds=tuple(folds if folds is not None else (
             fold("f1", "trend", 10),
             fold("f2", "range", 20),
