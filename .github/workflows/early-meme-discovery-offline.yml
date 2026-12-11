@@ -32,6 +32,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - main
+      - research/deterministic-feature-catalog-20261211
       - research/early-meme-discovery-snapshot-20261204
       - research/walk-forward-evaluation-20261205
       - research/walk-forward-statistical-controls-20261205
