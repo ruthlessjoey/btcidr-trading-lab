@@ -1,5 +1,6 @@
 import unittest
 from decimal import Decimal, localcontext
+from hashlib import sha256
 
 from markets.candles import Candle
 from markets.research.feature_calculations import (
@@ -29,6 +30,8 @@ class FeatureCalculationTests(unittest.TestCase):
             },
         )
         self.assertTrue(all(item.unit for item in FEATURE_CATALOG.values()))
+        with self.assertRaises(TypeError):
+            FEATURE_CATALOG["unreviewed_feature"] = FEATURE_CATALOG["close_return_bps_1"]
 
     def test_close_return_uses_latest_two_closes(self):
         result = calculate_feature(
@@ -39,7 +42,7 @@ class FeatureCalculationTests(unittest.TestCase):
         self.assertEqual(result.unit, "bps")
         self.assertEqual(result.observations, 2)
         self.assertEqual(result.basis_open_time_s, 120)
-        self.assertEqual(len(result.basis_candle_sha256), 64)
+        self.assertEqual(result.basis_candle_sha256, sha256(rows[-1].to_json().encode("utf-8")).hexdigest())
 
     def test_sma_gap_uses_exactly_latest_twenty_closes(self):
         rows = [candle(i, 100, 101, 99, 100) for i in range(1, 21)]
@@ -50,6 +53,15 @@ class FeatureCalculationTests(unittest.TestCase):
             expected = (Decimal("101") / Decimal("100.05") - 1) * Decimal("10000")
         self.assertEqual(result.value, expected)
         self.assertEqual(result.observations, 20)
+
+    def test_decimal_result_is_independent_of_caller_context(self):
+        rows = [candle(i, 100, 101, 99, 100) for i in range(1, 20)]
+        rows.append(candle(20, 100, 102, 100, 101))
+        expected = calculate_feature(rows, "sma_gap_bps_20").value
+        with localcontext() as context:
+            context.prec = 6
+            actual = calculate_feature(rows, "sma_gap_bps_20").value
+        self.assertEqual(actual, expected)
 
     def test_volume_ratio_compares_latest_to_prior_twenty(self):
         rows = [candle(i, 100, 101, 99, 100, 100) for i in range(1, 22)]
