@@ -9,7 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation, localcontext
 from hashlib import sha256
-from typing import Sequence
+from types import MappingProxyType
+from typing import Mapping, Sequence
 
 from ..candles import Candle
 
@@ -42,7 +43,7 @@ class FeatureValue:
         }
 
 
-FEATURE_CATALOG: dict[str, FeatureDefinition] = {
+FEATURE_CATALOG: Mapping[str, FeatureDefinition] = MappingProxyType({
     "close_return_bps_1": FeatureDefinition(
         "close_return_bps_1", "bps", 2,
         "Simple close-to-close return for the latest candle.",
@@ -71,7 +72,7 @@ FEATURE_CATALOG: dict[str, FeatureDefinition] = {
         "close_location_bps_1", "bps", 1,
         "Latest close location within the high-low range, scaled to 0 through 10000.",
     ),
-}
+})
 
 
 class FeatureCalculationError(ValueError):
