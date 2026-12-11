@@ -281,8 +281,9 @@ def evaluate_compiled_rule_plan(compiled_plan: object, feature_values: Sequence[
     """Evaluate the CompiledRulePlan contract without importing its compiler module.
 
     The caller must supply the exact compiled object returned by the upstream
-    rule compiler. The false authorization flags are checked again at this
-    boundary; this function still returns research booleans only.
+    rule compiler. That compiler validates feature IDs and units against the
+    immutable catalog before emitting a plan. The false authorization flags
+    are checked again here; this function returns research booleans only.
     """
     required_attributes = (
         "strategy_id",
