@@ -19,7 +19,7 @@ The model validates that each value is a finite Decimal and nonnegative, then ca
 
 `net_return_bps = gross_return_bps - total_cost_bps`
 
-Net return must remain greater than -10,000 bps. The model has a canonical specification JSON and SHA-256 digest. The digest is bound into each preregistered strategy hypothesis and the walk-forward evidence; the binding layer compares both model ID and digest. The walk-forward result records both the supported model ID and exact model digest.
+Net return must remain greater than -10,000 bps. The model has a canonical specification JSON and SHA-256 digest. The digest is bound into each preregistered strategy hypothesis and the walk-forward evidence; the binding layer compares both model ID and digest. The walk-forward result records both the supported model ID and exact model digest. The canonical specification pins Decimal precision at 256 digits, limits each input to 64 significant digits and exponent magnitude 64, and performs aggregation in a local Decimal context so caller precision cannot silently change the result.
 
 ## Explicit limitations
 
