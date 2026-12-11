@@ -40,6 +40,8 @@ def evaluate_meme_momentum(
     volumes_usd = list(volumes_usd)
     if len(closes) < 24 or len(volumes_usd) != len(closes):
         raise ValueError("At least 24 aligned candles are required")
+    if any(volume is None for volume in volumes_usd):
+        raise ValueError("Volume is required for every candle; missing volume is not zero volume")
     highs = list(closes) if highs is None else list(highs)
     lows = list(closes) if lows is None else list(lows)
     if len(highs) != len(closes) or len(lows) != len(closes):
@@ -133,9 +135,11 @@ class SolanaMemeMomentumS1(Strategy):
         return 24
 
     def evaluate(self, config, candles):
+        if any(c.volume is None for c in candles):
+            raise ValueError("Solana meme momentum requires volume on every candle")
         signal = evaluate_meme_momentum(
             closes=[c.close for c in candles],
-            volumes_usd=[0.0 if c.volume is None else c.volume for c in candles],
+            volumes_usd=[c.volume for c in candles],
             highs=[c.high for c in candles],
             lows=[c.low for c in candles],
             current_position_qty=config["current_position_qty"],
