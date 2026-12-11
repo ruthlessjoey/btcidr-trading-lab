@@ -41,6 +41,8 @@ class RulePlanEvaluation:
     strategy_id: str
     rule_plan_sha256: str
     parameter_sha256: str
+    basis_open_time_s: int
+    basis_candle_sha256: str
     entry_satisfied: bool
     exit_satisfied: bool
     invalidation_satisfied: bool
@@ -192,6 +194,7 @@ def _validate_features(feature_values, required):
     if isinstance(feature_values, (str, bytes)) or not isinstance(feature_values, (tuple, list)):
         raise TypeError("feature_values must be a tuple or list of FeatureValue")
     values = {}
+    basis_identity = None
     for item in feature_values:
         if not isinstance(item, FeatureValue):
             raise TypeError("every feature input must be a FeatureValue")
@@ -206,6 +209,14 @@ def _validate_features(feature_values, required):
             raise RuleEvaluationError(f"feature observations for {item.feature_id} must be an integer")
         if item.observations != definition.required_candles:
             raise RuleEvaluationError(f"feature observation count mismatch for {item.feature_id}")
+        if isinstance(item.basis_open_time_s, bool) or not isinstance(item.basis_open_time_s, int) or item.basis_open_time_s < 0:
+            raise RuleEvaluationError(f"basis candle time for {item.feature_id} must be a nonnegative integer")
+        basis_hash = _digest(item.basis_candle_sha256, f"basis_candle_sha256 for {item.feature_id}")
+        current_basis = (item.basis_open_time_s, basis_hash)
+        if basis_identity is None:
+            basis_identity = current_basis
+        elif basis_identity != current_basis:
+            raise RuleEvaluationError("feature inputs do not share one exact basis candle")
         if item.feature_id in values:
             raise RuleEvaluationError(f"duplicate feature input: {item.feature_id}")
         values[item.feature_id] = item.value
@@ -213,7 +224,7 @@ def _validate_features(feature_values, required):
         missing = sorted(required - set(values))
         extra = sorted(set(values) - required)
         raise RuleEvaluationError(f"feature inputs do not match rule plan; missing={missing}, extra={extra}")
-    return values
+    return values, basis_identity
 
 
 def evaluate_rule_plan(
@@ -232,7 +243,7 @@ def evaluate_rule_plan(
         canonical_plan_json, expected_rule_plan_sha256, expected_parameter_sha256
     )
     groups, required = _validate_conditions(plan)
-    observed = _validate_features(feature_values, required)
+    observed, basis_identity = _validate_features(feature_values, required)
     results = []
     satisfied = {}
     for group_name in _GROUPS:
@@ -256,6 +267,8 @@ def evaluate_rule_plan(
         strategy_id=plan["strategy_id"],
         rule_plan_sha256=rule_digest,
         parameter_sha256=parameter_digest,
+        basis_open_time_s=basis_identity[0],
+        basis_candle_sha256=basis_identity[1],
         entry_satisfied=satisfied["entry"],
         exit_satisfied=satisfied["exit"],
         invalidation_satisfied=satisfied["invalidation"],
