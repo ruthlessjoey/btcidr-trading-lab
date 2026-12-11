@@ -16,6 +16,7 @@ from markets.research.feature_calculations import FeatureValue
 from markets.research.rule_evaluator import (
     RuleEvaluationError,
     evaluate_compiled_rule_plan,
+    evaluate_compiled_rule_plan_from_candles,
     evaluate_rule_plan,
 )
 
@@ -289,6 +290,22 @@ class CompilerFeatureEvaluatorIntegrationTests(unittest.TestCase):
         self.assertEqual(result.basis_open_time_s, candles[-1].open_time_s)
         self.assertFalse(result.paper_eligible)
         self.assertFalse(result.execution_authorized)
+
+    def test_one_call_candle_pipeline_calculates_and_evaluates_compiled_plan(self):
+        compiled = self._compile()
+        candles, _ = self._features()
+        result = evaluate_compiled_rule_plan_from_candles(compiled, candles)
+        self.assertTrue(result.entry_satisfied)
+        self.assertFalse(result.paper_eligible)
+        self.assertFalse(result.execution_authorized)
+        self.assertEqual(result.basis_open_time_s, candles[-1].open_time_s)
+
+    def test_one_call_pipeline_rejects_compiled_plan_with_mutated_authorization(self):
+        compiled = self._compile()
+        object.__setattr__(compiled, "paper_eligible", True)
+        candles, _ = self._features()
+        with self.assertRaisesRegex(RuleEvaluationError, "execution-disabled"):
+            evaluate_compiled_rule_plan_from_candles(compiled, candles)
 
     def test_compiler_rejects_unknown_feature_ids_before_plan_creation(self):
         with self.assertRaisesRegex(ValueError, "authoritative feature catalog"):
