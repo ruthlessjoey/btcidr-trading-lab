@@ -1265,15 +1265,15 @@ GitHub was re-fetched after merge and confirms #282–#284 are closed with `merg
 
 ## 11 December 2026 — deterministic research pipeline progress
 
-This addendum records the exact GitHub state checked on 11 December 2026. Default branch remains `main` at `486e31dcf1b2100727e74846811fe410298a986a`. PRs #285–#292 are open and unmerged.
+This addendum records the exact GitHub state checked on 11 December 2026. Default branch `main` is now at `b57f70ec1f7163ffb9a88ce096732ceeb7115284`. PRs #285, #287 and #289 have merged; PRs #286, #288 and #290–#292 remain open.
 
 | PR | Exact head | Change | Exact-head verification | Independent review |
 |---|---|---|---|---|
-| #285 | `be783186b38a2c3cf743ab9b7b520c38b9cba1af` | Typed declarative entry/exit/invalidation rules bound to frozen parameter bytes | Offline workflow #94: 144/144 tests on Python 3.11 and 144/144 on Python 3.13 | APPROVED on exact head |
+| #285 | `be783186b38a2c3cf743ab9b7b520c38b9cba1af` | Typed declarative entry/exit/invalidation rules bound to frozen parameter bytes | Offline workflow #94: 144/144 tests on Python 3.11 and 144/144 on Python 3.13; CodeQL passed | MERGED as `761b81c2a530e97b31acd7efbcbdf97839229372` |
 | #286 | `abfbf094f4f7ff4348da33f4acf58e8da94d84e6` | Tracker reconciliation | Documentation-only | Re-review requested after tracker update |
-| #287 | `cdfbb8f638b8e33b066857082bf8c199801a8e86` | SolArchive and compact Solana dataset rights leads; both remain NOT ADMITTED | Documentation-only; no data downloaded or endpoint probed | APPROVED on exact head |
+| #287 | `cdfbb8f638b8e33b066857082bf8c199801a8e86` | SolArchive and compact Solana dataset rights leads; both remain NOT ADMITTED | Documentation-only; no data downloaded or endpoint probed; CodeQL passed | MERGED as `6201afd1368e59bb8492621de35731484cd10963` |
 | #288 | `2d64c7af49f59865f5da4ff76173de334bbd1094` | Immutable deterministic OHLCV feature catalog, basis-candle binding and pure rule evaluator/compiled-plan adapter; stacked-PR CI trigger correction | Offline workflow #118: 162/162 tests on Python 3.11 and 162/162 on Python 3.13; PR check run #948 succeeded | Re-review requested after workflow update |
-| #289 | `36fa2143efd2226f62630e79ec8a4de4d60d0364` | Reject missing volume in the Solana meme momentum adapter and pure calculation function | Exact-head safe-component, compatibility and Solana PAPER E2E workflows succeeded | APPROVED on exact head |
+| #289 | `36fa2143efd2226f62630e79ec8a4de4d60d0364` | Reject missing volume in the Solana meme momentum adapter and pure calculation function | Exact-head safe-component, compatibility and Solana PAPER E2E workflows and CodeQL succeeded | MERGED as `b57f70ec1f7163ffb9a88ce096732ceeb7115284` |
 | #290 | `2be611b0d01547a6415be94a7abecc00646b9000` | Actual typed compiler → deterministic feature-set calculation → rule evaluator; compiler validates feature IDs/units | Offline workflow #132: 166/166 tests on Python 3.11 and 166/166 on Python 3.13 | Review requested; pending |
 | #291 | `cc3c384cede3226a08d2a838ded1202a1311771a` | Versioned round-trip cost aggregation model; required explicit cost-model digest bound into preregistered hypotheses and OOS evidence | Code workflow #136 on code head `b63ac0e717f60afe6ba0a1098456a165eb49828e`: 142/142 tests on Python 3.11 and 142/142 on Python 3.13; final commit is documentation-only | Review requested; pending |
 | #292 | `7daeb3c16c98937d755f66419eed27b2c085bd74` | Additional free-data rights assessment: Zinteck/MELT, The Glitch List SOL/USDT and Kamat companion data; all remain NOT ADMITTED | Documentation-only | Review requested; pending |
@@ -1324,7 +1324,7 @@ This addendum records the exact GitHub state checked on 11 December 2026. Defaul
 
 ### Remaining hard blockers and next work
 
-1. Obtain explicit owner authorization before merging PRs #285–#289; reviewer approval alone is not merge authorization. After merge, retarget #290 to `main`, rerun exact-head CI and obtain independent approval on its final head.
+1. Refresh exact-head independent review and required checks for PR #288. After it merges, retarget stacked PR #290 to `main`, rerun exact-head CI and obtain independent approval on its final head. PR #285, #287 and #289 are already merged.
 2. Bind frozen parameter documents to the exact compiler/catalog behavior; thresholds remain unset until owner-approved.
 3. Verify cost-model implementation semantics and execution-cost assumptions against registered cost-model IDs.
 4. Continue point-in-time data-rights/provenance research without probes, downloads, account creation, payments or credential use. No dataset is admitted until durable rights, capture provenance, complete coverage and retention permission are independently evidenced.
@@ -1332,7 +1332,9 @@ This addendum records the exact GitHub state checked on 11 December 2026. Defaul
 
 ### Current operating status
 
-- PRs #285, #287 and #289: **OPEN; independent review APPROVED on exact current heads; not merged**.
+- PR #285: **MERGED** (`761b81c2a530e97b31acd7efbcbdf97839229372`).
+- PR #287: **MERGED** (`6201afd1368e59bb8492621de35731484cd10963`).
+- PR #289: **MERGED** (`b57f70ec1f7163ffb9a88ce096732ceeb7115284`).
 - PRs #286 and #288: **OPEN; updated heads require refreshed independent review; not merged**.
 - PR #290: **OPEN; exact-head CI passed; independent review pending; stacked on #288**.
 - PR #291: **OPEN; exact-head code CI passed; final docs-only head awaits independent review**.
