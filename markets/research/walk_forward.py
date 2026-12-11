@@ -59,8 +59,8 @@ class WalkForwardEvidence:
     test_plan_id: str
     hypothesis_family_sha256: str
     hypotheses_tested: int
+    cost_model_sha256: str
     folds: tuple[WalkForwardFold, ...]
-    cost_model_sha256: str = COST_MODEL_SHA256
 
 
 @dataclass(frozen=True)
