@@ -1,8 +1,10 @@
 """Typed, offline rule-to-parameter binding for preregistered research.
 
 This module compiles declarative rule references plus frozen parameter bytes
-into a deterministic plan. It does not calculate indicators, generate signals,
-evaluate market data, optimize thresholds, or authorize PAPER/LIVE execution.
+into a deterministic plan. Feature IDs and units are checked against the
+immutable OHLCV feature catalog before a plan can be emitted. It does not
+calculate indicators, generate signals, evaluate market data, optimize
+thresholds, or authorize PAPER/LIVE execution.
 """
 from __future__ import annotations
 
@@ -15,6 +17,7 @@ import re
 
 from .parameter_bytes import verify_parameter_bytes
 from .portfolio_allocator import SUPPORTED_STRATEGIES
+from .feature_calculations import FEATURE_CATALOG
 
 _ID_RE = re.compile(r"[a-z0-9][a-z0-9._-]{2,63}\Z")
 _ALLOWED_OPERATORS = frozenset({"gt", "gte", "lt", "lte", "eq", "ne"})
@@ -78,6 +81,11 @@ def _validate_group(group: object, field: str) -> tuple[RuleCondition, ...]:
         feature = _identifier(condition.feature_id, f"{field}.feature_id")
         key = _identifier(condition.parameter_key, f"{field}.parameter_key")
         unit = _identifier(condition.unit, f"{field}.unit")
+        definition = FEATURE_CATALOG.get(feature)
+        if definition is None:
+            raise ValueError(f"{field}.feature_id is not in authoritative feature catalog")
+        if definition.unit != unit:
+            raise ValueError(f"{field} feature unit mismatch: does not match feature catalog for {feature}")
         if not isinstance(condition.operator, str) or condition.operator not in _ALLOWED_OPERATORS:
             raise ValueError(f"{field}.operator is unsupported")
         identity = (feature, condition.operator, key, unit)

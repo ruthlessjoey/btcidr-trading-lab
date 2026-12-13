@@ -13,7 +13,7 @@ import json
 import re
 from typing import Sequence
 
-from .feature_calculations import FEATURE_CATALOG, FeatureValue
+from .feature_calculations import FEATURE_CATALOG, FeatureValue, calculate_features
 from .portfolio_allocator import SUPPORTED_STRATEGIES
 
 _SHA256_RE = re.compile(r"[0-9a-f]{64}\Z")
@@ -309,3 +309,36 @@ def evaluate_compiled_rule_plan(compiled_plan: object, feature_values: Sequence[
     if compiled_plan.strategy_id != result.strategy_id:
         raise RuleEvaluationError("compiled plan strategy_id does not match canonical plan")
     return result
+
+
+def evaluate_compiled_rule_plan_from_candles(compiled_plan: object, candles) -> RulePlanEvaluation:
+    """Calculate exactly the compiled plan's catalogued features, then evaluate.
+
+    This convenience boundary validates the plan digest and feature schema
+    before calculating only the referenced features from validated candles.
+    It remains an offline research calculation and never emits orders.
+    """
+    required_attributes = (
+        "strategy_id",
+        "schema_version",
+        "parameter_sha256",
+        "rule_plan_sha256",
+        "canonical_plan_json",
+        "execution_authorized",
+        "paper_eligible",
+    )
+    if any(not hasattr(compiled_plan, name) for name in required_attributes):
+        raise TypeError("compiled_plan does not implement the CompiledRulePlan contract")
+    if compiled_plan.execution_authorized is not False or compiled_plan.paper_eligible is not False:
+        raise RuleEvaluationError("compiled plan must remain research-only and execution-disabled")
+    version = compiled_plan.schema_version
+    if isinstance(version, bool) or not isinstance(version, int) or version != 1:
+        raise RuleEvaluationError("compiled plan schema_version is unsupported")
+    plan, _, _ = _validate_plan(
+        compiled_plan.canonical_plan_json,
+        compiled_plan.rule_plan_sha256,
+        compiled_plan.parameter_sha256,
+    )
+    _, required = _validate_conditions(plan)
+    calculated = calculate_features(candles, tuple(sorted(required)))
+    return evaluate_compiled_rule_plan(compiled_plan, calculated)
