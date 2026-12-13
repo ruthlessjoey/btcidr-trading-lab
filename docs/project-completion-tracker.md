@@ -1467,3 +1467,24 @@ The old conflict PRs #288, #290, #291 and the intermediate clean-but-stale PR #2
 - Isolated tests exact test-code head `21da8c922878b8cadd71410d3c08c4e6915884a7`: **54/54 passed** on Python 3.11 and Python 3.13, run **49135881381**.
 - The PR-triggered live exploratory replay is configured to run only on pull-request events, with a 20-minute timeout and continue-on-error. It has not yet been verified at the time of this tracker update.
 - No real-market backtest results are claimed until that workflow run completes and its exact head, aggregate output, and limitations are inspected. Main remains unchanged; PR remains draft/unmerged; LIVE remains disabled; overall completion remains **UNRATED**.
+
+
+## 2026-12-13 follow-up addendum — first live REST strategy replay result
+
+- PR-triggered public REST replay completed successfully on exact PR head `e60bad930a5ba13c4fc0ee85f570e097bad407f0`, workflow run **49135998138**.
+- Read-only scan found **124** currently screen-eligible markets. The runner selected the top **50** by current 24h quote volume; all 50 histories were accepted.
+- Loaded **23,362** closed daily candles (up to 500 per market) into memory. Dataset digest: `000e301c7b636234db5986b865d327a9f355ccb96cf210f762bca4d2c9af54d7`. No raw candles or symbols were persisted or printed.
+- Ran **300** market×strategy arms (50 markets × six frozen templates), producing **5,067** closed trades.
+- Gross-only results (before any fees, spread, slippage or impact):
+  - `breakout_retest`: 1,374 trades; 17.54% wins; expectancy **-46.67 bps/trade**; profit factor 0.425.
+  - `launch_stabilization`: 593 trades; 9.44% wins; expectancy **-69.28 bps/trade**; profit factor 0.208.
+  - `pullback_continuation`: 175 trades; 21.14% wins; expectancy **-39.73 bps/trade**; profit factor 0.483.
+  - `trend_continuation`: 1,357 trades; 14.74% wins; expectancy **-55.88 bps/trade**; profit factor 0.340.
+  - `volatility_expansion`: 1,196 trades; 10.28% wins; expectancy **-68.94 bps/trade**; profit factor 0.230.
+  - `volume_ignition`: 372 trades; 10.75% wins; expectancy **-68.54 bps/trade**; profit factor 0.230.
+- All six seed templates failed on gross expectancy and profit factor. None approached the 70% win-rate target. Because gross expectancy is negative, no nonnegative trading-cost assumption can make these template results profitable.
+- Worst single-market gross drawdowns ranged from 7.73% to 30.40% across templates.
+- **Decision: REJECT ALL SIX SEED TEMPLATES FOR FURTHER PAPER CANDIDATE PROMOTION.** Do not allocate capital or create more bots around these rules. The next work must be a separately preregistered training-only parameter research process followed by untouched chronological validation, not post-hoc tuning against this same replay.
+- This run is exploratory only: daily timeframe, current active survivors only, survivorship bias, no point-in-time historical universe, zero-cost gross-only treatment, no walk-forward evaluation. It is not evidence of net profitability or OOS performance.
+- Run 49135998138: isolated tests **54/54 passed** on Python 3.11 and 3.13; read-only public REST replay step completed successfully.
+- Main remains unchanged; PR #301 remains open/draft/unmerged. All results remain `paper_eligible=false` and `execution_authorized=false`. LIVE remains disabled. Overall completion remains **UNRATED**.
