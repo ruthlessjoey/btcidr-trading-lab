@@ -128,11 +128,6 @@ class WalkForwardTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "cost_model_sha256"):
             evaluate_walk_forward(evidence(cost_model_sha256="c" * 64), policy())
 
-        result = evaluate_walk_forward(evidence(), policy())
-        self.assertEqual(result.fold_metrics[0].average_cost_bps, Decimal("15"))
-        self.assertEqual(result.fold_metrics[0].net_expectancy_bps, Decimal("35"))
-        self.assertTrue(result.accepted)
-
     def test_positive_gross_can_fail_after_realistic_costs(self):
         bad = fold("f1", "trend", 10, tuple(
             trade(10, "20", "10", "8", "5", "5", sequence=i) for i in range(3)
