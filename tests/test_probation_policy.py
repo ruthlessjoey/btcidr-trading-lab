@@ -13,6 +13,11 @@ class ProbationPolicyTests(unittest.TestCase):
         self.assertEqual({arm.strategy_id for arm in arms}, set(SUPPORTED_STRATEGIES))
         self.assertTrue(all(arm.arm_id == f"{arm.strategy_id}@{arm.market_symbol}" for arm in arms))
 
+    def test_arm_order_is_deterministic_across_input_order(self):
+        forward = build_probation_arms(("BTCUSDT", "ETHUSDT"))
+        reverse = build_probation_arms(("ETHUSDT", "BTCUSDT"))
+        self.assertEqual(forward, reverse)
+
     def test_multiple_spot_markets_form_cartesian_strategy_arms(self):
         arms = build_probation_arms(("BTCUSDT", "ETHUSDT"))
         self.assertEqual(len(arms), 2 * len(SUPPORTED_STRATEGIES))
