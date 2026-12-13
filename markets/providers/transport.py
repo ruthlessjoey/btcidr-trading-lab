@@ -100,7 +100,7 @@ def validate_binance_market_data_url(url):
             raise ValueError("symbols batch must contain 1 to 100 entries")
         invalid_positions = [
             index for index, symbol in enumerate(symbols)
-            if not isinstance(symbol, str) or re.fullmatch(r"[A-Z0-9]{2,30}", symbol) is None
+            if not isinstance(symbol, str) or (len(symbol) > 40 or re.fullmatch(r"[A-Z0-9]+(?:[._-][A-Z0-9]+)*", symbol) is None)
         ]
         if invalid_positions:
             raise ValueError(f"symbols batch has noncanonical identifiers at positions {invalid_positions[:5]}")
@@ -110,7 +110,7 @@ def validate_binance_market_data_url(url):
     else:
         if set(params) != {"symbol", "interval", "startTime", "limit"}:
             raise ValueError("klines query must use the bounded first-candle contract")
-        if (re.fullmatch(r"[A-Z0-9]{2,30}", params["symbol"]) is None
+        if ((len(params["symbol"]) > 40 or re.fullmatch(r"[A-Z0-9]+(?:[._-][A-Z0-9]+)*", params["symbol"]) is None)
                 or params["interval"] != "1d" or params["startTime"] != "0"
                 or params["limit"] != "1"):
             raise ValueError("klines query is outside the bounded first-candle contract")
