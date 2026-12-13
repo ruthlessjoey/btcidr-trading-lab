@@ -1488,3 +1488,13 @@ The old conflict PRs #288, #290, #291 and the intermediate clean-but-stale PR #2
 - This run is exploratory only: daily timeframe, current active survivors only, survivorship bias, no point-in-time historical universe, zero-cost gross-only treatment, no walk-forward evaluation. It is not evidence of net profitability or OOS performance.
 - Run 49135998138: isolated tests **54/54 passed** on Python 3.11 and 3.13; read-only public REST replay step completed successfully.
 - Main remains unchanged; PR #301 remains open/draft/unmerged. All results remain `paper_eligible=false` and `execution_authorized=false`. LIVE remains disabled. Overall completion remains **UNRATED**.
+
+
+## 2026-12-13 follow-up addendum — intraday history and undefined-feature guard
+
+- Extended the bounded public REST candle adapter to fixed intervals `5m`, `15m`, `1h`, `4h`, and `1d`, with up to 1,000 candles per symbol. The current CI replay is configured for 4-hour candles.
+- First 4-hour replay attempt stopped when a zero-range candle made the required close-location feature undefined. No result was accepted from that failed run.
+- Updated the simulator to fail closed on `FeatureCalculationError`: no entry is created on that candle; an existing position is scheduled to exit at the next candle open with `FEATURE_DATA_ERROR`.
+- Added a regression test for the undefined-feature path. Exact test code head `aa7012dfcfac19a8286a29dc9bdb1f26a7c583cf`: **57/57 isolated tests passed** on Python 3.11 and Python 3.13, run **49136997924**.
+- Corrected 4-hour replay is running on PR event head `aa7012dfcfac19a8286a29dc9bdb1f26a7c583cf`; its aggregate output has not yet been inspected. No 4-hour performance conclusion is recorded.
+- No raw candles or per-market data are persisted. LIVE remains disabled; main unchanged; PR #301 open/draft/unmerged; overall completion remains **UNRATED**.
