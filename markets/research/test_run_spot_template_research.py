@@ -55,8 +55,9 @@ class ExploratoryTemplateResearchTests(unittest.TestCase):
             self.assertEqual(max_listing_probes, 200)
             return scan
 
-        def fake_history(symbols, limit):
+        def fake_history(symbols, interval, limit):
             self.assertEqual(symbols, ("BTCUSDT", "ETHUSDT"))
+            self.assertEqual(interval, "1d")
             self.assertEqual(limit, 30)
             return history
 
@@ -66,7 +67,8 @@ class ExploratoryTemplateResearchTests(unittest.TestCase):
 
         result = run_exploratory_research(
             max_markets=2,
-            daily_limit=30,
+            interval="1d",
+            candle_limit=30,
             scan_fn=fake_scan,
             history_fn=fake_history,
             simulate_fn=fake_simulator,
