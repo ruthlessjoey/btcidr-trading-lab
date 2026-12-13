@@ -47,7 +47,7 @@ class BinanceMarketTransportTests(unittest.TestCase):
             "https://www.tokocrypto.com/api/v3/klines",
             "https://www.tokocrypto.site/api/v3/klines",
             "https://data-api.binance.vision/api/v3/account",
-            "https://data-api.binance.vision/api/v3/ticker/24hr?symbols=%5B%22BTCUSDT%22%5D",
+            "https://data-api.binance.vision/api/v3/ticker/24hr",
             "https://data-api.binance.vision/api/v3/ticker/bookTicker?symbols=%5B%22BTCUSDT%22%2C%22BTCUSDT%22%5D",
             "https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1m&startTime=0&limit=1000",
         )

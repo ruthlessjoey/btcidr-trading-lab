@@ -5,8 +5,8 @@ from urllib.parse import parse_qs, urlsplit
 
 from markets.research.binance_spot_universe import (
     EXCHANGE_INFO_URL,
-    TICKER_24H_URL,
-    BOOK_TICKER_URL,
+    TICKER_24H_PATH,
+    BOOK_TICKER_PATH,
     scan_binance_spot_universe,
 )
 
