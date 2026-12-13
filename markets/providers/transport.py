@@ -117,8 +117,8 @@ def validate_binance_market_data_url(url):
             raise ValueError("klines query must use the bounded daily-history contract")
         symbol = params["symbol"]
         if (len(symbol) > 40 or re.fullmatch(r"[A-Z0-9]+(?:[._-][A-Z0-9]+)*", symbol) is None
-                or params["interval"] != "1d"):
-            raise ValueError("klines symbol or interval is outside the approved daily-history contract")
+                or params["interval"] not in {"5m", "15m", "1h", "4h", "1d"}):
+            raise ValueError("klines symbol or interval is outside the approved fixed-interval history contract")
         try:
             limit = int(params["limit"])
         except (TypeError, ValueError) as exc:
