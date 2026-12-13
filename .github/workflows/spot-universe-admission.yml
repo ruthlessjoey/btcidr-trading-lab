@@ -11,7 +11,9 @@ on:
       - "markets/research/test_binance_spot_universe.py"
       - "markets/providers/transport.py"
       - "markets/providers/test_binance_market_transport.py"
+      - "markets/providers/binance_vision.py"
       - "docs/research/spot_universe_screen_v1.md"
+      - "docs/research/binance_spot_data_rights_2026-12-13.md"
       - ".github/workflows/spot-universe-admission.yml"
   pull_request:
     branches:
@@ -19,6 +21,13 @@ on:
     paths:
       - "markets/research/universe_admission.py"
       - "markets/research/test_universe_admission.py"
+      - "markets/research/binance_spot_universe.py"
+      - "markets/research/test_binance_spot_universe.py"
+      - "markets/providers/transport.py"
+      - "markets/providers/test_binance_market_transport.py"
+      - "markets/providers/binance_vision.py"
+      - "docs/research/spot_universe_screen_v1.md"
+      - "docs/research/binance_spot_data_rights_2026-12-13.md"
       - ".github/workflows/spot-universe-admission.yml"
 
 permissions:
