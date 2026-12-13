@@ -32,4 +32,4 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Test isolated probation policy
-        run: python -m unittest tests.test_probation_policy -v
+        run: python -m unittest discover -s tests -p 'test_probation_policy.py' -v
