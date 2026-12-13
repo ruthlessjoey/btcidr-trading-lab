@@ -1215,3 +1215,133 @@ GitHub state was re-fetched after merging: PRs #272–#281 each report `state=cl
 - PAPER execution authorization: **NOT GRANTED**; automatic schedule remains paused and LIVE remains disabled.
 - Protected paths and protected Workstream B artifacts remain excluded.
 - Overall project completion: **UNRATED**; proposed weights remain unapproved and must not be used to calculate a percentage.
+
+
+## 5 December 2026 — post-merge reconciliation for PRs #282–#284 and typed-rule PR #285
+
+This addendum supersedes the previous PR-state snapshot for the latest research/documentation work.
+
+| PR | Change | Reviewed head | Merge commit | Verification |
+|---|---|---|---|---|
+| #282 | Post-merge reconciliation for PRs #272–#281 | `0a817b1b991b742ba8068d75b12dd3785110723a` | `20cff6eacf14d82847d18e32701fbe9b01645764` | Independent approval; successful recorded workflow checks |
+| #283 | Computed exact binomial sign-test p-values from net OOS trade returns | `15199be65327de83d31fb2092452f7a7c9a40f02` | `a9d1f1910fea955eab523b3a6f06fb9742d8a0e3` | Independent approval; exact-head run #90, 135/135 tests on Python 3.11 and 3.13 |
+| #284 | Scope broad TMM Alpha PR workflows to relevant code paths | `f6dab033b0c9681f7a394b703a6bc137da0c5631` | `486e31dcf1b2100727e74846811fe410298a986a` | Independent approval; workflow-trigger-only change; no dedicated workflow run reported |
+| #285 | Typed declarative rule schema and frozen parameter binding | `be783186b38a2c3cf743ab9b7b520c38b9cba1af` | — | OPEN; independent review pending; run #94 passed 144/144 tests on Python 3.11 and 144/144 on Python 3.13 |
+
+GitHub was re-fetched after merge and confirms #282–#284 are closed with `merged=true`. PR #285 remains open and unmerged. Do not merge #285 until its independent review is approved on the current head and its exact-head checks remain successful.
+
+### New research safeguards
+
+- The walk-forward evaluator now computes a fixed one-sided exact binomial sign-test p-value from net OOS trade returns. It retains the exact rational numerator/denominator for the family-wise alpha comparison and no longer accepts caller-supplied p-values.
+- The sign test assumes independent, identically distributed nonzero trade signs. It excludes zero-return ties and does not correct serial dependence or test mean expectancy/payoff magnitude. The evaluator's separate net-expectancy, drawdown, worst-loss, fold and sample-size gates remain necessary.
+- PR #284 scopes the Solana PAPER E2E, TMM Alpha Learning and TMM Alpha Safe Component PR workflows to their relevant paths, so unrelated research-only PRs no longer launch broad M5–M6/learning/replay suites.
+
+### Typed-rule work in PR #285
+
+- Adds typed rule conditions with stable feature IDs, fixed comparison operators, parameter keys, units, and explicit `all`/`any` groups for entry, exit and invalidation.
+- Binds every parameter reference to exact canonical frozen parameter bytes and rejects missing/unreferenced keys, unsupported schemas/operators, duplicate conditions, unit mismatches, malformed numeric values and digest mismatches.
+- Produces a deterministic canonical rule-plan JSON and SHA-256 digest.
+- This is a declarative compiler only. It does not define or calculate feature values, indicators, candle semantics, market events, signals or orders. No thresholds are invented, and no signal engine or M6/PAPER/LIVE path is connected.
+- Exact-head isolated run #94 completed successfully: **144/144 tests on Python 3.11 and 144/144 on Python 3.13**.
+
+### Current operating status
+
+- PRs #272–#284: **MERGED**.
+- PR #285: **OPEN; independent review pending**.
+- Research evidence admission: **BLOCKED** pending verified data provenance, complete point-in-time coverage and durable rights.
+- Real-data OOS profitability evidence: **NOT ESTABLISHED**.
+- PAPER execution authorization: **NOT GRANTED**; automatic schedule remains paused and LIVE remains disabled.
+- Protected paths and protected Workstream B artifacts remain excluded.
+- Overall project completion: **UNRATED**; proposed weights remain unapproved and must not be used to calculate a percentage.
+
+### Next engineering priorities
+
+1. Complete independent review of PR #285 on its exact head.
+2. Define and independently review an authoritative feature catalog and deterministic feature-calculation semantics before any signal evaluation. Keep feature IDs declarative until then.
+3. Verify cost-model implementation semantics and actual execution-cost assumptions against registered cost-model IDs.
+4. Continue point-in-time data-rights/provenance research without probes, downloads, account creation, payments or credential use.
+5. Only after the preceding gates pass, conduct real-data, cost-adjusted chronological OOS validation. Keep all outputs research-only and PAPER-ineligible pending a separate security and integration review.
+
+
+## 11 December 2026 — deterministic research pipeline progress
+
+This addendum records the exact GitHub state checked on 11 December 2026. Default branch `main` is now at `b57f70ec1f7163ffb9a88ce096732ceeb7115284`. PRs #285, #287 and #289 have merged; PRs #286, #288 and #290–#292 remain open.
+
+| PR | Exact head | Change | Exact-head verification | Independent review |
+|---|---|---|---|---|
+| #285 | `be783186b38a2c3cf743ab9b7b520c38b9cba1af` | Typed declarative entry/exit/invalidation rules bound to frozen parameter bytes | Offline workflow #94: 144/144 tests on Python 3.11 and 144/144 on Python 3.13; CodeQL passed | MERGED as `761b81c2a530e97b31acd7efbcbdf97839229372` |
+| #286 | `abfbf094f4f7ff4348da33f4acf58e8da94d84e6` | Tracker reconciliation | Documentation-only | Re-review requested after tracker update |
+| #287 | `cdfbb8f638b8e33b066857082bf8c199801a8e86` | SolArchive and compact Solana dataset rights leads; both remain NOT ADMITTED | Documentation-only; no data downloaded or endpoint probed; CodeQL passed | MERGED as `6201afd1368e59bb8492621de35731484cd10963` |
+| #288 | `2d64c7af49f59865f5da4ff76173de334bbd1094` | Immutable deterministic OHLCV feature catalog, basis-candle binding and pure rule evaluator/compiled-plan adapter; stacked-PR CI trigger correction | Offline workflow #118: 162/162 tests on Python 3.11 and 162/162 on Python 3.13; PR check run #948 succeeded | Re-review requested after workflow update |
+| #289 | `36fa2143efd2226f62630e79ec8a4de4d60d0364` | Reject missing volume in the Solana meme momentum adapter and pure calculation function | Exact-head safe-component, compatibility and Solana PAPER E2E workflows and CodeQL succeeded | MERGED as `b57f70ec1f7163ffb9a88ce096732ceeb7115284` |
+| #290 | `c4cdc3e6f8c2ebf97a8f7e1fc368f4c3a526164e` | Actual typed compiler → one-call candle/feature-set/rule evaluator; compiler validates feature IDs/units | Offline workflow #139: 168/168 tests on Python 3.11 and 168/168 on Python 3.13 | Review requested; pending |
+| #291 | `cc3c384cede3226a08d2a838ded1202a1311771a` | Versioned round-trip cost aggregation model; required explicit cost-model digest bound into preregistered hypotheses and OOS evidence | Code workflow #136 on code head `b63ac0e717f60afe6ba0a1098456a165eb49828e`: 142/142 tests on Python 3.11 and 142/142 on Python 3.13; final commit is documentation-only | Review requested; pending |
+| #292 | `7daeb3c16c98937d755f66419eed27b2c085bd74` | Additional free-data rights assessment: Zinteck/MELT, The Glitch List SOL/USDT and Kamat companion data; all remain NOT ADMITTED | Documentation-only | Review requested; pending |
+
+### What #288 establishes
+
+- Seven fixed feature IDs with explicit units, lookback lengths and documented semantics: one-period close return, 20-candle SMA gap, 20-period volume ratio, 14-period ATR, 20-return realized volatility, candle body and close location.
+- Calculations use Decimal arithmetic in a fixed 40-digit local context; the feature catalog is immutable.
+- Each calculated feature includes the basis candle open time and canonical-candle SHA-256. The evaluator rejects feature snapshots whose basis candles differ.
+- The evaluator verifies canonical rule-plan and preregistered parameter digests, supported feature IDs/units, operators and exact feature inputs. It returns research-only entry/exit/invalidation booleans and condition results, not BUY/SELL decisions.
+- The compiled-plan adapter rechecks schema and false PAPER/LIVE flags.
+- Insufficient history, unsupported features, nonuniform timestamps, missing/zero volume baselines, zero-range close location, duplicate requests, mismatched digests and mixed-basis inputs fail closed.
+- No thresholds, strategy decisions, data admission, PAPER eligibility or execution authority are added.
+
+### What #290 establishes
+
+- It imports the actual typed compiler implementation from PR #285 and exercises its real `CompiledRulePlan` output, not a structurally similar mock object.
+- The compiler now checks feature IDs and units against the immutable catalog before emitting a plan; unknown IDs and unit mismatches are rejected before evaluation.
+- It exposes a one-call offline evaluator that verifies the compiled plan, derives the exact required feature IDs, calculates the catalogued OHLCV feature set from validated candles and evaluates those exact values.
+- It verifies the parameter/rule digests and basis-candle identity survive the full path, and rejects a mutated execution-authorization flag.
+- Exact-head isolated run #139 passed 168/168 tests on both supported Python runtimes.
+- This proves a deterministic offline code path on synthetic fixtures only. It does not prove market-data provenance, profitability, live signal quality, or execution readiness.
+- PR #290 is intentionally stacked on PR #288 and includes the compiler source from PR #285. After #285 and #288 merge, retarget #290 to `main`, rerun checks and obtain independent review on the final head.
+
+### What #291 establishes
+
+- The `round_trip_costs_v1` identifier now resolves to one canonical, SHA-256-pinned aggregation specification.
+- Walk-forward validation rejects unregistered cost-model IDs and uses the same calculation function for fold metrics and sign-test net returns.
+- Walk-forward results record the model ID and exact model digest.
+- The model only adds four caller-supplied round-trip cost components (fee, spread, slippage and market impact). It does not estimate or independently verify those component values or their provenance. No market-cost assumptions or default rates were invented.
+- The exact cost-model digest is a required explicit field in preregistered hypotheses and walk-forward evidence; no implicit default is used. The binding layer compares both model ID and digest. The canonical spec pins Decimal precision and input bounds, and calculations use a local Decimal context.
+- Exact code-head isolated run #130 passed 142/142 tests on Python 3.11 and 142/142 on Python 3.13.
+- Exact-head isolated run #121 passed 138/138 tests on Python 3.11 and 138/138 on Python 3.13.
+
+### What #292 establishes
+
+- Adds three public dataset leads to the rights assessment without downloading data or probing endpoints.
+- Zinteck/MELT is relevant to Pump.fun launch behavior but declares CC BY-NC 4.0, is approximately 25.5 GB, and has unresolved publisher/upstream provenance; NOT ADMITTED.
+- The Glitch List pack is SOL/USDT context, not memecoin-token history; its `other`/personal research and trading-bot terms need authoritative verification; NOT ADMITTED.
+- Kamat’s CC BY 4.0 companion dataset is a small system-specific paper-trade/rejection benchmark, not general market history or independent profitability evidence; NOT ADMITTED as market data.
+
+### What #289 establishes
+
+- Missing candle volume is no longer silently converted to reported zero.
+- Both the strategy adapter and pure momentum function reject missing volume explicitly.
+- Reported zero volume remains distinct from missing volume.
+- This is an input-integrity safeguard, not a profitability or strategy-performance result.
+
+### Remaining hard blockers and next work
+
+1. Refresh exact-head independent review and required checks for PR #288. After it merges, retarget stacked PR #290 to `main`, rerun exact-head CI and obtain independent approval on its final head. PR #285, #287 and #289 are already merged.
+2. Bind frozen parameter documents to the exact compiler/catalog behavior; thresholds remain unset until owner-approved.
+3. Verify cost-model implementation semantics and execution-cost assumptions against registered cost-model IDs.
+4. Continue point-in-time data-rights/provenance research without probes, downloads, account creation, payments or credential use. No dataset is admitted until durable rights, capture provenance, complete coverage and retention permission are independently evidenced.
+5. Only after all prior gates pass, conduct real-data, cost-adjusted chronological OOS validation. Keep all outputs research-only and PAPER-ineligible pending separate security/integration review.
+
+### Current operating status
+
+- PR #285: **MERGED** (`761b81c2a530e97b31acd7efbcbdf97839229372`).
+- PR #287: **MERGED** (`6201afd1368e59bb8492621de35731484cd10963`).
+- PR #289: **MERGED** (`b57f70ec1f7163ffb9a88ce096732ceeb7115284`).
+- PRs #286 and #288: **OPEN; updated heads require refreshed independent review; not merged**.
+- PR #290: **OPEN; exact-head CI passed; independent review pending; stacked on #288**.
+- PR #291: **OPEN; exact-head code CI passed; final docs-only head awaits independent review**.
+- PR #292: **OPEN; documentation-only rights assessment; independent review pending**.
+- Research evidence admission: **BLOCKED**.
+- Real-data OOS profitability evidence: **NOT ESTABLISHED**.
+- PAPER execution authorization: **NOT GRANTED**; automatic schedule remains paused.
+- LIVE: **DISABLED**.
+- Protected paths and Workstream B artifacts: remain excluded.
+- Overall project completion: **UNRATED**; proposed weights remain unapproved and must not be used to calculate a percentage.
