@@ -1,0 +1,53 @@
+//@version=6
+strategy("TMM TradingView PAPER Signal V1", overlay=true, pyramiding=0,
+     initial_capital=1000, currency=currency.USD,
+     commission_type=strategy.commission.percent, commission_value=0.20,
+     slippage=2, process_orders_on_close=true)
+
+// Research template only. Use a crypto SPOT chart, never a perpetual/futures chart.
+// Strategy Tester costs are assumptions, not measured execution costs.
+secretInput = input.string("REPLACE_WITH_RANDOM_32_PLUS_CHAR_SECRET", "Webhook secret (keep private)")
+fastLen = input.int(9, "Fast EMA", minval=2, maxval=100)
+slowLen = input.int(21, "Slow EMA", minval=3, maxval=200)
+rsiLen = input.int(14, "RSI length", minval=2, maxval=50)
+rsiFloor = input.float(52.0, "Minimum RSI", minval=1, maxval=99)
+volumeLen = input.int(20, "Volume average", minval=2, maxval=200)
+volumeMultiple = input.float(1.2, "Volume multiple", minval=0.1, maxval=10, step=0.1)
+stopLossPct = input.float(1.0, "Stop loss (%)", minval=0.1, maxval=20, step=0.1)
+takeProfitPct = input.float(2.0, "Take profit (%)", minval=0.1, maxval=50, step=0.1)
+
+if barstate.isfirst and syminfo.type != "crypto"
+    runtime.error("TMM V1 accepts crypto charts only. Select a spot market; do not use derivatives.")
+
+fast = ta.ema(close, fastLen)
+slow = ta.ema(close, slowLen)
+rsi = ta.rsi(close, rsiLen)
+volAvg = ta.sma(volume, volumeLen)
+ready = not na(fast) and not na(slow) and not na(rsi) and not na(volAvg)
+longSignal = barstate.isconfirmed and ready and fast > slow and close > fast and rsi >= rsiFloor and volume > volAvg * volumeMultiple
+var float stopPrice = na
+var float targetPrice = na
+
+makePayload(string action) =>
+    string eventId = syminfo.tickerid + "|" + timeframe.period + "|" + str.tostring(time) + "|" + action
+    '{"secret":"' + secretInput + '","event_id":"' + eventId + '","symbol":"' + syminfo.tickerid +
+      '","action":"' + action + '","timeframe":"' + timeframe.period + '","timestamp_ms":' +
+      str.tostring(timenow) + ',"price":' + str.tostring(close, format.mintick) +
+      ',"market_type":"spot","strategy":"TMM_TV_EMA_RSI_V1"}'
+
+if longSignal and strategy.position_size == 0
+    stopPrice := close * (1.0 - stopLossPct / 100.0)
+    targetPrice := close * (1.0 + takeProfitPct / 100.0)
+    strategy.entry("LONG", strategy.long, alert_message=makePayload("BUY"))
+
+if strategy.position_size > 0 and not na(stopPrice) and not na(targetPrice)
+    strategy.exit("LONG_EXIT", "LONG", stop=stopPrice, limit=targetPrice, alert_message=makePayload("EXIT"))
+
+if strategy.position_size == 0 and strategy.position_size[1] > 0
+    stopPrice := na
+    targetPrice := na
+
+plot(fast, "Fast EMA", color=color.teal)
+plot(slow, "Slow EMA", color=color.orange)
+plot(strategy.position_size > 0 ? stopPrice : na, "Stop loss (%)", color=color.red, style=plot.style_linebr)
+plot(strategy.position_size > 0 ? targetPrice : na, "Take profit (%)", color=color.lime, style=plot.style_linebr)
