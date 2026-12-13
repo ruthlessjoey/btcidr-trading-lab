@@ -53,9 +53,11 @@ def validate_alert(
         raise AlertRejected("symbol is not on the server-side spot allowlist")
     if payload.get("market_type") != "spot":
         raise AlertRejected("only explicitly allowlisted spot markets are accepted")
-    if payload.get("action") not in ALLOWED_ACTIONS:
+    action = payload.get("action")
+    if not isinstance(action, str) or action not in ALLOWED_ACTIONS:
         raise AlertRejected("only BUY and EXIT alerts are accepted")
-    if payload.get("timeframe") not in ALLOWED_TIMEFRAMES:
+    timeframe = payload.get("timeframe")
+    if not isinstance(timeframe, str) or timeframe not in ALLOWED_TIMEFRAMES:
         raise AlertRejected("timeframe is not permitted")
     if not isinstance(payload.get("strategy"), str) or payload["strategy"] != "TMM_TV_EMA_RSI_V1":
         raise AlertRejected("unknown strategy identity")
