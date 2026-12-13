@@ -96,11 +96,17 @@ def validate_binance_market_data_url(url):
             symbols = json.loads(params["symbols"])
         except (TypeError, ValueError) as exc:
             raise ValueError("symbols must be a JSON array") from exc
-        if (not isinstance(symbols, list) or not 1 <= len(symbols) <= 100
-                or len(set(symbols)) != len(symbols)
-                or any(not isinstance(symbol, str) or re.fullmatch(r"[A-Z0-9]{2,30}", symbol) is None
-                       for symbol in symbols)):
-            raise ValueError("symbols must contain 1 to 100 unique canonical spot symbols")
+        if not isinstance(symbols, list) or not 1 <= len(symbols) <= 100:
+            raise ValueError("symbols batch must contain 1 to 100 entries")
+        invalid_positions = [
+            index for index, symbol in enumerate(symbols)
+            if not isinstance(symbol, str) or re.fullmatch(r"[A-Z0-9]{2,30}", symbol) is None
+        ]
+        if invalid_positions:
+            raise ValueError(f"symbols batch has noncanonical identifiers at positions {invalid_positions[:5]}")
+        duplicate_count = len(symbols) - len(set(symbols))
+        if duplicate_count:
+            raise ValueError(f"symbols batch contains {duplicate_count} duplicate identifiers")
     else:
         if set(params) != {"symbol", "interval", "startTime", "limit"}:
             raise ValueError("klines query must use the bounded first-candle contract")
