@@ -1428,3 +1428,10 @@ This addendum records draft work on isolated branches; it does not change the de
 - No admitted multi-regime dataset currently supports the required 240-trade OOS evidence for the six arms. Real-data profitability remains **NOT ESTABLISHED**; the $250/day target remains **NOT VALIDATED**.
 - The new probation policy is research-only. Passing it does not set `paper_eligible` or `execution_authorized` to true.
 - LIVE remains **DISABLED**. No wallet connection, deposits, withdrawals, real-money orders or execution are enabled.
+
+
+### TradingView percentage risk parameters — PR #299 follow-up
+
+- Pine strategy now exposes configurable percentage stop-loss and take-profit inputs, defaulting to **1% stop / 2% target**. These are research defaults, not optimized or validated parameters.
+- Updated TradingView receiver CI after this source revision: **8/8 tests passed on Python 3.11 and 3.13**, run 49127621179. These tests cover the webhook receiver, not Pine compilation.
+- Pine Script compilation in TradingView and historical performance remain unverified.
