@@ -1398,3 +1398,40 @@ The old conflict PRs #288, #290, #291 and the intermediate clean-but-stale PR #2
 - Manual PAPER cycle: **AVAILABLE BUT NOT DISPATCHED**; automatic schedule paused.
 - LIVE: **DISABLED**.
 - Overall project completion: **UNRATED** until scope, weights and evidence are approved.
+
+
+## 2026-12-13 addendum — TradingView and profitability probation
+
+This addendum records draft work on isolated branches; it does not change the default branch or authorize execution.
+
+### TradingView PAPER alert integration — PR #299
+
+- Draft PR: https://github.com/ruthlessjoey/btcidr-trading-lab/pull/299
+- Adds Pine Script v6 long-only EMA/RSI/volume signal template with ATR stop and 2R target, plus a fail-closed authenticated webhook inbox.
+- Accepted alerts are deduplicated and stored as `PENDING_REVIEW`; the integration does not place orders or connect to a wallet/exchange.
+- Isolated receiver tests: **8/8 passed on Python 3.11 and 3.13**, workflow run 49126373602.
+- Still unverified: Pine compilation in TradingView, HTTPS hosting, persistent deployment storage, end-to-end alert delivery, and a reviewed M5 → M6 PAPER consumer.
+- PR remains draft; not merged.
+
+### 70% strategy probation gate — PR #300
+
+- Draft PR: https://github.com/ruthlessjoey/btcidr-trading-lab/pull/300
+- Adds a reusable policy over the existing walk-forward evaluator: minimum 70% net win rate in every OOS fold; four required regimes; at least 60 OOS trades per fold and 240 total; positive net expectancy; profit factor >= 1.50; maximum serial-trade drawdown 10%; worst trade no worse than -200 bps; Bonferroni-adjusted exact sign-test alpha 0.01.
+- The existing six strategy families form research hypotheses, not autonomous running bots.
+- Current pinned research config is one market (BTCUSDT, daily candles), so the initial research matrix is **six strategy hypotheses × one market = six arms**. It is not a multi-market or memecoin dataset.
+- Isolated probation-policy tests: **7/7 passed on Python 3.11 and 3.13**, including synthetic-only integration with the walk-forward evaluator; exact policy branch-head run 49127484957 passed.
+- These tests verify policy and arm-construction mechanics only; they do not test market performance.
+
+### Performance and safety status
+
+- $10 starting equity to $250 net/day requires **2,500% net daily return**. The 70% win-rate threshold is not evidence of that dollar return.
+- No admitted multi-regime dataset currently supports the required 240-trade OOS evidence for the six arms. Real-data profitability remains **NOT ESTABLISHED**; the $250/day target remains **NOT VALIDATED**.
+- The new probation policy is research-only. Passing it does not set `paper_eligible` or `execution_authorized` to true.
+- LIVE remains **DISABLED**. No wallet connection, deposits, withdrawals, real-money orders or execution are enabled.
+
+
+### TradingView percentage risk parameters — PR #299 follow-up
+
+- Pine strategy now exposes configurable percentage stop-loss and take-profit inputs, defaulting to **1% stop / 2% target**. These are research defaults, not optimized or validated parameters.
+- Updated TradingView receiver CI after this source revision: **8/8 tests passed on Python 3.11 and 3.13**, run 49127621179. These tests cover the webhook receiver, not Pine compilation.
+- Pine Script compilation in TradingView and historical performance remain unverified.
