@@ -5,8 +5,8 @@ from urllib.parse import parse_qs, urlsplit
 
 from markets.research.binance_spot_universe import (
     EXCHANGE_INFO_URL,
-    TICKER_24H_PATH,
-    BOOK_TICKER_PATH,
+    TICKER_24H_URL,
+    BOOK_TICKER_URL,
     scan_binance_spot_universe,
 )
 
@@ -21,8 +21,9 @@ def market(symbol, base, quote="USDT", spot=True, status="TRADING"):
     }
 
 
-def ticker(symbol, volume="2500000", trades=2500):
-    return {"symbol": symbol, "quoteVolume": volume, "count": trades}
+def ticker(symbol, volume="2500000", trades=2500, close_time=None):
+    close_time = close_time if close_time is not None else int(NOW.timestamp() * 1000)
+    return {"symbol": symbol, "quoteVolume": volume, "count": trades, "closeTime": close_time}
 
 
 def book(symbol, bid="0.999", ask="1.001"):
@@ -45,12 +46,14 @@ class FakeFetch:
     def __call__(self, url):
         self.urls.append(url)
         if url == EXCHANGE_INFO_URL:
-            return json.dumps({"symbols": self.markets}).encode()
-        if url == TICKER_24H_URL:
-            return json.dumps(self.tickers).encode()
-        if url == BOOK_TICKER_URL:
-            return json.dumps(self.books).encode()
+            return json.dumps({"serverTime": int(NOW.timestamp() * 1000), "symbols": self.markets}).encode()
         parsed = urlsplit(url)
+        if parsed.path.endswith("/ticker/24hr"):
+            symbols = json.loads(parse_qs(parsed.query)["symbols"][0])
+            return json.dumps([row for row in self.tickers if row["symbol"] in symbols]).encode()
+        if parsed.path.endswith("/ticker/bookTicker"):
+            symbols = json.loads(parse_qs(parsed.query)["symbols"][0])
+            return json.dumps([row for row in self.books if row["symbol"] in symbols]).encode()
         params = parse_qs(parsed.query)
         symbol = params["symbol"][0]
         return json.dumps(self.candles.get(symbol, [])).encode()
@@ -98,6 +101,13 @@ class BinanceUniverseScanTests(unittest.TestCase):
         report = scan_binance_spot_universe(fetch=fetch, clock=lambda: NOW, max_listing_probes=1)
         self.assertEqual(report.probed, 1)
         self.assertEqual(report.unprobed, 1)
+
+    def test_rejects_stale_ticker_timestamp(self):
+        stale_time = int((NOW - timedelta(minutes=5)).timestamp() * 1000)
+        fetch = FakeFetch(tickers=[ticker("AAAUSDT", close_time=stale_time), ticker("BBBUSDT", "3000000", 3000)])
+        report = scan_binance_spot_universe(fetch=fetch, clock=lambda: NOW)
+        by_symbol = {item.symbol: item for item in report.results}
+        self.assertIn("SNAPSHOT_STALE", by_symbol["AAAUSDT"].reason_codes)
 
     def test_rejects_malformed_exchange_responses(self):
         def bad_fetch(url):

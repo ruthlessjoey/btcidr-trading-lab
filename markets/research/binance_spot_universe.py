@@ -123,6 +123,15 @@ def _eligible_base(base: object, policy: UniversePolicy) -> bool:
     return not any(base.endswith(suffix) for suffix in policy.excluded_base_suffixes)
 
 
+def _milliseconds_datetime(value: object) -> datetime | None:
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        return None
+    try:
+        return datetime.fromtimestamp(value / 1000, tz=timezone.utc)
+    except (OverflowError, OSError, ValueError):
+        return None
+
+
 def _first_candle_time(raw: object) -> datetime | None:
     if not isinstance(raw, list) or not raw:
         return None
@@ -170,12 +179,15 @@ def scan_binance_spot_universe(
 
     started = _aware_utc(clock())
     exchange_info = _json(fetch, EXCHANGE_INFO_URL)
-    tickers = _index(_json(fetch, TICKER_24H_URL), "24hr ticker")
-    books = _index(_json(fetch, BOOK_TICKER_URL), "book ticker")
     if not isinstance(exchange_info, dict) or not isinstance(exchange_info.get("symbols"), list):
         raise ValueError("exchangeInfo response is missing its symbols list")
+    server_now = _milliseconds_datetime(exchange_info.get("serverTime"))
+    if server_now is None:
+        raise ValueError("exchangeInfo response is missing a valid serverTime")
+    if abs((started - server_now).total_seconds()) > 30:
+        raise ValueError("Binance server time differs from the local clock by more than 30 seconds")
 
-    candidates = []
+    eligible_metadata = []
     for meta in exchange_info["symbols"]:
         if not isinstance(meta, dict):
             continue
@@ -190,37 +202,53 @@ def scan_binance_spot_universe(
             continue
         if quote not in policy.allowed_quote_assets or not _eligible_base(base, policy):
             continue
-        ticker = tickers.get(symbol)
-        book = books.get(symbol)
-        if ticker is None or book is None:
-            continue
+        eligible_metadata.append((symbol, base, quote))
+
+    tickers: dict[str, dict] = {}
+    books: dict[str, dict] = {}
+    for offset in range(0, len(eligible_metadata), SYMBOL_BATCH_SIZE):
+        batch = [row[0] for row in eligible_metadata[offset:offset + SYMBOL_BATCH_SIZE]]
+        params = urlencode({"symbols": json.dumps(batch, separators=(",", ":"))})
+        ticker_batch = _index(_json(fetch, f"{TICKER_24H_PATH}?{params}"), "24hr ticker")
+        book_batch = _index(_json(fetch, f"{BOOK_TICKER_PATH}?{params}"), "book ticker")
+        if set(ticker_batch) != set(batch) or set(book_batch) != set(batch):
+            raise ValueError("Binance ticker batch did not return exactly the requested symbols")
+        if set(tickers).intersection(ticker_batch) or set(books).intersection(book_batch):
+            raise ValueError("duplicate symbol appeared across ticker batches")
+        tickers.update(ticker_batch)
+        books.update(book_batch)
+
+    candidates = []
+    for symbol, base, quote in eligible_metadata:
+        ticker = tickers[symbol]
+        book = books[symbol]
         volume = _decimal(ticker.get("quoteVolume"))
         trades = ticker.get("count")
         bid = _decimal(book.get("bidPrice"))
         ask = _decimal(book.get("askPrice"))
+        ticker_time = _milliseconds_datetime(ticker.get("closeTime"))
         if volume is None or volume < policy.min_quote_volume_24h:
             continue
         if isinstance(trades, bool) or not isinstance(trades, int) or trades < policy.min_trade_count_24h:
             continue
-        if bid is None or ask is None:
+        if bid is None or ask is None or ticker_time is None:
             continue
         spread = _spread_bps(bid, ask)
         if spread is None or spread > policy.max_spread_bps:
             continue
-        candidates.append((symbol, base, quote, volume, trades, bid, ask))
+        candidates.append((symbol, base, quote, volume, trades, bid, ask, ticker_time))
 
     candidates.sort(key=lambda item: (-item[3], item[0]))
     selected = candidates[:max_listing_probes]
     results: list[MarketScreenResult] = []
 
-    for symbol, base, quote, volume, trades, bid, ask in selected:
+    for symbol, base, quote, volume, trades, bid, ask, ticker_time in selected:
         query = urlencode({"symbol": symbol, "interval": "1d", "startTime": 0, "limit": 1})
         url = f"{BASE_URL}/api/v3/klines?{query}"
         first_candle = _first_candle_time(_json(fetch, url))
         if first_candle is None:
             results.append(_rejected(symbol, "FIRST_AVAILABLE_CANDLE_UNAVAILABLE"))
             continue
-        captured = _aware_utc(clock())
         snapshot = SpotMarketSnapshot(
             venue_id="binance",
             symbol=symbol,
@@ -234,9 +262,9 @@ def scan_binance_spot_universe(
             bid_price=bid,
             ask_price=ask,
             first_available_candle_at_utc=first_candle,
-            captured_at_utc=captured,
+            captured_at_utc=ticker_time,
         )
-        results.append(screen_market(snapshot, policy, now_utc=captured))
+        results.append(screen_market(snapshot, policy, now_utc=server_now))
 
     completed = _aware_utc(clock())
     return UniverseScanReport(

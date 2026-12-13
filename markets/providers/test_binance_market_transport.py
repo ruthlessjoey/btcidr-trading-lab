@@ -47,7 +47,7 @@ class BinanceMarketTransportTests(unittest.TestCase):
             "https://www.tokocrypto.com/api/v3/klines",
             "https://www.tokocrypto.site/api/v3/klines",
             "https://data-api.binance.vision/api/v3/account",
-            "https://data-api.binance.vision/api/v3/ticker/24hr",
+            "https://data-api.binance.vision/api/v3/ticker/24hr?symbols=%5B%22BTCUSDT%22%5D",
             "https://data-api.binance.vision/api/v3/ticker/bookTicker?symbols=%5B%22BTCUSDT%22%2C%22BTCUSDT%22%5D",
             "https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1m&startTime=0&limit=1000",
         )
@@ -74,7 +74,7 @@ class BinanceMarketTransportTests(unittest.TestCase):
             return FakeResponse(b'{"ok":true}', url=request.full_url)
 
         body = live_binance_market_data_transport(
-            "https://data-api.binance.vision/api/v3/ticker/24hr",
+            "https://data-api.binance.vision/api/v3/ticker/24hr?symbols=%5B%22BTCUSDT%22%5D",
             opener=opener,
             max_bytes=100,
         )
@@ -88,7 +88,7 @@ class BinanceMarketTransportTests(unittest.TestCase):
 
         with self.assertRaises(TransportFailure):
             live_binance_market_data_transport(
-                "https://data-api.binance.vision/api/v3/ticker/24hr",
+                "https://data-api.binance.vision/api/v3/ticker/24hr?symbols=%5B%22BTCUSDT%22%5D",
                 opener=too_large,
                 max_bytes=10,
             )
@@ -98,7 +98,7 @@ class BinanceMarketTransportTests(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             live_binance_market_data_transport(
-                "https://data-api.binance.vision/api/v3/ticker/24hr",
+                "https://data-api.binance.vision/api/v3/ticker/24hr?symbols=%5B%22BTCUSDT%22%5D",
                 opener=redirected,
             )
 
