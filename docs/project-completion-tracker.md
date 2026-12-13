@@ -1406,9 +1406,26 @@ The old conflict PRs #288, #290, #291 and the intermediate clean-but-stale PR #2
 - Branch: `research/spot-universe-admission-v1`
 - Current implementation commit before this tracker-only update: `faf4284ddc4357318992c8b91bee51c53a228ec4`.
 - Adds an offline, deterministic first-stage spot-market screen for allowlisted venues and quote assets, explicit spot permission, active trading status, 24-hour quote volume/trade count, top-of-book spread, minimum listing age, snapshot freshness, stablecoin/leveraged-token exclusions, duplicate venue/symbol rejection, and deterministic output ordering.
-- The initial research policy is configurable; current test defaults are 1,000,000 quote units 24h volume, 1,000 trades, maximum 50 bps observed spread, 30-day listing age, 120-second snapshot freshness, and 5-second future timestamp tolerance. These are screening assumptions, not venue approvals or execution guarantees.
-- All screen results permanently remain `research_admitted=false`, `paper_eligible=false`, and `execution_authorized=false`. The module performs no network access, persistence, historical admission, order execution, or wallet access.
+- The initial research policy is configurable; current test defaults are 1,000,000 quote units 24h volume, 1,000 trades, maximum 50 bps observed spread, 30-day earliest-available-candle history lower bound (not an asserted official listing date), 120-second snapshot freshness, and 5-second future timestamp tolerance. These are screening assumptions, not venue approvals or execution guarantees.
+- All screen results permanently remain `research_admitted=false`, `paper_eligible=false`, and `execution_authorized=false`. The offline screening functions perform no network access or persistence. The companion scanner added later performs bounded unauthenticated Binance public-data GETs only, keeps records in memory, and emits aggregate counts only; it does not admit historical data, execute orders, or access wallets.
 - Exact-head isolated tests: GitHub Actions run 49128368860 passed on Python 3.11 and 3.13 (13 test methods). Existing offline research-contract run 49128368895 passed on Python 3.11 and 3.13.
 - CodeQL run 49128365330 was still in progress at the time of this update.
 - The first CI attempt exposed an escaped Python-version string in the new workflow; corrected in commit `faf4284ddc4357318992c8b91bee51c53a228ec4`. The corrected exact-head run passed.
 - This PR is draft and unmerged. Market-universe screening is not historical dataset admission, strategy evidence, PAPER authorization, or proof of profitability. Existing M6 authority remains unchanged.
+
+
+## 2026-12-13 follow-up addendum — live spot scan and data-rights boundary
+
+- PR #301 remains **OPEN / DRAFT / UNMERGED**. Latest code head tested: `3254ac10560b8de7911db9691837ac4c8067aff8`; the tracker-only commit follows that tested code head.
+- Added a read-only Binance Spot universe scanner using only `data-api.binance.vision`: filtered `exchangeInfo`, bounded batches of up to 100 symbols for 24-hour ticker and book ticker, a fresh server-time request, and at most 200 earliest-available daily-candle probes.
+- Strict transport: HTTPS, exact host allowlist, five approved GET paths, bounded query schemas, redirect refusal, 4 MiB response cap, and noncanonical symbol rejection. No Binance trading host, authenticated endpoint, Tokocrypto endpoint, wallet, credential, order, or withdrawal access.
+- Corrected the timestamp reference to use Binance server time fetched after ticker/book snapshots. The first scan's false future-time rejections were superseded by the corrected run.
+- Exact-head isolated tests: run **49130463330**, **25/25 passed** on Python 3.11 and Python 3.13.
+- Existing offline research-contract validation: run **49130463326**, passed on Python 3.11 and Python 3.13.
+- CodeQL: run **49130458892**, Python and Actions analyses passed.
+- Corrected read-only live scan: run **49130463330**, success. It found **128 preliminary candidates**, probed all 128, and passed **123** through the metadata screen. Rejections: 3 insufficient historical-candle age and 2 stale snapshots; 4 noncanonical identifiers were skipped before ticker requests. No candidates remained unprobed.
+- Six existing strategy families × 123 screened markets = **738 potential market/strategy research combinations**. This is a capacity count only; no strategy arms were instantiated or backtested. No market symbols or raw market data were persisted or emitted.
+- Every scan result remains `research_admitted=false`, `paper_eligible=false`, and `execution_authorized=false`. A current market metadata pass is not historical data admission, point-in-time universe proof, strategy profitability evidence, or execution readiness.
+- Added `docs/research/binance_spot_data_rights_2026-12-13.md`. It separates `data-api.binance.vision` REST market data from `data.binance.vision` historical archives. The reviewed archive terms permit private personal non-production backtesting but prohibit archive-derived live proprietary execution and commercial signal generation. Archive-derived research remains non-production only. Kraken remains excluded pending rights clarification.
+- `markets/providers/binance_vision.py` metadata was corrected: the REST adapter is governed by applicable API Market Data Terms; no blanket retention, commercial, or live-trading permission is inferred.
+- Main remains unchanged; no PR merge or live execution occurred. Historical dataset admission, strategy OOS profitability, M5→M6 integration, and PAPER execution remain unverified. LIVE remains disabled. Overall completion remains **UNRATED**.
