@@ -1,4 +1,4 @@
-"""Bounded, in-memory Binance Spot daily candle retrieval.
+"""Bounded, in-memory Binance Spot candle retrieval.
 
 Only unauthenticated public REST GETs to data-api.binance.vision are used.
 Raw candles remain in memory; this module does not persist or print them.
@@ -23,7 +23,14 @@ from ..providers.transport import live_binance_market_data_transport
 BASE_URL = "https://data-api.binance.vision"
 TIME_URL = BASE_URL + "/api/v3/time"
 KLINES_URL = BASE_URL + "/api/v3/klines"
-DAILY_INTERVAL_SECONDS = 86400
+INTERVAL_SECONDS = {
+    "5m": 300,
+    "15m": 900,
+    "1h": 3600,
+    "4h": 14400,
+    "1d": 86400,
+}
+DAILY_INTERVAL_SECONDS = INTERVAL_SECONDS["1d"]
 DAILY_INTERVAL_MILLISECONDS = DAILY_INTERVAL_SECONDS * 1000
 MAX_HISTORY_SYMBOLS = 200
 DEFAULT_DAILY_CANDLE_LIMIT = 500
@@ -33,7 +40,7 @@ _SYMBOL_RE = re.compile(r"[A-Z0-9]+(?:[._-][A-Z0-9]+)*\Z")
 
 
 @dataclass(frozen=True)
-class SymbolDailyHistory:
+class SymbolCandleHistory:
     symbol: str
     candles: tuple[Candle, ...]
     accepted: bool
@@ -41,9 +48,10 @@ class SymbolDailyHistory:
 
 
 @dataclass(frozen=True)
-class DailyHistoryReport:
-    histories: tuple[SymbolDailyHistory, ...]
+class CandleHistoryReport:
+    histories: tuple[SymbolCandleHistory, ...]
     requested_symbols: int
+    interval: str
     server_time_utc: datetime
     dataset_sha256: str
 
@@ -60,6 +68,11 @@ class DailyHistoryReport:
         return sum(len(item.candles) for item in self.histories if item.accepted)
 
 
+# Backward-compatible type aliases for the daily-only adapter.
+SymbolDailyHistory = SymbolCandleHistory
+DailyHistoryReport = CandleHistoryReport
+
+
 def _json(fetch: Callable[[str], bytes], url: str):
     body = fetch(url)
     if not isinstance(body, (bytes, bytearray)):
@@ -67,7 +80,7 @@ def _json(fetch: Callable[[str], bytes], url: str):
     try:
         return json.loads(bytes(body).decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
-        raise ValueError("Binance daily history response was not bounded UTF-8 JSON") from exc
+        raise ValueError("Binance candle history response was not bounded UTF-8 JSON") from exc
 
 
 def _decimal(value: object, field: str) -> Decimal:
@@ -82,7 +95,7 @@ def _decimal(value: object, field: str) -> Decimal:
     return result
 
 
-def _parse_rows(raw: object, limit: int) -> tuple[tuple[int, int, Decimal, Decimal, Decimal, Decimal, Decimal], ...]:
+def _parse_rows(raw: object, limit: int, interval_ms: int) -> tuple[tuple[int, int, Decimal, Decimal, Decimal, Decimal, Decimal], ...]:
     if not isinstance(raw, list) or len(raw) > limit:
         raise ValueError("klines response must be a bounded array")
     parsed = []
@@ -95,12 +108,12 @@ def _parse_rows(raw: object, limit: int) -> tuple[tuple[int, int, Decimal, Decim
                 or isinstance(close_ms, bool) or not isinstance(close_ms, int)
                 or open_ms <= 0 or close_ms <= open_ms):
             raise ValueError("kline timestamps must be positive integer milliseconds")
-        if open_ms % DAILY_INTERVAL_MILLISECONDS != 0:
-            raise ValueError("daily kline open time is not aligned to UTC midnight")
-        if close_ms != open_ms + DAILY_INTERVAL_MILLISECONDS - 1:
-            raise ValueError("daily kline close time does not match its fixed interval")
+        if open_ms % interval_ms != 0:
+            raise ValueError("kline open time is not aligned to its interval")
+        if close_ms != open_ms + interval_ms - 1:
+            raise ValueError("kline close time does not match its fixed interval")
         if previous_open_ms is not None and open_ms <= previous_open_ms:
-            raise ValueError("daily klines must be strictly chronological")
+            raise ValueError("klines must be strictly chronological")
         previous_open_ms = open_ms
         parsed.append((
             open_ms, close_ms,
@@ -111,18 +124,19 @@ def _parse_rows(raw: object, limit: int) -> tuple[tuple[int, int, Decimal, Decim
     return tuple(parsed)
 
 
-def fetch_binance_spot_daily_history(
+def fetch_binance_spot_history(
     symbols: tuple[str, ...] | list[str],
     *,
+    interval: str = "1d",
     limit: int = DEFAULT_DAILY_CANDLE_LIMIT,
     fetch: Callable[[str], bytes] = live_binance_market_data_transport,
-) -> DailyHistoryReport:
-    """Fetch up to 1000 closed daily candles per symbol, in memory only.
+) -> CandleHistoryReport:
+    """Fetch up to 1000 closed candles per symbol for one fixed interval, in memory only.
 
-    Missing daily intervals are rejected rather than imputed. The currently
-    forming UTC daily candle is excluded using Binance server time fetched
-    after all kline responses. Network/HTTP failures abort the batch; malformed
-    individual symbol histories are recorded as rejected.
+    Missing intervals are rejected rather than imputed. The currently forming
+    candle is excluded using Binance server time fetched after all kline
+    responses. Network/HTTP failures abort the batch; malformed individual
+    symbol histories are recorded as rejected.
     """
     if isinstance(symbols, (str, bytes)) or not isinstance(symbols, (tuple, list)):
         raise TypeError("symbols must be a tuple or list")
@@ -132,18 +146,22 @@ def fetch_binance_spot_daily_history(
         raise ValueError("symbols must be unique")
     if any(not isinstance(symbol, str) or _SYMBOL_RE.fullmatch(symbol) is None or len(symbol) > 40 for symbol in symbols):
         raise ValueError("every symbol must be a canonical uppercase Binance identifier")
+    if not isinstance(interval, str) or interval not in INTERVAL_SECONDS:
+        raise ValueError("interval must be one of 5m, 15m, 1h, 4h, or 1d")
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MAX_DAILY_CANDLE_LIMIT:
         raise ValueError(f"limit must be an integer between 1 and {MAX_DAILY_CANDLE_LIMIT}")
     if not callable(fetch):
         raise TypeError("fetch must be callable")
 
+    interval_seconds = INTERVAL_SECONDS[interval]
+    interval_ms = interval_seconds * 1000
     parsed_by_symbol: dict[str, tuple] = {}
     rejected: dict[str, str] = {}
     for symbol in symbols:
-        query = urlencode({"symbol": symbol, "interval": "1d", "limit": limit})
+        query = urlencode({"symbol": symbol, "interval": interval, "limit": limit})
         url = f"{KLINES_URL}?{query}"
         try:
-            parsed_by_symbol[symbol] = _parse_rows(_json(fetch, url), limit)
+            parsed_by_symbol[symbol] = _parse_rows(_json(fetch, url), limit, interval_ms)
         except (TypeError, ValueError, OverflowError):
             rejected[symbol] = "MALFORMED_OR_IRREGULAR_HISTORY"
 
@@ -153,34 +171,38 @@ def fetch_binance_spot_daily_history(
         raise ValueError("Binance server time response is invalid")
     server_time = datetime.fromtimestamp(server_ms / 1000, tz=timezone.utc)
 
-    histories: list[SymbolDailyHistory] = []
+    histories: list[SymbolCandleHistory] = []
     for symbol in symbols:
         if symbol in rejected:
-            histories.append(SymbolDailyHistory(symbol, (), False, rejected[symbol]))
+            histories.append(SymbolCandleHistory(symbol, (), False, rejected[symbol]))
             continue
         rows = parsed_by_symbol[symbol]
         closed = tuple(row for row in rows if row[1] < server_ms)
         if len(closed) < MIN_CLOSED_CANDLES:
-            histories.append(SymbolDailyHistory(symbol, (), False, "INSUFFICIENT_CLOSED_HISTORY"))
+            histories.append(SymbolCandleHistory(symbol, (), False, "INSUFFICIENT_CLOSED_HISTORY"))
             continue
         if any(
-            closed[index][0] - closed[index - 1][0] != DAILY_INTERVAL_MILLISECONDS
+            closed[index][0] - closed[index - 1][0] != interval_ms
             for index in range(1, len(closed))
         ):
-            histories.append(SymbolDailyHistory(symbol, (), False, "MISSING_OR_IRREGULAR_DAILY_CANDLES"))
+            histories.append(SymbolCandleHistory(symbol, (), False, "MISSING_OR_IRREGULAR_CANDLES"))
             continue
-        candles = tuple(
-            Candle(
-                open_time_s=open_ms // 1000,
-                open=float(open_),
-                high=float(high),
-                low=float(low),
-                close=float(close),
-                volume=float(volume),
+        try:
+            candles = tuple(
+                Candle(
+                    open_time_s=open_ms // 1000,
+                    open=float(open_),
+                    high=float(high),
+                    low=float(low),
+                    close=float(close),
+                    volume=float(volume),
+                )
+                for open_ms, _, open_, high, low, close, volume in closed
             )
-            for open_ms, _, open_, high, low, close, volume in closed
-        )
-        histories.append(SymbolDailyHistory(symbol, candles, True, None))
+        except (TypeError, ValueError, OverflowError):
+            histories.append(SymbolCandleHistory(symbol, (), False, "INVALID_OHLCV_CANDLE"))
+            continue
+        histories.append(SymbolCandleHistory(symbol, candles, True, None))
 
     digest_payload = [
         {
@@ -193,9 +215,20 @@ def fetch_binance_spot_daily_history(
     ]
     canonical = json.dumps(digest_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False)
     dataset_digest = sha256(canonical.encode("utf-8")).hexdigest()
-    return DailyHistoryReport(
+    return CandleHistoryReport(
         histories=tuple(histories),
         requested_symbols=len(symbols),
+        interval=interval,
         server_time_utc=server_time,
         dataset_sha256=dataset_digest,
     )
+
+
+def fetch_binance_spot_daily_history(
+    symbols: tuple[str, ...] | list[str],
+    *,
+    limit: int = DEFAULT_DAILY_CANDLE_LIMIT,
+    fetch: Callable[[str], bytes] = live_binance_market_data_transport,
+) -> DailyHistoryReport:
+    """Compatibility wrapper for the daily-only research caller."""
+    return fetch_binance_spot_history(symbols, interval="1d", limit=limit, fetch=fetch)
