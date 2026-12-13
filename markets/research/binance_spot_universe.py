@@ -293,7 +293,11 @@ def main(argv: list[str] | None = None) -> int:
         }, sort_keys=True))
         return 2
     except Exception as exc:
-        print(json.dumps({"status": "SCAN_FAILED", "error_type": type(exc).__name__}, sort_keys=True))
+        print(json.dumps({
+            "status": "SCAN_FAILED",
+            "error_type": type(exc).__name__,
+            "detail": str(exc)[:200],
+        }, sort_keys=True))
         return 2
     print(json.dumps({
         "status": "SCAN_COMPLETE",
