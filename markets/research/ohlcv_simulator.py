@@ -16,7 +16,7 @@ from typing import Optional
 
 from ..candles import Candle, utc_datetime
 from .cost_model import calculate_trade_costs
-from .feature_calculations import FEATURE_CATALOG
+from .feature_calculations import FEATURE_CATALOG, FeatureCalculationError
 from .rule_evaluator import evaluate_compiled_rule_plan_from_candles
 from .walk_forward import TradeRecord
 
@@ -258,7 +258,17 @@ def simulate_compiled_plan(
             if index + 1 < max_warmup or closed_this_bar:
                 continue
 
-            evaluation = evaluate_compiled_rule_plan_from_candles(compiled_plan, candles[: index + 1])
+            try:
+                evaluation = evaluate_compiled_rule_plan_from_candles(compiled_plan, candles[: index + 1])
+            except FeatureCalculationError:
+                # Undefined features must never create an entry. If already
+                # exposed, schedule a conservative exit at the next open.
+                if position is not None:
+                    pending_exit_reason = "FEATURE_DATA_ERROR"
+                else:
+                    pending_entry = False
+                continue
+
             if position is not None:
                 held_bars = index - position.entry_bar_index + 1
                 if evaluation.invalidation_satisfied:
