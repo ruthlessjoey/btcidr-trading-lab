@@ -1,0 +1,33 @@
+name: TradingView PAPER inbox isolated tests
+
+on:
+  pull_request:
+    paths:
+      - "integrations/tradingview/**"
+      - ".github/workflows/tradingview-paper-inbox.yml"
+  push:
+    branches:
+      - "feature/tradingview-paper-alert-bridge-2026-12-13"
+    paths:
+      - "integrations/tradingview/**"
+      - ".github/workflows/tradingview-paper-inbox.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Run isolated receiver tests
+        run: python -m unittest integrations.tradingview.test_receiver -v
