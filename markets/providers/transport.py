@@ -60,6 +60,7 @@ def live_transport(url):
 BINANCE_PUBLIC_MARKET_DATA_HOST = "data-api.binance.vision"
 BINANCE_PUBLIC_MARKET_DATA_PATHS = frozenset({
     "/api/v3/exchangeInfo",
+    "/api/v3/time",
     "/api/v3/ticker/24hr",
     "/api/v3/ticker/bookTicker",
     "/api/v3/klines",
@@ -89,6 +90,9 @@ def validate_binance_market_data_url(url):
     if parsed.path == "/api/v3/exchangeInfo":
         if params != {"permissions": "SPOT", "showPermissionSets": "false", "symbolStatus": "TRADING"}:
             raise ValueError("exchangeInfo must request only active SPOT metadata without permission-set expansion")
+    elif parsed.path == "/api/v3/time":
+        if params:
+            raise ValueError("time endpoint does not accept query parameters")
     elif parsed.path in ("/api/v3/ticker/24hr", "/api/v3/ticker/bookTicker"):
         if set(params) != {"symbols"}:
             raise ValueError("ticker requests must use an explicit bounded symbol batch")

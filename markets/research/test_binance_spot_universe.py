@@ -5,6 +5,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from markets.research.binance_spot_universe import (
     EXCHANGE_INFO_URL,
+    TIME_URL,
     TICKER_24H_PATH,
     BOOK_TICKER_PATH,
     scan_binance_spot_universe,
@@ -46,7 +47,9 @@ class FakeFetch:
     def __call__(self, url):
         self.urls.append(url)
         if url == EXCHANGE_INFO_URL:
-            return json.dumps({"serverTime": int(NOW.timestamp() * 1000), "symbols": self.markets}).encode()
+            return json.dumps({"symbols": self.markets}).encode()
+        if url == TIME_URL:
+            return json.dumps({"serverTime": int(NOW.timestamp() * 1000)}).encode()
         parsed = urlsplit(url)
         if parsed.path.endswith("/ticker/24hr"):
             symbols = json.loads(parse_qs(parsed.query)["symbols"][0])
@@ -71,7 +74,7 @@ class BinanceUniverseScanTests(unittest.TestCase):
         self.assertFalse(by_symbol["AAAUSDT"].research_admitted)
         self.assertFalse(by_symbol["AAAUSDT"].paper_eligible)
         self.assertFalse(by_symbol["AAAUSDT"].execution_authorized)
-        self.assertEqual(len(fetch.urls), 5)
+        self.assertEqual(len(fetch.urls), 6)
 
     def test_preliminary_filter_rejects_non_spot_inactive_stable_and_thin_pairs(self):
         fetch = FakeFetch(

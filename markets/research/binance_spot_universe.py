@@ -27,6 +27,7 @@ from .universe_admission import (
 
 BASE_URL = "https://data-api.binance.vision"
 EXCHANGE_INFO_URL = BASE_URL + "/api/v3/exchangeInfo?permissions=SPOT&showPermissionSets=false&symbolStatus=TRADING"
+TIME_URL = BASE_URL + "/api/v3/time"
 TICKER_24H_PATH = BASE_URL + "/api/v3/ticker/24hr"
 BOOK_TICKER_PATH = BASE_URL + "/api/v3/ticker/bookTicker"
 SYMBOL_BATCH_SIZE = 100
@@ -191,12 +192,6 @@ def scan_binance_spot_universe(
     exchange_info = _json(fetch, EXCHANGE_INFO_URL)
     if not isinstance(exchange_info, dict) or not isinstance(exchange_info.get("symbols"), list):
         raise ValueError("exchangeInfo response is missing its symbols list")
-    server_now = _milliseconds_datetime(exchange_info.get("serverTime"))
-    if server_now is None:
-        raise ValueError("exchangeInfo response is missing a valid serverTime")
-    if abs((started - server_now).total_seconds()) > 30:
-        raise ValueError("Binance server time differs from the local clock by more than 30 seconds")
-
     eligible_metadata = []
     noncanonical_symbol_count = 0
     for meta in exchange_info["symbols"]:
@@ -231,6 +226,13 @@ def scan_binance_spot_universe(
             raise ValueError("duplicate symbol appeared across ticker batches")
         tickers.update(ticker_batch)
         books.update(book_batch)
+
+    time_payload = _json(fetch, TIME_URL)
+    server_now = _milliseconds_datetime(time_payload.get("serverTime") if isinstance(time_payload, dict) else None)
+    if server_now is None:
+        raise ValueError("Binance time response is missing a valid serverTime")
+    if abs((started - server_now).total_seconds()) > 30:
+        raise ValueError("Binance server time differs from the local clock by more than 30 seconds")
 
     candidates = []
     for symbol, base, quote in eligible_metadata:
