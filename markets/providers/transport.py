@@ -112,12 +112,30 @@ def validate_binance_market_data_url(url):
         if duplicate_count:
             raise ValueError(f"symbols batch contains {duplicate_count} duplicate identifiers")
     else:
-        if set(params) != {"symbol", "interval", "startTime", "limit"}:
-            raise ValueError("klines query must use the bounded first-candle contract")
-        if ((len(params["symbol"]) > 40 or re.fullmatch(r"[A-Z0-9]+(?:[._-][A-Z0-9]+)*", params["symbol"]) is None)
-                or params["interval"] != "1d" or params["startTime"] != "0"
-                or params["limit"] != "1"):
-            raise ValueError("klines query is outside the bounded first-candle contract")
+        allowed = {"symbol", "interval", "limit", "startTime", "endTime"}
+        if not {"symbol", "interval", "limit"}.issubset(params) or set(params) - allowed:
+            raise ValueError("klines query must use the bounded daily-history contract")
+        symbol = params["symbol"]
+        if (len(symbol) > 40 or re.fullmatch(r"[A-Z0-9]+(?:[._-][A-Z0-9]+)*", symbol) is None
+                or params["interval"] != "1d"):
+            raise ValueError("klines symbol or interval is outside the approved daily-history contract")
+        try:
+            limit = int(params["limit"])
+        except (TypeError, ValueError) as exc:
+            raise ValueError("klines limit must be an integer") from exc
+        if str(limit) != params["limit"] or not 1 <= limit <= 1000:
+            raise ValueError("klines limit must be between 1 and 1000")
+        for time_key in ("startTime", "endTime"):
+            if time_key in params:
+                try:
+                    timestamp = int(params[time_key])
+                except (TypeError, ValueError) as exc:
+                    raise ValueError(f"klines {time_key} must be a nonnegative integer") from exc
+                if str(timestamp) != params[time_key] or timestamp < 0:
+                    raise ValueError(f"klines {time_key} must be a nonnegative integer")
+        if "startTime" in params and "endTime" in params:
+            if int(params["startTime"]) > int(params["endTime"]):
+                raise ValueError("klines startTime must not exceed endTime")
     return url
 
 
