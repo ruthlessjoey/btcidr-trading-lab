@@ -1,0 +1,38 @@
+name: Spot Universe Admission Isolated Tests
+
+on:
+  push:
+    branches:
+      - research/spot-universe-admission-v1
+    paths:
+      - "markets/research/universe_admission.py"
+      - "markets/research/test_universe_admission.py"
+      - ".github/workflows/spot-universe-admission.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "markets/research/universe_admission.py"
+      - "markets/research/test_universe_admission.py"
+      - ".github/workflows/spot-universe-admission.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: \${{ matrix.python-version }}
+      - name: Run isolated universe-admission tests
+        run: python -m unittest markets.research.test_universe_admission -v
