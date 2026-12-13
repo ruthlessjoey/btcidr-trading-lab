@@ -3,11 +3,20 @@ import json
 import unittest
 from types import SimpleNamespace
 from decimal import Decimal
+import hashlib
+import json
+
+from markets.candles import Candle
+from markets.research.feature_calculations import calculate_features
+from markets.research.rule_contract import (
+    RuleCondition, RuleGroup, StrategyRuleSet, compile_rule_plan,
+)
 
 from markets.research.feature_calculations import FeatureValue
 from markets.research.rule_evaluator import (
     RuleEvaluationError,
     evaluate_compiled_rule_plan,
+    evaluate_compiled_rule_plan_from_candles,
     evaluate_rule_plan,
 )
 
@@ -236,6 +245,82 @@ class RuleEvaluatorTests(unittest.TestCase):
         data[0] = FeatureValue("close_return_bps_1", 100.0, "bps", 2, BASIS_OPEN, BASIS_HASH)
         with self.assertRaisesRegex(RuleEvaluationError, "finite Decimal"):
             evaluate_rule_plan(encoded, rule_hash, parameter_hash, data)
+
+
+class CompilerFeatureEvaluatorIntegrationTests(unittest.TestCase):
+    def _compile(self, entry_feature="close_return_bps_1", entry_unit="bps"):
+        parameters = json.dumps({
+            "schema_version": 1,
+            "parameters": {
+                "entry_floor": {"value": 50, "unit": "bps"},
+                "exit_floor": {"value": -50, "unit": "bps"},
+                "invalidation_floor": {"value": 1000, "unit": "bps"},
+            },
+        }, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        digest = hashlib.sha256(parameters).hexdigest()
+        rules = StrategyRuleSet(
+            "volume_ignition", 1,
+            RuleGroup("all", (RuleCondition(entry_feature, "gt", "entry_floor", entry_unit),)),
+            RuleGroup("all", (RuleCondition("candle_body_bps_1", "lt", "exit_floor", "bps"),)),
+            RuleGroup("all", (RuleCondition("close_location_bps_1", "lte", "invalidation_floor", "bps"),)),
+        )
+        return compile_rule_plan(rules, parameters, digest)
+
+    def _features(self):
+        candles = [
+            Candle(300, 100, 101, 99, 100, 10),
+            Candle(600, 100, 103, 100, 102, 12),
+        ]
+        values = calculate_features(candles, (
+            "close_return_bps_1",
+            "candle_body_bps_1",
+            "close_location_bps_1",
+        ))
+        return candles, values
+
+    def test_actual_compiler_output_flows_through_features_and_evaluator(self):
+        compiled = self._compile()
+        candles, values = self._features()
+        result = evaluate_compiled_rule_plan(compiled, values)
+        self.assertTrue(result.entry_satisfied)
+        self.assertFalse(result.exit_satisfied)
+        self.assertFalse(result.invalidation_satisfied)
+        self.assertEqual(result.rule_plan_sha256, compiled.rule_plan_sha256)
+        self.assertEqual(result.parameter_sha256, compiled.parameter_sha256)
+        self.assertEqual(result.basis_open_time_s, candles[-1].open_time_s)
+        self.assertFalse(result.paper_eligible)
+        self.assertFalse(result.execution_authorized)
+
+    def test_one_call_candle_pipeline_calculates_and_evaluates_compiled_plan(self):
+        compiled = self._compile()
+        candles, _ = self._features()
+        result = evaluate_compiled_rule_plan_from_candles(compiled, candles)
+        self.assertTrue(result.entry_satisfied)
+        self.assertFalse(result.paper_eligible)
+        self.assertFalse(result.execution_authorized)
+        self.assertEqual(result.basis_open_time_s, candles[-1].open_time_s)
+
+    def test_one_call_pipeline_rejects_compiled_plan_with_mutated_authorization(self):
+        compiled = self._compile()
+        object.__setattr__(compiled, "paper_eligible", True)
+        candles, _ = self._features()
+        with self.assertRaisesRegex(RuleEvaluationError, "execution-disabled"):
+            evaluate_compiled_rule_plan_from_candles(compiled, candles)
+
+    def test_compiler_rejects_unknown_feature_ids_before_plan_creation(self):
+        with self.assertRaisesRegex(ValueError, "authoritative feature catalog"):
+            self._compile(entry_feature="unlisted_feature")
+
+    def test_compiler_rejects_feature_unit_mismatch_before_plan_creation(self):
+        with self.assertRaisesRegex(ValueError, "does not match feature catalog"):
+            self._compile(entry_feature="volume_ratio_bps_20", entry_unit="bps")
+
+    def test_evaluator_rejects_compiled_plan_with_mutated_execution_flag(self):
+        compiled = self._compile()
+        object.__setattr__(compiled, "execution_authorized", True)
+        _, values = self._features()
+        with self.assertRaisesRegex(RuleEvaluationError, "execution-disabled"):
+            evaluate_compiled_rule_plan(compiled, values)
 
 
 if __name__ == "__main__":
