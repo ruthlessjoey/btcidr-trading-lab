@@ -86,4 +86,4 @@ jobs:
         with:
           python-version: "3.11"
       - name: Run bounded public Binance Spot strategy-template research
-        run: python -m markets.research.run_spot_template_research --max-markets 50 --daily-limit 500
+        run: python -m markets.research.run_spot_template_research --max-markets 50 --interval 4h --candle-limit 1000
