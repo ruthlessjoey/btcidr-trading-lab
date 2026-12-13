@@ -7,6 +7,11 @@ on:
     paths:
       - "markets/research/universe_admission.py"
       - "markets/research/test_universe_admission.py"
+      - "markets/research/binance_spot_universe.py"
+      - "markets/research/test_binance_spot_universe.py"
+      - "markets/providers/transport.py"
+      - "markets/providers/test_binance_market_transport.py"
+      - "docs/research/spot_universe_screen_v1.md"
       - ".github/workflows/spot-universe-admission.yml"
   pull_request:
     branches:

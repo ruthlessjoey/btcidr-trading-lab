@@ -29,10 +29,11 @@ class FakeResponse:
 class BinanceMarketTransportTests(unittest.TestCase):
     def test_accepts_only_approved_public_get_urls(self):
         valid = (
-            "https://data-api.binance.vision/api/v3/exchangeInfo?permissions=SPOT",
-            "https://data-api.binance.vision/api/v3/ticker/24hr",
-            "https://data-api.binance.vision/api/v3/ticker/bookTicker",
+            "https://data-api.binance.vision/api/v3/exchangeInfo?permissions=SPOT&showPermissionSets=false",
+            "https://data-api.binance.vision/api/v3/ticker/24hr?symbols=%5B%22BTCUSDT%22%2C%22ETHUSDT%22%5D",
+            "https://data-api.binance.vision/api/v3/ticker/bookTicker?symbols=%5B%22BTCUSDT%22%2C%22ETHUSDT%22%5D",
             "https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1d&startTime=0&limit=1",
+            "https://data-api.binance.vision/api/v3/ticker/24hr?symbols=%5B%22BTCUSDT%22%5D",
         )
         for url in valid:
             with self.subTest(url=url):
@@ -46,6 +47,8 @@ class BinanceMarketTransportTests(unittest.TestCase):
             "https://www.tokocrypto.com/api/v3/klines",
             "https://www.tokocrypto.site/api/v3/klines",
             "https://data-api.binance.vision/api/v3/account",
+            "https://data-api.binance.vision/api/v3/ticker/24hr",
+            "https://data-api.binance.vision/api/v3/ticker/bookTicker?symbols=%5B%22BTCUSDT%22%2C%22BTCUSDT%22%5D",
             "https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1m&startTime=0&limit=1000",
         )
         for url in invalid:

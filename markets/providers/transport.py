@@ -69,6 +69,7 @@ BINANCE_PUBLIC_MAX_RESPONSE_BYTES = 4 * 1024 * 1024
 
 def validate_binance_market_data_url(url):
     """Accept only fixed public Binance Spot market-data GET endpoints."""
+    import json
     import re
     from urllib.parse import parse_qsl, urlsplit
 
@@ -86,11 +87,20 @@ def validate_binance_market_data_url(url):
         raise ValueError("duplicate query parameters are refused")
     params = dict(pairs)
     if parsed.path == "/api/v3/exchangeInfo":
-        if params not in ({}, {"permissions": "SPOT"}):
-            raise ValueError("unsupported exchangeInfo query")
+        if params != {"permissions": "SPOT", "showPermissionSets": "false"}:
+            raise ValueError("exchangeInfo must request only SPOT metadata without permission-set expansion")
     elif parsed.path in ("/api/v3/ticker/24hr", "/api/v3/ticker/bookTicker"):
-        if params:
-            raise ValueError("unbounded ticker query parameters are refused")
+        if set(params) != {"symbols"}:
+            raise ValueError("ticker requests must use an explicit bounded symbol batch")
+        try:
+            symbols = json.loads(params["symbols"])
+        except (TypeError, ValueError) as exc:
+            raise ValueError("symbols must be a JSON array") from exc
+        if (not isinstance(symbols, list) or not 1 <= len(symbols) <= 100
+                or len(set(symbols)) != len(symbols)
+                or any(not isinstance(symbol, str) or re.fullmatch(r"[A-Z0-9]{2,30}", symbol) is None
+                       for symbol in symbols)):
+            raise ValueError("symbols must contain 1 to 100 unique canonical spot symbols")
     else:
         if set(params) != {"symbol", "interval", "startTime", "limit"}:
             raise ValueError("klines query must use the bounded first-candle contract")

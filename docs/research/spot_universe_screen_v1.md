@@ -72,8 +72,10 @@ research arms using the existing six-family research registry. These are
 research hypotheses only, not autonomous bots or orders.
 
 The strict transport accepts only the exact Binance public market-data host,
-HTTPS, four approved GET paths, bounded query shapes, no redirects, and
-responses up to 4 MiB. It rejects all Tokocrypto hosts, all Binance trading
+HTTPS, four approved GET paths, bounded query shapes (ticker batches of at most
+100 symbols and one first-candle kline), no redirects, and responses up to
+4 MiB. Ticker batches avoid unbounded all-market payloads. Ticker timestamps
+are checked against Binance server time before a screen pass. It rejects all Tokocrypto hosts, all Binance trading
 hosts, authenticated endpoints, arbitrary paths, and unbounded kline queries.
 Kraken remains excluded from this live scanner pending clarified data-use terms.
 

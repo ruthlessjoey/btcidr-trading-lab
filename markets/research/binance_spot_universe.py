@@ -25,9 +25,10 @@ from .universe_admission import (
 
 
 BASE_URL = "https://data-api.binance.vision"
-EXCHANGE_INFO_URL = BASE_URL + "/api/v3/exchangeInfo?permissions=SPOT"
-TICKER_24H_URL = BASE_URL + "/api/v3/ticker/24hr"
-BOOK_TICKER_URL = BASE_URL + "/api/v3/ticker/bookTicker"
+EXCHANGE_INFO_URL = BASE_URL + "/api/v3/exchangeInfo?permissions=SPOT&showPermissionSets=false"
+TICKER_24H_PATH = BASE_URL + "/api/v3/ticker/24hr"
+BOOK_TICKER_PATH = BASE_URL + "/api/v3/ticker/bookTicker"
+SYMBOL_BATCH_SIZE = 100
 
 DEFAULT_POLICY = UniversePolicy(
     allowed_venues=("binance",),
