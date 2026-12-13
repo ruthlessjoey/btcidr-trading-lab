@@ -1345,3 +1345,56 @@ This addendum records the exact GitHub state checked on 11 December 2026. Defaul
 - LIVE: **DISABLED**.
 - Protected paths and Workstream B artifacts: remain excluded.
 - Overall project completion: **UNRATED**; proposed weights remain unapproved and must not be used to calculate a percentage.
+
+
+## 13 December 2026 — clean-mainline completion and PAPER readiness
+
+This addendum supersedes the 11 December PR and merge-state snapshot.
+
+### Verified merges to main
+
+| PR | Merge commit | Delivered work | Exact-head validation |
+|---|---|---|---|
+| #286 | `77b9fc571702da13756888b50013f2b75743ef6e` | Tracker reconciliation following the earlier security and research merges | Documentation-only |
+| #294 | `1f71fd57b93947e3e2b44c2323478d37a5df5d6e` | Deterministic OHLCV feature calculations, immutable catalog and pure research rule evaluator | Run #144: 171/171 tests on Python 3.11 and 171/171 on Python 3.13 |
+| #296 | `81430eb7853a707144b148cf15ea88dd50b1e13b` | Versioned round-trip cost aggregation, exact cost-model digest binding into preregistered hypotheses and walk-forward evidence | Run #147: 177/177 tests on Python 3.11 and 177/177 on Python 3.13 |
+| #297 | `0622153b8df8482431014dcc542597f3783fcf9a` | Typed compiler/catalog validation and actual compiler → features-from-candles → evaluator integration | Run #153: 185/185 tests on Python 3.11 and 185/185 on Python 3.13 |
+
+The old conflict PRs #288, #290, #291 and the intermediate clean-but-stale PR #295 were closed as superseded by the clean-mainline PRs. The old cost-model branch was replaced by #296; the feature branch by #294; the stacked compiler integration by #297. The repository default branch is `main` at `0622153b8df8482431014dcc542597f3783fcf9a`.
+
+### What is now implemented
+
+- A seven-feature deterministic OHLCV catalog with explicit units and lookbacks, fixed Decimal calculation semantics and basis-candle hashes.
+- A pure rule-plan evaluator that verifies canonical rule/parameter digests, units, requested feature set and same-candle identity.
+- The typed rule compiler validates each feature ID and unit against the authoritative catalog before emitting a compiled plan.
+- A one-call offline research path verifies the compiled plan, calculates the exact required features from validated candles and returns entry/exit/invalidation booleans and condition outcomes.
+- A versioned `round_trip_costs_v1` aggregation contract with a canonical digest, bounded precision and explicit round-trip fee/spread/slippage/impact inputs. The digest is bound into preregistered hypotheses and walk-forward evidence and recorded in results.
+- All research and compiler/evaluator outputs remain non-executable: `paper_eligible=false` and `execution_authorized=false`.
+
+### What is not established
+
+- The cost model aggregates supplied cost components; it does not estimate or independently verify live venue fees, spread, slippage, market impact or their provenance.
+- No point-in-time memecoin dataset has been admitted with independently verified rights, capture provenance, complete coverage and durable retention permission.
+- No real-data, cost-adjusted out-of-sample strategy result is established. Current passing runs are offline/synthetic code-contract tests, not profitability validation.
+- The user's requested **$250 net profit per 24 hours** is a performance target for future validation, not an achieved result, funded account balance, parameter or guarantee. No thresholds were invented to force this target.
+- The fast entry/exit objective is not yet a validated strategy parameter set or an execution policy. The new research compiler/evaluator does not submit trades.
+
+### PAPER workflow status and operating boundary
+
+- The existing `.github/workflows/tmm-paper-cron.yml` supports one manual public-feed PAPER cycle via `workflow_dispatch`. Automatic scheduling remains paused.
+- A PAPER cycle uses `runner.py --paper-once` and a local SQLite paper ledger/status artifact. It does not submit exchange orders or move funds.
+- The workflow was **not dispatched in this session** because the connected GitHub actions interface exposed run inspection/re-run functions but no workflow-dispatch action; the available browser-dispatch route is metered and conflicts with the project's strict $0 operating budget.
+- LIVE remains **DISABLED**. No real-money orders, deposits, withdrawals, account credentials or exchange execution are authorized.
+- Trading boundaries remain spot-only and long-only. No shorts, leverage, margin or derivatives.
+
+### Current operating status
+
+- Clean mainline implementation PRs #294, #296 and #297: **MERGED**.
+- Exact offline validation: **171/171, 177/177 and 185/185**, respectively, on both Python 3.11 and 3.13.
+- Compiler/feature/evaluator integration: **IMPLEMENTED AND OFFLINE-VERIFIED; NOT AN EXCHANGE EXECUTION ENGINE**.
+- Market data admission: **BLOCKED**.
+- Real-data OOS profitability: **NOT ESTABLISHED**.
+- Requested $250/day net target: **NOT VALIDATED**.
+- Manual PAPER cycle: **AVAILABLE BUT NOT DISPATCHED**; automatic schedule paused.
+- LIVE: **DISABLED**.
+- Overall project completion: **UNRATED** until scope, weights and evidence are approved.
