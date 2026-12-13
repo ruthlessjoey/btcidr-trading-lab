@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 import json
+import re
 from typing import Callable
 from urllib.parse import urlencode
 
@@ -51,6 +52,7 @@ class UniverseScanReport:
     preliminary_candidates: int
     probed: int
     unprobed: int
+    noncanonical_symbol_count: int
     started_at_utc: datetime
     completed_at_utc: datetime
 
@@ -113,6 +115,14 @@ def _spread_bps(bid: Decimal, ask: Decimal) -> Decimal | None:
         return None
     midpoint = (bid + ask) / Decimal("2")
     return ((ask - bid) / midpoint) * Decimal("10000")
+
+
+def _valid_binance_symbol(value: object) -> bool:
+    return (
+        isinstance(value, str)
+        and 2 <= len(value) <= 40
+        and re.fullmatch(r"[A-Z0-9]+(?:[._-][A-Z0-9]+)*", value) is not None
+    )
 
 
 def _eligible_base(base: object, policy: UniversePolicy) -> bool:
@@ -188,6 +198,7 @@ def scan_binance_spot_universe(
         raise ValueError("Binance server time differs from the local clock by more than 30 seconds")
 
     eligible_metadata = []
+    noncanonical_symbol_count = 0
     for meta in exchange_info["symbols"]:
         if not isinstance(meta, dict):
             continue
@@ -201,6 +212,9 @@ def scan_binance_spot_universe(
         if meta.get("status") != "TRADING" or meta.get("isSpotTradingAllowed") is not True:
             continue
         if quote not in policy.allowed_quote_assets or not _eligible_base(base, policy):
+            continue
+        if not _valid_binance_symbol(symbol):
+            noncanonical_symbol_count += 1
             continue
         eligible_metadata.append((symbol, base, quote))
 
@@ -272,6 +286,7 @@ def scan_binance_spot_universe(
         preliminary_candidates=len(candidates),
         probed=len(selected),
         unprobed=max(0, len(candidates) - len(selected)),
+        noncanonical_symbol_count=noncanonical_symbol_count,
         started_at_utc=started,
         completed_at_utc=completed,
     )
@@ -305,6 +320,7 @@ def main(argv: list[str] | None = None) -> int:
         "preliminary_candidates": report.preliminary_candidates,
         "probed": report.probed,
         "unprobed": report.unprobed,
+        "noncanonical_symbol_count": report.noncanonical_symbol_count,
         "screen_pass_count": report.eligible_count,
         "rejection_counts": report.rejection_counts,
         "supported_strategy_families": len(SUPPORTED_STRATEGIES),
