@@ -85,7 +85,7 @@ def _validate_group(group: object, field: str) -> tuple[RuleCondition, ...]:
         if definition is None:
             raise ValueError(f"{field}.feature_id is not in authoritative feature catalog")
         if definition.unit != unit:
-            raise ValueError(f"{field} feature unit mismatch with authoritative catalog for {feature}")
+            raise ValueError(f"{field} feature unit mismatch: does not match feature catalog for {feature}")
         if not isinstance(condition.operator, str) or condition.operator not in _ALLOWED_OPERATORS:
             raise ValueError(f"{field}.operator is unsupported")
         identity = (feature, condition.operator, key, unit)
