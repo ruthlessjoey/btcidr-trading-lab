@@ -80,6 +80,10 @@ def _valid_identifier(value: object) -> bool:
     return all(character in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_." for character in value.upper())
 
 
+def _valid_asset_identifier(value: object) -> bool:
+    return _valid_identifier(value) and value == value.upper()
+
+
 def _validate_policy(policy: UniversePolicy) -> tuple[Decimal, Decimal]:
     if not isinstance(policy, UniversePolicy):
         raise TypeError("policy must be UniversePolicy")
@@ -122,9 +126,9 @@ def screen_market(
     reasons: list[str] = []
     if not _valid_identifier(snapshot.venue_id) or snapshot.venue_id not in policy.allowed_venues:
         reasons.append("VENUE_NOT_ALLOWLISTED")
-    if not _valid_identifier(snapshot.symbol):
+    if not _valid_asset_identifier(snapshot.symbol):
         reasons.append("INVALID_SYMBOL")
-    if not _valid_identifier(snapshot.base_asset) or not _valid_identifier(snapshot.quote_asset):
+    if not _valid_asset_identifier(snapshot.base_asset) or not _valid_asset_identifier(snapshot.quote_asset):
         reasons.append("INVALID_ASSET_IDENTITY")
     if snapshot.quote_asset not in policy.allowed_quote_assets:
         reasons.append("QUOTE_ASSET_NOT_ALLOWLISTED")

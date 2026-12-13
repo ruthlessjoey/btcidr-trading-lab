@@ -113,6 +113,12 @@ class UniverseAdmissionTests(unittest.TestCase):
         leveraged = screen_market(snapshot(base_asset="ETHUP"), policy(), now_utc=NOW)
         self.assertIn("LEVERAGED_OR_INVERSE_TOKEN_PATTERN", leveraged.reason_codes)
 
+    def test_rejects_noncanonical_asset_case_and_malformed_identifiers(self):
+        lowercase = screen_market(snapshot(base_asset="abc"), policy(), now_utc=NOW)
+        self.assertIn("INVALID_ASSET_IDENTITY", lowercase.reason_codes)
+        malformed = screen_market(snapshot(base_asset=[]), policy(), now_utc=NOW)
+        self.assertIn("INVALID_ASSET_IDENTITY", malformed.reason_codes)
+
     def test_rejects_boolean_and_nonfinite_market_metrics(self):
         for changes in (
             {"quote_volume_24h": True},
