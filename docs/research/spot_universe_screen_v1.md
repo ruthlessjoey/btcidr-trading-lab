@@ -84,3 +84,9 @@ The workflow runs isolated offline tests on Python 3.11/3.13 and performs a
 non-blocking, read-only public scan on branch pushes. The live scan does not
 publish raw market data or symbol lists. A scan pass is not historical-data
 admission, a strategy result, PAPER authorization, or proof of profitability.
+
+
+The scanner obtains Binance server time after the exchange metadata and batched
+ticker/book snapshots. It compares ticker close timestamps against that later
+server-time response, not the earlier exchangeInfo response, to avoid false
+future-timestamp rejections caused by request ordering.
