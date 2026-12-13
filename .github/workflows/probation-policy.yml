@@ -1,0 +1,35 @@
+name: TMM profitability probation policy isolated tests
+
+on:
+  pull_request:
+    paths:
+      - "markets/research/probation_policy.py"
+      - "tests/test_probation_policy.py"
+      - ".github/workflows/probation-policy.yml"
+  push:
+    branches:
+      - "research/profitability-probation-gate-v1"
+    paths:
+      - "markets/research/probation_policy.py"
+      - "tests/test_probation_policy.py"
+      - ".github/workflows/probation-policy.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  policy-tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Test isolated probation policy
+        run: python -m unittest tests.test_probation_policy -v
