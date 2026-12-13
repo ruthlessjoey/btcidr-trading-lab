@@ -4,7 +4,7 @@ This integration adds a TradingView Pine Script strategy and a fail-closed HTTP 
 
 ## Components
 
-- `tmm_paper_signal_v1.pine`: long-only EMA/RSI/volume signal template with ATR stop and 2R target. Strategy Tester assumptions: 0.20% commission per side and 2 ticks slippage. These are placeholders, not verified venue costs.
+- `tmm_paper_signal_v1.pine`: long-only EMA/RSI/volume signal template with configurable percentage stop-loss and take-profit (defaults: 1% stop, 2% target). Strategy Tester assumptions: 0.20% commission per side and 2 ticks slippage. These are placeholders, not verified venue costs or validated optimal settings.
 - `receiver.py`: standard-library HTTP endpoint. Requires a server-side 32+ character secret and exact symbol allowlist; enforces timestamp freshness, schema, crypto-spot designation, BUY/EXIT-only actions, timeframe bounds, and duplicate event rejection.
 - `test_receiver.py`: isolated standard-library tests; does not import TMM protected risk modules.
 
