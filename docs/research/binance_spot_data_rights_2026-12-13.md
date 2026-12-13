@@ -63,3 +63,22 @@ If future live personal trading is ever considered, archive-derived models are n
 - Profitability: **NOT ESTABLISHED**.
 
 This is a technical source-rights assessment, not legal advice.
+
+
+## Clarification: public Spot REST API candles
+
+The official Spot REST documentation lists `GET /api/v3/klines` among the public market-data endpoints available through `https://data-api.binance.vision`. The endpoint is public market data and does not require authentication.
+
+Sources:
+- https://github.com/binance/binance-spot-api-docs/blob/master/faqs/market_data_only.md
+- https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md
+
+In Binance's public-data repository issue #502, a Binance maintainer clarified on 7 December 2026 that public REST/WebSocket market data is governed by the applicable API Market Data Terms of Use and Binance Terms of Use, not the Vision Dataset Terms; the maintainer stated that users may collect it, train their own models, and trade on their own Binance account, subject to those terms:
+- https://github.com/binance/binance-public-data/issues/502
+
+Implementation consequence:
+- The project may retrieve public daily Spot klines from `data-api.binance.vision` for private PAPER research, subject to current API terms and rate limits.
+- The new history adapter uses only unauthenticated GET `/api/v3/klines` and `/api/v3/time`, up to 1,000 daily candles per symbol, and keeps records in memory only. It rejects missing daily intervals and excludes the currently forming candle.
+- No data is written to disk, committed to GitHub, or emitted in CI logs. Only aggregate counts and a dataset digest may be reported.
+- This does not authorize use of `data.binance.vision` historical archive files under the REST API terms. Archive-derived models remain restricted to private personal non-production backtesting under the separate Vision Dataset Terms.
+- The maintainer clarification is not a substitute for reviewing the binding current API Market Data Terms. No commercial use, redistribution, or third-party signal service is authorized by this project assessment.
