@@ -16,8 +16,9 @@ def parameter_document():
     return json.dumps({
         "schema_version": 1,
         "parameters": {
-            "entry.volume_multiple": {"value": 2.5, "unit": "ratio"},
-            "exit.stop_distance": {"value": 0.04, "unit": "fraction"},
+            "entry.return_floor": {"value": 50, "unit": "bps"},
+            "exit.body_floor": {"value": -50, "unit": "bps"},
+            "invalidation.location_floor": {"value": 1000, "unit": "bps"},
         },
     }, sort_keys=True, separators=(",", ":")).encode("utf-8")
 
@@ -27,13 +28,13 @@ def rule_set():
         strategy_id="volume_ignition",
         schema_version=1,
         entry=RuleGroup("all", (
-            RuleCondition("volume.multiple", "gte", "entry.volume_multiple", "ratio"),
+            RuleCondition("close_return_bps_1", "gte", "entry.return_floor", "bps"),
         )),
         exit=RuleGroup("any", (
-            RuleCondition("price.drawdown", "gte", "exit.stop_distance", "fraction"),
+            RuleCondition("candle_body_bps_1", "gte", "exit.body_floor", "bps"),
         )),
         invalidation=RuleGroup("all", (
-            RuleCondition("market.integrity", "eq", "entry.volume_multiple", "ratio"),
+            RuleCondition("close_location_bps_1", "eq", "invalidation.location_floor", "bps"),
         )),
     )
 
@@ -49,15 +50,15 @@ class TypedRuleContractTests(unittest.TestCase):
         self.assertEqual(result, repeated)
         self.assertEqual(result.parameter_sha256, self.digest)
         self.assertEqual(result.referenced_parameter_keys, (
-            "entry.volume_multiple", "exit.stop_distance"
+            "entry.return_floor", "exit.body_floor", "invalidation.location_floor"
         ))
         self.assertFalse(result.paper_eligible)
         self.assertFalse(result.execution_authorized)
-        self.assertIn('"value":"2.5"', result.canonical_plan_json)
+        self.assertIn('"value":"50"', result.canonical_plan_json)
 
     def test_condition_order_does_not_change_canonical_plan(self):
         item = rule_set()
-        extra = RuleCondition("volume.rate", "gt", "entry.volume_multiple", "ratio")
+        extra = RuleCondition("atr_bps_14", "gt", "entry.return_floor", "bps")
         ordered = StrategyRuleSet(
             item.strategy_id, 1,
             RuleGroup("all", (item.entry.conditions[0], extra)),
@@ -81,27 +82,50 @@ class TypedRuleContractTests(unittest.TestCase):
         item = rule_set()
         bad = StrategyRuleSet(
             item.strategy_id, 1,
-            RuleGroup("all", (RuleCondition("volume.multiple", "gte", "entry.missing", "ratio"),)),
+            RuleGroup("all", (RuleCondition("close_return_bps_1", "gte", "entry.missing", "bps"),)),
             item.exit, item.invalidation,
         )
         with self.assertRaisesRegex(ValueError, "unbound parameter"):
             compile_rule_plan(bad, self.parameters, self.digest)
 
-    def test_unit_mismatch_fails_closed(self):
+    def test_feature_unit_mismatch_fails_closed(self):
         item = rule_set()
         bad = StrategyRuleSet(
             item.strategy_id, 1,
-            RuleGroup("all", (RuleCondition("volume.multiple", "gte", "entry.volume_multiple", "fraction"),)),
+            RuleGroup("all", (RuleCondition("close_return_bps_1", "gte", "entry.return_floor", "ratio"),)),
             item.exit, item.invalidation,
         )
+        with self.assertRaisesRegex(ValueError, "feature unit mismatch"):
+            compile_rule_plan(bad, self.parameters, self.digest)
+
+    def test_parameter_unit_mismatch_fails_closed(self):
+        item = rule_set()
+        bad_parameters = json.dumps({
+            "schema_version": 1,
+            "parameters": {
+                "entry.return_floor": {"value": 50, "unit": "ratio"},
+                "exit.body_floor": {"value": -50, "unit": "bps"},
+                "invalidation.location_floor": {"value": 1000, "unit": "bps"},
+            },
+        }, sort_keys=True, separators=(",", ":")).encode("utf-8")
         with self.assertRaisesRegex(ValueError, "unit mismatch"):
+            compile_rule_plan(bad, bad_parameters, hashlib.sha256(bad_parameters).hexdigest())
+
+    def test_unknown_feature_fails_closed_before_plan_creation(self):
+        item = rule_set()
+        bad = StrategyRuleSet(
+            item.strategy_id, 1,
+            RuleGroup("all", (RuleCondition("invented_feature", "gte", "entry.return_floor", "bps"),)),
+            item.exit, item.invalidation,
+        )
+        with self.assertRaisesRegex(ValueError, "authoritative feature catalog"):
             compile_rule_plan(bad, self.parameters, self.digest)
 
     def test_unknown_operator_and_empty_group_are_rejected(self):
         item = rule_set()
         bad = StrategyRuleSet(
             item.strategy_id, 1,
-            RuleGroup("all", (RuleCondition("volume.multiple", "crosses", "entry.volume_multiple", "ratio"),)),
+            RuleGroup("all", (RuleCondition("close_return_bps_1", "crosses", "entry.return_floor", "bps"),)),
             item.exit, item.invalidation,
         )
         with self.assertRaises(ValueError):
@@ -111,7 +135,7 @@ class TypedRuleContractTests(unittest.TestCase):
             compile_rule_plan(bad_empty, self.parameters, self.digest)
 
     def test_invalid_parameter_document_schema_is_rejected(self):
-        invalid = b'{"parameters":{"x":{"unit":"ratio","value":1}},"schema_version":2}'
+        invalid = b'{"parameters":{"x":{"unit":"bps","value":1}},"schema_version":2}'
         digest = hashlib.sha256(invalid).hexdigest()
         with self.assertRaises(ValueError):
             compile_rule_plan(rule_set(), invalid, digest)
@@ -125,7 +149,7 @@ class TypedRuleContractTests(unittest.TestCase):
             compile_rule_plan(rule_set(), raw, digest)
 
     def test_boolean_parameter_is_rejected_as_numeric(self):
-        invalid = b'{"parameters":{"entry.volume_multiple":{"unit":"ratio","value":true},"exit.stop_distance":{"unit":"fraction","value":0.04}},"schema_version":1}'
+        invalid = b'{"parameters":{"entry.return_floor":{"unit":"bps","value":true},"exit.body_floor":{"unit":"bps","value":-50},"invalidation.location_floor":{"unit":"bps","value":1000}},"schema_version":1}'
         digest = hashlib.sha256(invalid).hexdigest()
         with self.assertRaises(ValueError):
             compile_rule_plan(rule_set(), invalid, digest)
