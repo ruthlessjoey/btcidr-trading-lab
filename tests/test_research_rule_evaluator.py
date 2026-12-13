@@ -312,7 +312,7 @@ class CompilerFeatureEvaluatorIntegrationTests(unittest.TestCase):
             self._compile(entry_feature="unlisted_feature")
 
     def test_compiler_rejects_feature_unit_mismatch_before_plan_creation(self):
-        with self.assertRaisesRegex(ValueError, "does not match feature catalog"):
+        with self.assertRaisesRegex(ValueError, "feature unit mismatch"):
             self._compile(entry_feature="volume_ratio_bps_20", entry_unit="bps")
 
     def test_evaluator_rejects_compiled_plan_with_mutated_execution_flag(self):
