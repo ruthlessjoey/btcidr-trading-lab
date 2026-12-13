@@ -9,6 +9,8 @@ on:
       - "markets/research/test_universe_admission.py"
       - "markets/research/binance_spot_universe.py"
       - "markets/research/test_binance_spot_universe.py"
+      - "markets/research/binance_spot_history.py"
+      - "markets/research/test_binance_spot_history.py"
       - "markets/research/strategy_templates.py"
       - "markets/research/test_strategy_templates.py"
       - "markets/research/ohlcv_simulator.py"
@@ -53,7 +55,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Run isolated universe-admission and OHLCV simulator tests
-        run: python -m unittest markets.research.test_universe_admission markets.research.test_binance_spot_universe markets.research.test_strategy_templates markets.research.test_ohlcv_simulator markets.providers.test_binance_market_transport -v
+        run: python -m unittest markets.research.test_universe_admission markets.research.test_binance_spot_universe markets.research.test_binance_spot_history markets.research.test_strategy_templates markets.research.test_ohlcv_simulator markets.providers.test_binance_market_transport -v
 
   read-only-live-scan:
     if: github.event_name == 'pull_request'
