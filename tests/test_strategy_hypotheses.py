@@ -4,6 +4,7 @@ import unittest
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
+from markets.research.cost_model import COST_MODEL_SHA256
 from markets.research.strategy_hypotheses import (
     HypothesisFamily,
     StrategyHypothesis,
@@ -52,6 +53,13 @@ def family(items=None, **changes):
 
 
 class StrategyHypothesisTests(unittest.TestCase):
+    def test_hypothesis_is_bound_to_registered_cost_model_digest(self):
+        item = hypothesis()
+        self.assertEqual(item.cost_model_sha256, COST_MODEL_SHA256)
+        changed = replace(item, cost_model_sha256="b" * 64)
+        with self.assertRaisesRegex(ValueError, "cost model identity and digest"):
+            validate_hypothesis_family(family((changed,)))
+
     def test_complete_family_returns_stable_digest(self):
         first = validate_hypothesis_family(family())
         second = validate_hypothesis_family(family())
