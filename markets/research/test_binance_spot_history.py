@@ -75,7 +75,7 @@ class BinanceSpotHistoryTests(unittest.TestCase):
 
         result = fetch_binance_spot_daily_history(["BTCUSDT"], limit=30, fetch=fetch)
         self.assertEqual(result.accepted_symbols, 0)
-        self.assertEqual(result.histories[0].reason_code, "MISSING_OR_IRREGULAR_DAILY_CANDLES")
+        self.assertEqual(result.histories[0].reason_code, "MISSING_OR_IRREGULAR_CANDLES")
 
     def test_rejects_short_or_malformed_symbol_histories_without_silent_acceptance(self):
         def fetch(url):
