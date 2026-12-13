@@ -17,7 +17,7 @@ from typing import Callable
 from urllib.parse import urlencode
 
 from ..candles import Candle
-from .transport import live_binance_market_data_transport
+from ..providers.transport import live_binance_market_data_transport
 
 
 BASE_URL = "https://data-api.binance.vision"
