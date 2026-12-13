@@ -1398,3 +1398,17 @@ The old conflict PRs #288, #290, #291 and the intermediate clean-but-stale PR #2
 - Manual PAPER cycle: **AVAILABLE BUT NOT DISPATCHED**; automatic schedule paused.
 - LIVE: **DISABLED**.
 - Overall project completion: **UNRATED** until scope, weights and evidence are approved.
+
+
+## 2026-12-13 addendum — spot-universe admission PR #301
+
+- Draft PR: https://github.com/ruthlessjoey/btcidr-trading-lab/pull/301
+- Branch: `research/spot-universe-admission-v1`
+- Current implementation commit before this tracker-only update: `faf4284ddc4357318992c8b91bee51c53a228ec4`.
+- Adds an offline, deterministic first-stage spot-market screen for allowlisted venues and quote assets, explicit spot permission, active trading status, 24-hour quote volume/trade count, top-of-book spread, minimum listing age, snapshot freshness, stablecoin/leveraged-token exclusions, duplicate venue/symbol rejection, and deterministic output ordering.
+- The initial research policy is configurable; current test defaults are 1,000,000 quote units 24h volume, 1,000 trades, maximum 50 bps observed spread, 30-day listing age, 120-second snapshot freshness, and 5-second future timestamp tolerance. These are screening assumptions, not venue approvals or execution guarantees.
+- All screen results permanently remain `research_admitted=false`, `paper_eligible=false`, and `execution_authorized=false`. The module performs no network access, persistence, historical admission, order execution, or wallet access.
+- Exact-head isolated tests: GitHub Actions run 49128368860 passed on Python 3.11 and 3.13 (13 test methods). Existing offline research-contract run 49128368895 passed on Python 3.11 and 3.13.
+- CodeQL run 49128365330 was still in progress at the time of this update.
+- The first CI attempt exposed an escaped Python-version string in the new workflow; corrected in commit `faf4284ddc4357318992c8b91bee51c53a228ec4`. The corrected exact-head run passed.
+- This PR is draft and unmerged. Market-universe screening is not historical dataset admission, strategy evidence, PAPER authorization, or proof of profitability. Existing M6 authority remains unchanged.
