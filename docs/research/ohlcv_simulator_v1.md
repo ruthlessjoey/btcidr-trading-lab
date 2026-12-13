@@ -16,6 +16,7 @@ Status: isolated research implementation; not PAPER-eligible and not execution-a
 - A stop gap fills at the adverse opening price. A take-profit gap is conservatively filled at the target.
 - No pyramiding or concurrent positions. Cooldown is counted in complete bars after an exit.
 - A position or entry signal still open at the end of the supplied history is not force-closed or counted as a completed trade.
+- If a required feature is undefined (for example, close location on a zero-range candle), the simulator does not create an entry; an existing position is scheduled to exit at the next candle open with reason `FEATURE_DATA_ERROR`.
 
 ## Required inputs
 
