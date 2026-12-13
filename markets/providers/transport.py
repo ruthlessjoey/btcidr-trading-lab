@@ -54,3 +54,101 @@ def live_transport(url):
     if status != 200:
         raise TransportFailure("unavailable", f"HTTP {status}", status)
     return body
+
+
+# Strict bounded Binance public market-data-only transport.
+BINANCE_PUBLIC_MARKET_DATA_HOST = "data-api.binance.vision"
+BINANCE_PUBLIC_MARKET_DATA_PATHS = frozenset({
+    "/api/v3/exchangeInfo",
+    "/api/v3/ticker/24hr",
+    "/api/v3/ticker/bookTicker",
+    "/api/v3/klines",
+})
+BINANCE_PUBLIC_MAX_RESPONSE_BYTES = 4 * 1024 * 1024
+
+
+def validate_binance_market_data_url(url):
+    """Accept only fixed public Binance Spot market-data GET endpoints."""
+    import re
+    from urllib.parse import parse_qsl, urlsplit
+
+    if not isinstance(url, str):
+        raise ValueError("URL must be a string")
+    parsed = urlsplit(url)
+    if (parsed.scheme != "https" or parsed.hostname != BINANCE_PUBLIC_MARKET_DATA_HOST
+            or parsed.username is not None or parsed.password is not None
+            or parsed.port not in (None, 443) or parsed.fragment
+            or parsed.path not in BINANCE_PUBLIC_MARKET_DATA_PATHS):
+        raise ValueError("URL is outside the approved Binance public market-data boundary")
+    pairs = parse_qsl(parsed.query, keep_blank_values=True, strict_parsing=True) if parsed.query else []
+    names = [key for key, _ in pairs]
+    if len(names) != len(set(names)):
+        raise ValueError("duplicate query parameters are refused")
+    params = dict(pairs)
+    if parsed.path == "/api/v3/exchangeInfo":
+        if params not in ({}, {"permissions": "SPOT"}):
+            raise ValueError("unsupported exchangeInfo query")
+    elif parsed.path in ("/api/v3/ticker/24hr", "/api/v3/ticker/bookTicker"):
+        if params:
+            raise ValueError("unbounded ticker query parameters are refused")
+    else:
+        if set(params) != {"symbol", "interval", "startTime", "limit"}:
+            raise ValueError("klines query must use the bounded first-candle contract")
+        if (re.fullmatch(r"[A-Z0-9]{2,30}", params["symbol"]) is None
+                or params["interval"] != "1d" or params["startTime"] != "0"
+                or params["limit"] != "1"):
+            raise ValueError("klines query is outside the bounded first-candle contract")
+    return url
+
+
+def live_binance_market_data_transport(url, *, opener=None, max_bytes=BINANCE_PUBLIC_MAX_RESPONSE_BYTES):
+    """One bounded unauthenticated GET to an exact Binance public market-data endpoint.
+
+    Redirects are refused, the response host is revalidated, and response bodies
+    above max_bytes are rejected. Tests may inject a deterministic opener.
+    """
+    import http.client
+    import socket
+    import urllib.error
+    import urllib.request
+
+    validate_binance_market_data_url(url)
+    if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or not 1 <= max_bytes <= 8 * 1024 * 1024:
+        raise ValueError("max_bytes must be an integer between 1 and 8 MiB")
+
+    class _NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            return None
+
+    req = urllib.request.Request(
+        url,
+        headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+        method="GET",
+    )
+    client = opener if opener is not None else urllib.request.build_opener(_NoRedirect()).open
+    try:
+        with client(req, timeout=TIMEOUT_SECONDS) as response:
+            final_url = response.geturl() if callable(getattr(response, "geturl", None)) else url
+            validate_binance_market_data_url(final_url)
+            status = getattr(response, "status", 200)
+            if status != 200:
+                raise TransportFailure("unavailable", f"HTTP {status}", status)
+            body = response.read(max_bytes + 1)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 429:
+            raise TransportFailure("rate_limited", "HTTP 429", 429) from exc
+        raise TransportFailure("unavailable", f"HTTP {exc.code}", exc.code) from exc
+    except (socket.timeout, TimeoutError) as exc:
+        raise TransportFailure("timeout", "public market-data request timed out") from exc
+    except urllib.error.URLError as exc:
+        if isinstance(exc.reason, (socket.timeout, TimeoutError)):
+            raise TransportFailure("timeout", "public market-data request timed out") from exc
+        raise TransportFailure("unavailable", "public market-data network failure") from exc
+    except (OSError, http.client.HTTPException) as exc:
+        raise TransportFailure("unavailable", f"public market-data transport failure: {type(exc).__name__}") from exc
+
+    if not isinstance(body, (bytes, bytearray)):
+        raise TransportFailure("unavailable", "public market-data response was not bytes")
+    if len(body) > max_bytes:
+        raise TransportFailure("unavailable", "public market-data response exceeded the configured byte limit")
+    return bytes(body)

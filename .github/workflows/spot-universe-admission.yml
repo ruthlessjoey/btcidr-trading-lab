@@ -35,4 +35,21 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Run isolated universe-admission tests
-        run: python -m unittest markets.research.test_universe_admission -v
+        run: python -m unittest markets.research.test_universe_admission markets.research.test_binance_spot_universe markets.providers.test_binance_market_transport -v
+
+  read-only-live-scan:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run bounded public Binance Spot universe scan
+        run: python -m markets.research.binance_spot_universe --max-listing-probes 200

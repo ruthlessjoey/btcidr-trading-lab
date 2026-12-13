@@ -25,7 +25,7 @@ class SpotMarketSnapshot:
     trade_count_24h: int
     bid_price: Decimal
     ask_price: Decimal
-    listed_at_utc: datetime
+    first_available_candle_at_utc: datetime
     captured_at_utc: datetime
 
 
@@ -38,7 +38,7 @@ class UniversePolicy:
     min_quote_volume_24h: Decimal
     min_trade_count_24h: int
     max_spread_bps: Decimal
-    min_listing_age_seconds: int
+    min_history_age_seconds: int
     max_snapshot_age_seconds: int
     max_future_skew_seconds: int = 5
 
@@ -101,7 +101,7 @@ def _validate_policy(policy: UniversePolicy) -> tuple[Decimal, Decimal]:
         raise ValueError("min_quote_volume_24h must be a finite nonnegative decimal")
     if max_spread is None or max_spread < 0:
         raise ValueError("max_spread_bps must be a finite nonnegative decimal")
-    for field in ("min_trade_count_24h", "min_listing_age_seconds", "max_snapshot_age_seconds",
+    for field in ("min_trade_count_24h", "min_history_age_seconds", "max_snapshot_age_seconds",
                   "max_future_skew_seconds"):
         value = getattr(policy, field)
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
@@ -161,14 +161,14 @@ def screen_market(
         if spread > max_spread:
             reasons.append("SPREAD_ABOVE_LIMIT")
 
-    listed = _utc(snapshot.listed_at_utc)
+    listed = _utc(snapshot.first_available_candle_at_utc)
     captured = _utc(snapshot.captured_at_utc)
     if listed is None:
-        reasons.append("LISTING_TIME_MISSING_OR_NAIVE")
+        reasons.append("HISTORY_START_MISSING_OR_NAIVE")
     elif listed > now:
-        reasons.append("LISTING_TIME_IN_FUTURE")
-    elif (now - listed).total_seconds() < policy.min_listing_age_seconds:
-        reasons.append("MARKET_TOO_NEW")
+        reasons.append("HISTORY_START_IN_FUTURE")
+    elif (now - listed).total_seconds() < policy.min_history_age_seconds:
+        reasons.append("INSUFFICIENT_HISTORY_AGE")
 
     if captured is None:
         reasons.append("CAPTURE_TIME_MISSING_OR_NAIVE")

@@ -15,14 +15,14 @@ NOW = datetime(2026, 12, 13, 12, 0, tzinfo=timezone.utc)
 
 def policy(**changes):
     values = dict(
-        allowed_venues=("binance", "kraken"),
+        allowed_venues=("binance",),
         allowed_quote_assets=("USDT", "USDC"),
         excluded_base_assets=("USDT", "USDC", "BUSD", "FDUSD", "DAI"),
         excluded_base_suffixes=("UP", "DOWN", "BULL", "BEAR", "3L", "3S", "5L", "5S"),
         min_quote_volume_24h=Decimal("1000000"),
         min_trade_count_24h=1000,
         max_spread_bps=Decimal("50"),
-        min_listing_age_seconds=30 * 86400,
+        min_history_age_seconds=30 * 86400,
         max_snapshot_age_seconds=120,
         max_future_skew_seconds=5,
     )
@@ -43,7 +43,7 @@ def snapshot(**changes):
         trade_count_24h=2500,
         bid_price=Decimal("0.999"),
         ask_price=Decimal("1.001"),
-        listed_at_utc=NOW - timedelta(days=90),
+        first_available_candle_at_utc=NOW - timedelta(days=90),
         captured_at_utc=NOW - timedelta(seconds=10),
     )
     values.update(changes)
@@ -99,11 +99,11 @@ class UniverseAdmissionTests(unittest.TestCase):
                                policy(), now_utc=NOW)
         self.assertIn("CAPTURE_TIME_IN_FUTURE", future.reason_codes)
 
-    def test_rejects_new_and_future_listings(self):
-        new = screen_market(snapshot(listed_at_utc=NOW - timedelta(days=29)),
+    def test_rejects_insufficient_and_future_history(self):
+        new = screen_market(snapshot(first_available_candle_at_utc=NOW - timedelta(days=29)),
                             policy(), now_utc=NOW)
-        self.assertIn("MARKET_TOO_NEW", new.reason_codes)
-        future = screen_market(snapshot(listed_at_utc=NOW + timedelta(seconds=1)),
+        self.assertIn("INSUFFICIENT_HISTORY_AGE", new.reason_codes)
+        future = screen_market(snapshot(first_available_candle_at_utc=NOW + timedelta(seconds=1)),
                                policy(), now_utc=NOW)
         self.assertIn("LISTING_TIME_IN_FUTURE", future.reason_codes)
 
