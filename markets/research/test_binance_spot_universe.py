@@ -81,6 +81,7 @@ class BinanceUniverseScanTests(unittest.TestCase):
                 market("CCCUSDT", "CCC", status="HALT"),
                 market("USDCUSDT", "USDC"),
                 market("DDDUSDT", "DDD"),
+                market("BAD/USDT", "BAD"),
             ],
             tickers=[
                 ticker("AAAUSDT"),
@@ -95,6 +96,7 @@ class BinanceUniverseScanTests(unittest.TestCase):
         report = scan_binance_spot_universe(fetch=fetch, clock=lambda: NOW)
         self.assertEqual(report.preliminary_candidates, 1)
         self.assertEqual(report.probed, 1)
+        self.assertEqual(report.noncanonical_symbol_count, 1)
 
     def test_probe_limit_is_enforced_and_unprobed_count_reported(self):
         fetch = FakeFetch()
