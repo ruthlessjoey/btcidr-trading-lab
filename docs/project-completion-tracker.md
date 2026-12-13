@@ -1419,7 +1419,7 @@ This addendum records draft work on isolated branches; it does not change the de
 - Adds a reusable policy over the existing walk-forward evaluator: minimum 70% net win rate in every OOS fold; four required regimes; at least 60 OOS trades per fold and 240 total; positive net expectancy; profit factor >= 1.50; maximum serial-trade drawdown 10%; worst trade no worse than -200 bps; Bonferroni-adjusted exact sign-test alpha 0.01.
 - The existing six strategy families form research hypotheses, not autonomous running bots.
 - Current pinned research config is one market (BTCUSDT, daily candles), so the initial research matrix is **six strategy hypotheses × one market = six arms**. It is not a multi-market or memecoin dataset.
-- Isolated probation-policy tests: **5/5 passed on Python 3.11 and 3.13**, workflow run 49127334026.
+- Isolated probation-policy tests: **7/7 passed on Python 3.11 and 3.13**, including synthetic-only integration with the walk-forward evaluator; exact policy branch-head run 49127484957 passed.
 - These tests verify policy and arm-construction mechanics only; they do not test market performance.
 
 ### Performance and safety status
