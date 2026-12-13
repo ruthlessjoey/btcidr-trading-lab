@@ -137,7 +137,8 @@ class OhlcvSimulatorTests(unittest.TestCase):
 
     def test_gap_through_stop_uses_adverse_open_price(self):
         rows = base_candles()
-        rows.append(Candle(22 * 60, 98, 99, 97, 98.5, 100))
+        rows.append(Candle(22 * 60, 101, 102, 100.5, 101.5, 100))
+        rows.append(Candle(23 * 60, 98, 99, 97, 98.5, 100))
         result = simulate_compiled_plan(
             compiled_plan(), rows,
             SimulationPolicy(Decimal("100"), Decimal("200"), 10, 0),
