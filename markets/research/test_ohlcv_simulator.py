@@ -154,10 +154,9 @@ class OhlcvSimulatorTests(unittest.TestCase):
                 assumptions(),
             )
 
-    def test_missing_candle_volume_fails_closed_for_volume_feature(self):
+    def test_missing_volume_is_allowed_when_plan_does_not_reference_volume(self):
         rows = base_candles()
-        rows[-1] = Candle(20 * 60, 100, 101.5, 99.9, 101, None)
-        rows.append(Candle(21 * 60, 101, 102, 100.5, 101.5, 100))
+        rows[-2] = Candle(20 * 60, 100, 101.5, 99.9, 101, None)
         # The selected rule does not require volume; OHLCV input may legitimately omit it.
         result = simulate_compiled_plan(
             compiled_plan(), rows,
