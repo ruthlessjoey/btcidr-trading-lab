@@ -6,6 +6,7 @@ on:
       - "markets/research/probation_policy.py"
       - "tests/test_probation_policy.py"
       - ".github/workflows/probation-policy.yml"
+      - "docs/project-completion-tracker.md"
   push:
     branches:
       - "research/profitability-probation-gate-v1"
