@@ -2,7 +2,7 @@
 
 This is a gross-only, survivorship-biased research screen. It is not a
 walk-forward acceptance run, a profitability claim, or PAPER authorization.
-Raw daily candles remain in memory and only aggregate statistics are printed.
+Raw candles remain in memory and only aggregate statistics are printed.
 """
 from __future__ import annotations
 
@@ -90,7 +90,7 @@ def run_exploratory_research(
     interval: str = "1d",
     candle_limit: int = DEFAULT_DAILY_CANDLE_LIMIT,
     scan_fn: Callable = scan_binance_spot_universe,
-    history_fn: Callable = fetch_binance_spot_daily_history,
+    history_fn: Callable = fetch_binance_spot_history,
     simulate_fn: Callable = simulate_compiled_plan,
 ) -> dict[str, object]:
     """Run six frozen templates over a bounded current-active spot shortlist."""
@@ -135,7 +135,7 @@ def run_exploratory_research(
         "history_symbols_requested": len(selected_symbols),
         "history_symbols_accepted": len(accepted),
         "history_symbols_rejected": len(selected_symbols) - len(accepted),
-        "closed_daily_candles_loaded": history.total_closed_candles if history else 0,
+        "closed_candles_loaded": history.total_closed_candles if history else 0,
         "in_memory_dataset_sha256": history.dataset_sha256 if history else None,
         "strategy_templates": len(templates),
         "market_strategy_arms_run": len(accepted) * len(templates),
