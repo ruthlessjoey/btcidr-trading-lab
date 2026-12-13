@@ -34,6 +34,8 @@ class BinanceMarketTransportTests(unittest.TestCase):
             "https://data-api.binance.vision/api/v3/ticker/24hr?symbols=%5B%22BTCUSDT%22%2C%22ETHUSDT%22%5D",
             "https://data-api.binance.vision/api/v3/ticker/bookTicker?symbols=%5B%22BTCUSDT%22%2C%22ETHUSDT%22%5D",
             "https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1d&startTime=0&limit=1",
+            "https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=500",
+            "https://data-api.binance.vision/api/v3/klines?symbol=ETH-USDT&interval=1d&limit=1000",
             "https://data-api.binance.vision/api/v3/ticker/24hr?symbols=%5B%22BTCUSDT%22%5D",
             "https://data-api.binance.vision/api/v3/ticker/24hr?symbols=%5B%22BTCUSDT_202612%22%2C%22ETH-USDT%22%5D",
         )
@@ -53,6 +55,10 @@ class BinanceMarketTransportTests(unittest.TestCase):
             "https://data-api.binance.vision/api/v3/ticker/24hr",
             "https://data-api.binance.vision/api/v3/ticker/bookTicker?symbols=%5B%22BTCUSDT%22%2C%22BTCUSDT%22%5D",
             "https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1m&startTime=0&limit=1000",
+            "https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=1001",
+            "https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=0",
+            "https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=500&startTime=-1",
+            "https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=500&startTime=100&endTime=50",
         )
         for url in invalid:
             with self.subTest(url=url), self.assertRaises(ValueError):
