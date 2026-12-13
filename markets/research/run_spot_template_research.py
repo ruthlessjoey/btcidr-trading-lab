@@ -13,7 +13,8 @@ from typing import Callable
 
 from .binance_spot_history import (
     DEFAULT_DAILY_CANDLE_LIMIT,
-    fetch_binance_spot_daily_history,
+    INTERVAL_SECONDS,
+    fetch_binance_spot_history,
 )
 from .binance_spot_universe import scan_binance_spot_universe
 from .ohlcv_simulator import (
@@ -86,7 +87,8 @@ def _strategy_summary(per_market_trades: list[tuple[str, tuple]]) -> dict[str, o
 def run_exploratory_research(
     *,
     max_markets: int = MAX_EXPLORATORY_MARKETS,
-    daily_limit: int = DEFAULT_DAILY_CANDLE_LIMIT,
+    interval: str = "1d",
+    candle_limit: int = DEFAULT_DAILY_CANDLE_LIMIT,
     scan_fn: Callable = scan_binance_spot_universe,
     history_fn: Callable = fetch_binance_spot_daily_history,
     simulate_fn: Callable = simulate_compiled_plan,
@@ -94,8 +96,10 @@ def run_exploratory_research(
     """Run six frozen templates over a bounded current-active spot shortlist."""
     if isinstance(max_markets, bool) or not isinstance(max_markets, int) or not 1 <= max_markets <= MAX_EXPLORATORY_MARKETS:
         raise ValueError(f"max_markets must be between 1 and {MAX_EXPLORATORY_MARKETS}")
-    if isinstance(daily_limit, bool) or not isinstance(daily_limit, int) or not 21 <= daily_limit <= 1000:
-        raise ValueError("daily_limit must be between 21 and 1000")
+    if not isinstance(interval, str) or interval not in INTERVAL_SECONDS:
+        raise ValueError("interval must be one of 5m, 15m, 1h, 4h, or 1d")
+    if isinstance(candle_limit, bool) or not isinstance(candle_limit, int) or not 21 <= candle_limit <= 1000:
+        raise ValueError("candle_limit must be between 21 and 1000")
 
     scan = scan_fn(max_listing_probes=200)
     eligible_symbols = [
@@ -103,7 +107,7 @@ def run_exploratory_research(
         if item.market_eligible_for_research_screen
     ]
     selected_symbols = tuple(eligible_symbols[:max_markets])
-    history = history_fn(selected_symbols, limit=daily_limit) if selected_symbols else None
+    history = history_fn(selected_symbols, interval=interval, limit=candle_limit) if selected_symbols else None
     accepted = tuple(item for item in history.histories if item.accepted) if history else ()
     templates = compile_all_strategy_templates()
     by_strategy: dict[str, list[tuple[str, tuple]]] = {
@@ -125,8 +129,8 @@ def run_exploratory_research(
     return {
         "status": "EXPLORATORY_GROSS_ONLY",
         "data_scope": "CURRENT_ACTIVE_BINANCE_SPOT_UNIVERSE_SURVIVORSHIP_BIASED",
-        "timeframe": "1d",
-        "daily_candle_limit": daily_limit,
+        "timeframe": interval,
+        "candle_limit": candle_limit,
         "screened_eligible_markets": scan.eligible_count,
         "history_symbols_requested": len(selected_symbols),
         "history_symbols_accepted": len(accepted),
@@ -158,9 +162,12 @@ def run_exploratory_research(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run bounded gross-only Binance Spot strategy-template research.")
     parser.add_argument("--max-markets", type=int, default=MAX_EXPLORATORY_MARKETS)
-    parser.add_argument("--daily-limit", type=int, default=DEFAULT_DAILY_CANDLE_LIMIT)
+    parser.add_argument("--interval", choices=tuple(INTERVAL_SECONDS), default="1d")
+    parser.add_argument("--candle-limit", type=int, default=DEFAULT_DAILY_CANDLE_LIMIT)
     args = parser.parse_args(argv)
-    result = run_exploratory_research(max_markets=args.max_markets, daily_limit=args.daily_limit)
+    result = run_exploratory_research(
+        max_markets=args.max_markets, interval=args.interval, candle_limit=args.candle_limit
+    )
     print(json.dumps(result, sort_keys=True, separators=(",", ":"), allow_nan=False))
     return 0 if result["history_symbols_accepted"] else 2
 
