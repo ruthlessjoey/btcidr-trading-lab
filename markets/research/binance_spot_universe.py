@@ -14,7 +14,7 @@ import json
 from typing import Callable
 from urllib.parse import urlencode
 
-from markets.providers.transport import live_binance_market_data_transport
+from markets.providers.transport import TransportFailure, live_binance_market_data_transport
 from .portfolio_allocator import SUPPORTED_STRATEGIES
 from .universe_admission import (
     MarketScreenResult,
@@ -254,6 +254,15 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         report = scan_binance_spot_universe(max_listing_probes=args.max_listing_probes)
+    except TransportFailure as exc:
+        print(json.dumps({
+            "status": "SCAN_FAILED",
+            "error_type": "TransportFailure",
+            "kind": exc.kind,
+            "http_status": exc.status,
+            "detail": exc.detail,
+        }, sort_keys=True))
+        return 2
     except Exception as exc:
         print(json.dumps({"status": "SCAN_FAILED", "error_type": type(exc).__name__}, sort_keys=True))
         return 2

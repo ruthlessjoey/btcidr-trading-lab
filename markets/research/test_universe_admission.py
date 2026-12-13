@@ -105,7 +105,7 @@ class UniverseAdmissionTests(unittest.TestCase):
         self.assertIn("INSUFFICIENT_HISTORY_AGE", new.reason_codes)
         future = screen_market(snapshot(first_available_candle_at_utc=NOW + timedelta(seconds=1)),
                                policy(), now_utc=NOW)
-        self.assertIn("LISTING_TIME_IN_FUTURE", future.reason_codes)
+        self.assertIn("HISTORY_START_IN_FUTURE", future.reason_codes)
 
     def test_rejects_stablecoin_and_leveraged_base_assets(self):
         stable = screen_market(snapshot(base_asset="USDC"), policy(), now_utc=NOW)
