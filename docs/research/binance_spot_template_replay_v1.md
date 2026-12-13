@@ -8,7 +8,7 @@ Status: exploratory gross-only run; not an OOS acceptance test and not PAPER-eli
 2. Select up to 50 highest-quote-volume screen-pass symbols.
 3. Fetch up to 1,000 closed candles per symbol for a fixed interval (5m, 15m, 1h, 4h, or 1d) from unauthenticated public REST `GET /api/v3/klines` on `data-api.binance.vision`.
 4. Exclude the currently forming candle using Binance server time.
-5. Reject malformed histories, missing daily intervals, and histories with fewer than 21 closed candles. No gap filling.
+5. Reject malformed histories, missing candle intervals, and histories with fewer than 21 closed candles. No gap filling.
 6. Run all six frozen strategy templates with the conservative OHLCV simulator.
 7. Print aggregate counts and per-strategy gross-only metrics. No raw candles, symbols, or per-market trades are persisted or printed.
 
