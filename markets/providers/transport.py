@@ -87,8 +87,8 @@ def validate_binance_market_data_url(url):
         raise ValueError("duplicate query parameters are refused")
     params = dict(pairs)
     if parsed.path == "/api/v3/exchangeInfo":
-        if params != {"permissions": "SPOT", "showPermissionSets": "false"}:
-            raise ValueError("exchangeInfo must request only SPOT metadata without permission-set expansion")
+        if params != {"permissions": "SPOT", "showPermissionSets": "false", "symbolStatus": "TRADING"}:
+            raise ValueError("exchangeInfo must request only active SPOT metadata without permission-set expansion")
     elif parsed.path in ("/api/v3/ticker/24hr", "/api/v3/ticker/bookTicker"):
         if set(params) != {"symbols"}:
             raise ValueError("ticker requests must use an explicit bounded symbol batch")
@@ -160,5 +160,9 @@ def live_binance_market_data_transport(url, *, opener=None, max_bytes=BINANCE_PU
     if not isinstance(body, (bytes, bytearray)):
         raise TransportFailure("unavailable", "public market-data response was not bytes")
     if len(body) > max_bytes:
-        raise TransportFailure("unavailable", "public market-data response exceeded the configured byte limit")
+        from urllib.parse import urlsplit
+        raise TransportFailure(
+            "unavailable",
+            f"public market-data response exceeded the configured byte limit at {urlsplit(url).path}",
+        )
     return bytes(body)
