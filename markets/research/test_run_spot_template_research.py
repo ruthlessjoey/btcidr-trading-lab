@@ -16,11 +16,11 @@ class ExploratoryTemplateResearchTests(unittest.TestCase):
     def test_drawdown_uses_compounded_gross_returns(self):
         rows = (
             SimpleNamespace(gross_return_bps=Decimal("100")),
-            SimpleNamespace(gross_return_bps=Decimal("-500")),
+            SimpleNamespace(gross_return_bps=Decimal("-400")),
         )
         result = _drawdown_pct(rows)
-        self.assertGreater(result, Decimal("4"))
-        self.assertLess(result, Decimal("5"))
+        self.assertGreater(result, Decimal("3.9"))
+        self.assertLess(result, Decimal("4.1"))
 
     def test_summary_reports_break_even_cost_not_claimed_net_profit(self):
         rows = (
