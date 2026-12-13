@@ -1442,3 +1442,15 @@ The old conflict PRs #288, #290, #291 and the intermediate clean-but-stale PR #2
 - Synthetic tests cover next-open entry, next-open rule exit, stop loss, take profit, stop-first intrabar ambiguity, adverse stop gap, max-holding exit, cooldown, cost subtraction, missing volume when unused, invalid policy, and missing-candle rejection. These validate mechanics only, not market performance.
 - Simulator outputs permanently set `paper_eligible=false` and `execution_authorized=false`. It imports no protected risk/execution code and has no exchange, wallet, or network capability.
 - No market datasets were admitted or strategy arms backtested in this task. Profitability, the 70% win-rate requirement, historical point-in-time evidence, and M5-to-M6 PAPER integration remain unverified. LIVE remains disabled; main unchanged; overall completion remains **UNRATED**.
+
+
+## 2026-12-13 follow-up addendum — six frozen strategy rule templates
+
+- Added `markets/research/strategy_templates.py` with one v1 template for each supported strategy family: launch stabilization, volume ignition, breakout retest, trend continuation, volatility expansion, and pullback continuation.
+- Each template has explicit entry, exit and invalidation conditions, typed feature units, canonical parameter bytes, SHA-256 parameter digest, and compiled canonical rule-plan digest.
+- Registry coverage is exact: all six supported strategy IDs are represented once. Compilation is deterministic and rejects unknown strategy IDs.
+- These thresholds are transparent seed assumptions only. They were not optimized, fit to historical data, or selected using performance outcomes. No strategy is represented as profitable.
+- Combined isolated test suite exact workflow commit `352731525a1e70c8bf1fa0374c0f6ca1e5ea7b53`: **43/43 passed** on Python 3.11 and Python 3.13, run **49135396395**.
+- The suite includes market-screen transport/scanner tests, simulator mechanics tests, and template-registry tests. The 43 tests do not include real historical performance evidence.
+- The templates compile to rule plans whose `paper_eligible` and `execution_authorized` flags remain false. No live orders, wallets, credentials, or protected risk modules are involved.
+- No market×strategy backtests have yet been run. Historical data rights and point-in-time admission, actual cost calibration, 70% OOS win rate, statistical acceptance, and M5-to-M6 PAPER integration remain unverified. LIVE remains disabled; main unchanged; overall completion remains **UNRATED**.
