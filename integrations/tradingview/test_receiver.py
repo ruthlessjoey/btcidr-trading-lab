@@ -61,6 +61,12 @@ class TradingViewReceiverTests(unittest.TestCase):
                 validate_alert(payload(**change), expected_secret=SECRET,
                                allowed_symbols=SYMBOLS, now_ms=NOW)
 
+    def test_rejects_non_string_action_and_timeframe(self):
+        for change in ({"action": []}, {"timeframe": []}):
+            with self.subTest(change=change), self.assertRaises(AlertRejected):
+                validate_alert(payload(**change), expected_secret=SECRET,
+                               allowed_symbols=SYMBOLS, now_ms=NOW)
+
     def test_rejects_unknown_or_extra_fields(self):
         with self.assertRaises(AlertRejected):
             validate_alert(payload(extra="no"), expected_secret=SECRET,
