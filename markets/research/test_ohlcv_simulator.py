@@ -122,6 +122,68 @@ class OhlcvSimulatorTests(unittest.TestCase):
         self.assertEqual(result.trades[0].exit_price, Decimal("100.2"))
         self.assertIsNone(result.open_position)
 
+
+    def test_take_profit_is_filled_at_the_target(self):
+        rows = base_candles()
+        rows.append(Candle(22 * 60, 101, 104, 100.5, 103.5, 100))
+        result = simulate_compiled_plan(
+            compiled_plan(), rows,
+            SimulationPolicy(Decimal("100"), Decimal("200"), 10, 0),
+            assumptions(),
+        )
+        self.assertEqual(result.trades[0].exit_reason, "TAKE_PROFIT")
+        self.assertEqual(result.trades[0].exit_price, Decimal("103.02"))
+        self.assertEqual(result.trades[0].gross_return_bps, Decimal("200.00"))
+
+    def test_gap_through_stop_uses_adverse_open_price(self):
+        rows = base_candles()
+        rows.append(Candle(22 * 60, 98, 99, 97, 98.5, 100))
+        result = simulate_compiled_plan(
+            compiled_plan(), rows,
+            SimulationPolicy(Decimal("100"), Decimal("200"), 10, 0),
+            assumptions(),
+        )
+        self.assertEqual(result.trades[0].exit_reason, "STOP_GAP")
+        self.assertEqual(result.trades[0].exit_price, Decimal("98.0"))
+
+    def test_max_holding_exit_uses_next_candle_open(self):
+        rows = base_candles()
+        rows.append(Candle(22 * 60, 101, 102, 100.5, 101.5, 100))
+        rows.append(Candle(23 * 60, 101.7, 102, 101, 101.8, 100))
+        result = simulate_compiled_plan(
+            compiled_plan(), rows,
+            SimulationPolicy(Decimal("500"), Decimal("800"), 1, 0),
+            assumptions(),
+        )
+        self.assertEqual(len(result.trades), 1)
+        self.assertEqual(result.trades[0].exit_reason, "MAX_HOLD")
+        self.assertEqual(result.trades[0].exit_price, Decimal("101.7"))
+
+    def test_end_of_data_does_not_force_close_a_pending_rule_exit(self):
+        rows = base_candles()
+        rows.append(Candle(22 * 60, 101, 102, 100.5, 100.8, 100))
+        result = simulate_compiled_plan(
+            compiled_plan(), rows,
+            SimulationPolicy(Decimal("500"), Decimal("800"), 10, 0),
+            assumptions(),
+        )
+        self.assertEqual(result.trades, ())
+        self.assertIsNotNone(result.open_position)
+        self.assertTrue(result.pending_exit)
+
+    def test_cooldown_blocks_immediate_reentry_after_stop(self):
+        rows = base_candles()
+        rows.append(Candle(22 * 60, 101, 101.5, 99, 100.5, 100))
+        rows.append(Candle(23 * 60, 100.5, 102, 100.4, 101.5, 100))
+        result = simulate_compiled_plan(
+            compiled_plan(), rows,
+            SimulationPolicy(Decimal("100"), Decimal("200"), 10, 1),
+            assumptions(),
+        )
+        self.assertEqual(len(result.trades), 1)
+        self.assertIsNone(result.open_position)
+        self.assertFalse(result.pending_entry)
+
     def test_gapped_candles_are_rejected(self):
         rows = base_candles()
         rows.append(Candle(23 * 60, 101, 102, 100, 101, 100))
