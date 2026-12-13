@@ -1429,3 +1429,16 @@ The old conflict PRs #288, #290, #291 and the intermediate clean-but-stale PR #2
 - Added `docs/research/binance_spot_data_rights_2026-12-13.md`. It separates `data-api.binance.vision` REST market data from `data.binance.vision` historical archives. The reviewed archive terms permit private personal non-production backtesting but prohibit archive-derived live proprietary execution and commercial signal generation. Archive-derived research remains non-production only. Kraken remains excluded pending rights clarification.
 - `markets/providers/binance_vision.py` metadata was corrected: the REST adapter is governed by applicable API Market Data Terms; no blanket retention, commercial, or live-trading permission is inferred.
 - Main remains unchanged; no PR merge or live execution occurred. Historical dataset admission, strategy OOS profitability, M5→M6 integration, and PAPER execution remain unverified. LIVE remains disabled. Overall completion remains **UNRATED**.
+
+
+## 2026-12-13 follow-up addendum — conservative OHLCV trade simulator
+
+- Added `markets/research/ohlcv_simulator.py` and `docs/research/ohlcv_simulator_v1.md`.
+- The simulator consumes an existing compiled rule plan and validated, contiguous OHLCV candles. It evaluates signals only after candle close, enters at the next candle open, and executes close-based exits at the following open.
+- Stop-loss and take-profit checks use candle OHLC ranges. If both barriers are touched in one candle, the simulator assumes the adverse stop happened first. Stop gaps fill at the adverse open; target gaps are filled at the target. End-of-data open positions and pending signals are not force-closed.
+- Requires explicit stop-loss, take-profit, maximum-holding and cooldown settings plus caller-supplied nonnegative round-trip fee, spread, slippage and impact assumptions. Cost inputs are assumptions, not venue-calibrated facts.
+- The simulator rejects non-monotonic or unevenly spaced candles, does not fill missing bars, does not pyramid, and emits existing `TradeRecord` values for downstream walk-forward evaluation.
+- Isolated suite exact code head `16c16dc60fcb49851fa39bfa4dd9aaa6e1cd9fa3`: **38/38 passed** on Python 3.11 and Python 3.13, run **49135223753**. A duplicate pull-request event for the same head was still completing at the time of this update.
+- Synthetic tests cover next-open entry, next-open rule exit, stop loss, take profit, stop-first intrabar ambiguity, adverse stop gap, max-holding exit, cooldown, cost subtraction, missing volume when unused, invalid policy, and missing-candle rejection. These validate mechanics only, not market performance.
+- Simulator outputs permanently set `paper_eligible=false` and `execution_authorized=false`. It imports no protected risk/execution code and has no exchange, wallet, or network capability.
+- No market datasets were admitted or strategy arms backtested in this task. Profitability, the 70% win-rate requirement, historical point-in-time evidence, and M5-to-M6 PAPER integration remain unverified. LIVE remains disabled; main unchanged; overall completion remains **UNRATED**.
