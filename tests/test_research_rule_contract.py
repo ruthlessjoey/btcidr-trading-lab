@@ -109,7 +109,7 @@ class TypedRuleContractTests(unittest.TestCase):
             },
         }, sort_keys=True, separators=(",", ":")).encode("utf-8")
         with self.assertRaisesRegex(ValueError, "unit mismatch"):
-            compile_rule_plan(bad, bad_parameters, hashlib.sha256(bad_parameters).hexdigest())
+            compile_rule_plan(rule_set(), bad_parameters, hashlib.sha256(bad_parameters).hexdigest())
 
     def test_unknown_feature_fails_closed_before_plan_creation(self):
         item = rule_set()
