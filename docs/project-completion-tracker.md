@@ -1454,3 +1454,16 @@ The old conflict PRs #288, #290, #291 and the intermediate clean-but-stale PR #2
 - The suite includes market-screen transport/scanner tests, simulator mechanics tests, and template-registry tests. The 43 tests do not include real historical performance evidence.
 - The templates compile to rule plans whose `paper_eligible` and `execution_authorized` flags remain false. No live orders, wallets, credentials, or protected risk modules are involved.
 - No market×strategy backtests have yet been run. Historical data rights and point-in-time admission, actual cost calibration, 70% OOS win rate, statistical acceptance, and M5-to-M6 PAPER integration remain unverified. LIVE remains disabled; main unchanged; overall completion remains **UNRATED**.
+
+
+## 2026-12-13 follow-up addendum — bounded public REST history and exploratory replay
+
+- Added `markets/research/binance_spot_history.py`: up to 1,000 closed daily candles per symbol from unauthenticated public `GET /api/v3/klines` on `data-api.binance.vision`; fetches server time after the batch and excludes the currently forming candle.
+- The strict transport accepts only canonical symbol identifiers, daily interval, bounded limit, nonnegative optional time bounds, exact host/path, HTTPS, GET, no redirects, and bounded response size. No API keys, private endpoints, trading hosts, or Tokocrypto hosts.
+- Histories remain in memory. Missing daily intervals, malformed rows, and fewer than 21 closed candles are rejected rather than imputed. No raw candles or symbol lists are written to disk, committed, or printed.
+- Updated the source-rights assessment with the Binance maintainer clarification in public-data issue #502: public REST/WebSocket market data is governed by the API Market Data Terms and Binance Terms of Use, separate from the Vision Dataset Terms. The archive restriction remains distinct.
+- Added `markets/research/run_spot_template_research.py`: current active Spot scan, top 50 by current quote volume, up to 500 daily candles each, all six frozen strategy templates, and the conservative simulator. Output is aggregate-only.
+- The exploratory runner deliberately uses zero-cost gross-only metrics and reports break-even all-in cost per trade. It does not estimate actual fees, spread, slippage, or impact. It marks the universe as survivorship-biased and point-in-time status unestablished; walk-forward, 70% OOS win rate, net profitability, PAPER eligibility, and execution authorization remain false/not run.
+- Isolated tests exact test-code head `21da8c922878b8cadd71410d3c08c4e6915884a7`: **54/54 passed** on Python 3.11 and Python 3.13, run **49135881381**.
+- The PR-triggered live exploratory replay is configured to run only on pull-request events, with a 20-minute timeout and continue-on-error. It has not yet been verified at the time of this tracker update.
+- No real-market backtest results are claimed until that workflow run completes and its exact head, aggregate output, and limitations are inspected. Main remains unchanged; PR remains draft/unmerged; LIVE remains disabled; overall completion remains **UNRATED**.
