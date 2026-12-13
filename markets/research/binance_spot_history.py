@@ -29,7 +29,7 @@ MAX_HISTORY_SYMBOLS = 200
 DEFAULT_DAILY_CANDLE_LIMIT = 500
 MAX_DAILY_CANDLE_LIMIT = 1000
 MIN_CLOSED_CANDLES = 21
-_SYMBOL_RE = re.compile(r"[A-Z0-9]+(?:[._-][A-Z0-9]+)*\\Z")
+_SYMBOL_RE = re.compile(r"[A-Z0-9]+(?:[._-][A-Z0-9]+)*\Z")
 
 
 @dataclass(frozen=True)
