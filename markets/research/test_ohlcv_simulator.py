@@ -185,6 +185,21 @@ class OhlcvSimulatorTests(unittest.TestCase):
         self.assertIsNone(result.open_position)
         self.assertFalse(result.pending_entry)
 
+
+    def test_undefined_feature_skips_entry_and_schedules_open_position_exit(self):
+        rows = base_candles()
+        rows.append(Candle(22 * 60, 101, 101, 101, 101, 100))
+        rows.append(Candle(23 * 60, 101.2, 102, 100.5, 101.5, 100))
+        result = simulate_compiled_plan(
+            compiled_plan(), rows,
+            SimulationPolicy(Decimal("500"), Decimal("800"), 10, 0),
+            assumptions(),
+        )
+        self.assertEqual(len(result.trades), 1)
+        self.assertEqual(result.trades[0].exit_reason, "FEATURE_DATA_ERROR")
+        self.assertEqual(result.trades[0].exit_price, Decimal("101.2"))
+        self.assertIsNone(result.open_position)
+
     def test_gapped_candles_are_rejected(self):
         rows = base_candles()
         rows.append(Candle(23 * 60, 101, 102, 100, 101, 100))
