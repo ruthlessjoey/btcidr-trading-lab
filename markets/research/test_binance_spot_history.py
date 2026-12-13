@@ -7,6 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 from markets.research.binance_spot_history import (
     DAILY_INTERVAL_MILLISECONDS,
     fetch_binance_spot_daily_history,
+    fetch_binance_spot_history,
 )
 
 
@@ -15,10 +16,15 @@ BASE_OPEN_MS -= BASE_OPEN_MS % DAILY_INTERVAL_MILLISECONDS
 
 
 def kline(index, close_ms_adjust=0):
-    open_ms = BASE_OPEN_MS + index * DAILY_INTERVAL_MILLISECONDS
+    return kline_interval(index, DAILY_INTERVAL_MILLISECONDS, close_ms_adjust)
+
+
+def kline_interval(index, interval_ms, close_ms_adjust=0):
+    base = BASE_OPEN_MS - BASE_OPEN_MS % interval_ms
+    open_ms = base + index * interval_ms
     return [
         open_ms, "100", "102", "99", "101", "1234",
-        open_ms + DAILY_INTERVAL_MILLISECONDS - 1 + close_ms_adjust,
+        open_ms + interval_ms - 1 + close_ms_adjust,
         "100000", 500, "600", "50000", "0",
     ]
 
@@ -80,6 +86,33 @@ class BinanceSpotHistoryTests(unittest.TestCase):
         result = fetch_binance_spot_daily_history(["BTCUSDT"], limit=10, fetch=fetch)
         self.assertEqual(result.rejected_symbols, 1)
         self.assertEqual(result.histories[0].reason_code, "INSUFFICIENT_CLOSED_HISTORY")
+
+
+    def test_fetches_bounded_hourly_candles_with_interval_alignment(self):
+        interval_ms = 60 * 60 * 1000
+        base = BASE_OPEN_MS - BASE_OPEN_MS % interval_ms
+        rows = [kline_interval(index, interval_ms) for index in range(30)]
+
+        def fetch(url):
+            if url.endswith("/api/v3/time"):
+                return json.dumps({"serverTime": base + 31 * interval_ms}).encode()
+            query = parse_qs(urlsplit(url).query)
+            self.assertEqual(query["interval"], ["1h"])
+            self.assertEqual(query["limit"], ["30"])
+            return json.dumps(rows).encode()
+
+        result = fetch_binance_spot_history(["BTCUSDT"], interval="1h", limit=30, fetch=fetch)
+        self.assertEqual(result.interval, "1h")
+        self.assertEqual(result.accepted_symbols, 1)
+        self.assertEqual(result.total_closed_candles, 30)
+        self.assertEqual(
+            result.histories[0].candles[1].open_time_s - result.histories[0].candles[0].open_time_s,
+            3600,
+        )
+
+    def test_rejects_unsupported_history_interval(self):
+        with self.assertRaisesRegex(ValueError, "interval"):
+            fetch_binance_spot_history(["BTCUSDT"], interval="1m", fetch=lambda _: b"{}")
 
     def test_rejects_duplicate_or_noncanonical_symbol_batches(self):
         with self.assertRaisesRegex(ValueError, "unique"):
