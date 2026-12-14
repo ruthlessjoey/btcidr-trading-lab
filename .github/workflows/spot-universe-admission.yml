@@ -1,0 +1,95 @@
+name: Spot Universe Admission Isolated Tests
+
+on:
+  push:
+    branches:
+      - research/spot-universe-admission-v1
+    paths:
+      - "markets/research/universe_admission.py"
+      - "markets/research/test_universe_admission.py"
+      - "markets/research/binance_spot_universe.py"
+      - "markets/research/test_binance_spot_universe.py"
+      - "markets/research/run_spot_template_research.py"
+      - "markets/research/test_run_spot_template_research.py"
+      - "markets/research/binance_spot_history.py"
+      - "markets/research/test_binance_spot_history.py"
+      - "markets/research/strategy_templates.py"
+      - "markets/research/test_strategy_templates.py"
+      - "markets/research/ohlcv_simulator.py"
+      - "markets/research/test_ohlcv_simulator.py"
+      - "markets/research/parameter_search.py"
+      - "markets/research/test_parameter_search.py"
+      - "docs/research/parameter_search_v1.md"
+      - "markets/providers/transport.py"
+      - "markets/providers/test_binance_market_transport.py"
+      - "markets/providers/binance_vision.py"
+      - "docs/research/spot_universe_screen_v1.md"
+      - "docs/research/binance_spot_data_rights_2026-12-13.md"
+      - "docs/research/binance_spot_template_replay_v1.md"
+      - "docs/research/ohlcv_simulator_v1.md"
+      - ".github/workflows/spot-universe-admission.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "markets/research/universe_admission.py"
+      - "markets/research/test_universe_admission.py"
+      - "markets/research/binance_spot_universe.py"
+      - "markets/research/test_binance_spot_universe.py"
+      - "markets/research/run_spot_template_research.py"
+      - "markets/research/test_run_spot_template_research.py"
+      - "markets/research/binance_spot_history.py"
+      - "markets/research/test_binance_spot_history.py"
+      - "markets/research/strategy_templates.py"
+      - "markets/research/test_strategy_templates.py"
+      - "markets/research/ohlcv_simulator.py"
+      - "markets/research/test_ohlcv_simulator.py"
+      - "markets/research/parameter_search.py"
+      - "markets/research/test_parameter_search.py"
+      - "docs/research/parameter_search_v1.md"
+      - "markets/providers/transport.py"
+      - "markets/providers/test_binance_market_transport.py"
+      - "markets/providers/binance_vision.py"
+      - "docs/research/spot_universe_screen_v1.md"
+      - "docs/research/binance_spot_data_rights_2026-12-13.md"
+      - "docs/research/binance_spot_template_replay_v1.md"
+      - "docs/research/ohlcv_simulator_v1.md"
+      - ".github/workflows/spot-universe-admission.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Run isolated universe-admission and OHLCV simulator tests
+        run: python -m unittest markets.research.test_universe_admission markets.research.test_binance_spot_universe markets.research.test_binance_spot_history markets.research.test_run_spot_template_research markets.research.test_strategy_templates markets.research.test_ohlcv_simulator markets.research.test_parameter_search markets.providers.test_binance_market_transport -v
+
+  read-only-live-scan:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run bounded public Binance Spot strategy-template research
+        run: python -m markets.research.run_spot_template_research --max-markets 50 --interval 4h --candle-limit 1000

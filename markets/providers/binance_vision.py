@@ -1,7 +1,9 @@
-"""markets/providers/binance_vision.py - Binance public market-data adapter (daily klines only in M4a).
+"""Binance public Spot REST market-data adapter (daily klines only in M4a).
 
-Endpoint and terms were checked against the official 'Market Data Only URLs' FAQ: public market data only, no
-authentication. That page states no terms of use and no rate limits, so terms_source says so.
+This adapter uses data-api.binance.vision for unauthenticated public REST
+market data. It is distinct from the data.binance.vision historical archive
+service. Applicable API Market Data Terms govern REST/WebSocket API data;
+do not infer a blanket data-retention, commercial, or live-trading licence.
 Row layout (Binance klines): [open_time_ms, open, high, low, close, volume, close_time_ms, ...].
 """
 import json
@@ -17,8 +19,11 @@ class BinanceVision(MarketDataProvider):
         name="binance-vision",
         venue="binance",
         docs_url="https://developers.binance.com/en/docs/products/spot/faqs/market_data_only",
-        terms_source="Binance 'Market Data Only URLs' FAQ: public market data, no authentication. The page states "
-                     "no terms of use and no rate limits (unverified beyond that page).",
+        terms_source="Official Spot REST docs identify data-api.binance.vision as the public market-data-only base. "
+                     "Binance public-data maintainer clarification in binance/binance-public-data issue #502 "
+                     "(2026-12-07) distinguishes REST/WebSocket API market data, governed by applicable API "
+                     "Market Data Terms, from historical archives governed by Vision Dataset Terms. No blanket "
+                     "retention, commercial, or live-trading permission is inferred; review current terms.",
     )
     SYMBOLS = symbols.BINANCE_VISION
     INTERVALS = {86400: "1d"}

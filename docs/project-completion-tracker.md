@@ -1398,3 +1398,136 @@ The old conflict PRs #288, #290, #291 and the intermediate clean-but-stale PR #2
 - Manual PAPER cycle: **AVAILABLE BUT NOT DISPATCHED**; automatic schedule paused.
 - LIVE: **DISABLED**.
 - Overall project completion: **UNRATED** until scope, weights and evidence are approved.
+
+
+## 2026-12-13 addendum — spot-universe admission PR #301
+
+- Draft PR: https://github.com/ruthlessjoey/btcidr-trading-lab/pull/301
+- Branch: `research/spot-universe-admission-v1`
+- Current implementation commit before this tracker-only update: `faf4284ddc4357318992c8b91bee51c53a228ec4`.
+- Adds an offline, deterministic first-stage spot-market screen for allowlisted venues and quote assets, explicit spot permission, active trading status, 24-hour quote volume/trade count, top-of-book spread, minimum listing age, snapshot freshness, stablecoin/leveraged-token exclusions, duplicate venue/symbol rejection, and deterministic output ordering.
+- The initial research policy is configurable; current test defaults are 1,000,000 quote units 24h volume, 1,000 trades, maximum 50 bps observed spread, 30-day earliest-available-candle history lower bound (not an asserted official listing date), 120-second snapshot freshness, and 5-second future timestamp tolerance. These are screening assumptions, not venue approvals or execution guarantees.
+- All screen results permanently remain `research_admitted=false`, `paper_eligible=false`, and `execution_authorized=false`. The offline screening functions perform no network access or persistence. The companion scanner added later performs bounded unauthenticated Binance public-data GETs only, keeps records in memory, and emits aggregate counts only; it does not admit historical data, execute orders, or access wallets.
+- Exact-head isolated tests: GitHub Actions run 49128368860 passed on Python 3.11 and 3.13 (13 test methods). Existing offline research-contract run 49128368895 passed on Python 3.11 and 3.13.
+- CodeQL run 49128365330 was still in progress at the time of this update.
+- The first CI attempt exposed an escaped Python-version string in the new workflow; corrected in commit `faf4284ddc4357318992c8b91bee51c53a228ec4`. The corrected exact-head run passed.
+- This PR is draft and unmerged. Market-universe screening is not historical dataset admission, strategy evidence, PAPER authorization, or proof of profitability. Existing M6 authority remains unchanged.
+
+
+## 2026-12-13 follow-up addendum — live spot scan and data-rights boundary
+
+- PR #301 remains **OPEN / DRAFT / UNMERGED**. Latest code head tested: `3254ac10560b8de7911db9691837ac4c8067aff8`; the tracker-only commit follows that tested code head.
+- Added a read-only Binance Spot universe scanner using only `data-api.binance.vision`: filtered `exchangeInfo`, bounded batches of up to 100 symbols for 24-hour ticker and book ticker, a fresh server-time request, and at most 200 earliest-available daily-candle probes.
+- Strict transport: HTTPS, exact host allowlist, five approved GET paths, bounded query schemas, redirect refusal, 4 MiB response cap, and noncanonical symbol rejection. No Binance trading host, authenticated endpoint, Tokocrypto endpoint, wallet, credential, order, or withdrawal access.
+- Corrected the timestamp reference to use Binance server time fetched after ticker/book snapshots. The first scan's false future-time rejections were superseded by the corrected run.
+- Exact-head isolated tests: run **49130463330**, **25/25 passed** on Python 3.11 and Python 3.13.
+- Existing offline research-contract validation: run **49130463326**, passed on Python 3.11 and Python 3.13.
+- CodeQL: run **49130458892**, Python and Actions analyses passed.
+- Corrected read-only live scan: run **49130463330**, success. It found **128 preliminary candidates**, probed all 128, and passed **123** through the metadata screen. Rejections: 3 insufficient historical-candle age and 2 stale snapshots; 4 noncanonical identifiers were skipped before ticker requests. No candidates remained unprobed.
+- Six existing strategy families × 123 screened markets = **738 potential market/strategy research combinations**. This is a capacity count only; no strategy arms were instantiated or backtested. No market symbols or raw market data were persisted or emitted.
+- Every scan result remains `research_admitted=false`, `paper_eligible=false`, and `execution_authorized=false`. A current market metadata pass is not historical data admission, point-in-time universe proof, strategy profitability evidence, or execution readiness.
+- Added `docs/research/binance_spot_data_rights_2026-12-13.md`. It separates `data-api.binance.vision` REST market data from `data.binance.vision` historical archives. The reviewed archive terms permit private personal non-production backtesting but prohibit archive-derived live proprietary execution and commercial signal generation. Archive-derived research remains non-production only. Kraken remains excluded pending rights clarification.
+- `markets/providers/binance_vision.py` metadata was corrected: the REST adapter is governed by applicable API Market Data Terms; no blanket retention, commercial, or live-trading permission is inferred.
+- Main remains unchanged; no PR merge or live execution occurred. Historical dataset admission, strategy OOS profitability, M5→M6 integration, and PAPER execution remain unverified. LIVE remains disabled. Overall completion remains **UNRATED**.
+
+
+## 2026-12-13 follow-up addendum — conservative OHLCV trade simulator
+
+- Added `markets/research/ohlcv_simulator.py` and `docs/research/ohlcv_simulator_v1.md`.
+- The simulator consumes an existing compiled rule plan and validated, contiguous OHLCV candles. It evaluates signals only after candle close, enters at the next candle open, and executes close-based exits at the following open.
+- Stop-loss and take-profit checks use candle OHLC ranges. If both barriers are touched in one candle, the simulator assumes the adverse stop happened first. Stop gaps fill at the adverse open; target gaps are filled at the target. End-of-data open positions and pending signals are not force-closed.
+- Requires explicit stop-loss, take-profit, maximum-holding and cooldown settings plus caller-supplied nonnegative round-trip fee, spread, slippage and impact assumptions. Cost inputs are assumptions, not venue-calibrated facts.
+- The simulator rejects non-monotonic or unevenly spaced candles, does not fill missing bars, does not pyramid, and emits existing `TradeRecord` values for downstream walk-forward evaluation.
+- Isolated suite exact code head `16c16dc60fcb49851fa39bfa4dd9aaa6e1cd9fa3`: **38/38 passed** on Python 3.11 and Python 3.13, run **49135223753**. A duplicate pull-request event for the same head was still completing at the time of this update.
+- Synthetic tests cover next-open entry, next-open rule exit, stop loss, take profit, stop-first intrabar ambiguity, adverse stop gap, max-holding exit, cooldown, cost subtraction, missing volume when unused, invalid policy, and missing-candle rejection. These validate mechanics only, not market performance.
+- Simulator outputs permanently set `paper_eligible=false` and `execution_authorized=false`. It imports no protected risk/execution code and has no exchange, wallet, or network capability.
+- No market datasets were admitted or strategy arms backtested in this task. Profitability, the 70% win-rate requirement, historical point-in-time evidence, and M5-to-M6 PAPER integration remain unverified. LIVE remains disabled; main unchanged; overall completion remains **UNRATED**.
+
+
+## 2026-12-13 follow-up addendum — six frozen strategy rule templates
+
+- Added `markets/research/strategy_templates.py` with one v1 template for each supported strategy family: launch stabilization, volume ignition, breakout retest, trend continuation, volatility expansion, and pullback continuation.
+- Each template has explicit entry, exit and invalidation conditions, typed feature units, canonical parameter bytes, SHA-256 parameter digest, and compiled canonical rule-plan digest.
+- Registry coverage is exact: all six supported strategy IDs are represented once. Compilation is deterministic and rejects unknown strategy IDs.
+- These thresholds are transparent seed assumptions only. They were not optimized, fit to historical data, or selected using performance outcomes. No strategy is represented as profitable.
+- Combined isolated test suite exact workflow commit `352731525a1e70c8bf1fa0374c0f6ca1e5ea7b53`: **43/43 passed** on Python 3.11 and Python 3.13, run **49135396395**.
+- The suite includes market-screen transport/scanner tests, simulator mechanics tests, and template-registry tests. The 43 tests do not include real historical performance evidence.
+- The templates compile to rule plans whose `paper_eligible` and `execution_authorized` flags remain false. No live orders, wallets, credentials, or protected risk modules are involved.
+- No market×strategy backtests have yet been run. Historical data rights and point-in-time admission, actual cost calibration, 70% OOS win rate, statistical acceptance, and M5-to-M6 PAPER integration remain unverified. LIVE remains disabled; main unchanged; overall completion remains **UNRATED**.
+
+
+## 2026-12-13 follow-up addendum — bounded public REST history and exploratory replay
+
+- Added `markets/research/binance_spot_history.py`: up to 1,000 closed daily candles per symbol from unauthenticated public `GET /api/v3/klines` on `data-api.binance.vision`; fetches server time after the batch and excludes the currently forming candle.
+- The strict transport accepts only canonical symbol identifiers, daily interval, bounded limit, nonnegative optional time bounds, exact host/path, HTTPS, GET, no redirects, and bounded response size. No API keys, private endpoints, trading hosts, or Tokocrypto hosts.
+- Histories remain in memory. Missing daily intervals, malformed rows, and fewer than 21 closed candles are rejected rather than imputed. No raw candles or symbol lists are written to disk, committed, or printed.
+- Updated the source-rights assessment with the Binance maintainer clarification in public-data issue #502: public REST/WebSocket market data is governed by the API Market Data Terms and Binance Terms of Use, separate from the Vision Dataset Terms. The archive restriction remains distinct.
+- Added `markets/research/run_spot_template_research.py`: current active Spot scan, top 50 by current quote volume, up to 500 daily candles each, all six frozen strategy templates, and the conservative simulator. Output is aggregate-only.
+- The exploratory runner deliberately uses zero-cost gross-only metrics and reports break-even all-in cost per trade. It does not estimate actual fees, spread, slippage, or impact. It marks the universe as survivorship-biased and point-in-time status unestablished; walk-forward, 70% OOS win rate, net profitability, PAPER eligibility, and execution authorization remain false/not run.
+- Isolated tests exact test-code head `21da8c922878b8cadd71410d3c08c4e6915884a7`: **54/54 passed** on Python 3.11 and Python 3.13, run **49135881381**.
+- The PR-triggered live exploratory replay is configured to run only on pull-request events, with a 20-minute timeout and continue-on-error. It has not yet been verified at the time of this tracker update.
+- No real-market backtest results are claimed until that workflow run completes and its exact head, aggregate output, and limitations are inspected. Main remains unchanged; PR remains draft/unmerged; LIVE remains disabled; overall completion remains **UNRATED**.
+
+
+## 2026-12-13 follow-up addendum — first live REST strategy replay result
+
+- PR-triggered public REST replay completed successfully on exact PR head `e60bad930a5ba13c4fc0ee85f570e097bad407f0`, workflow run **49135998138**.
+- Read-only scan found **124** currently screen-eligible markets. The runner selected the top **50** by current 24h quote volume; all 50 histories were accepted.
+- Loaded **23,362** closed daily candles (up to 500 per market) into memory. Dataset digest: `000e301c7b636234db5986b865d327a9f355ccb96cf210f762bca4d2c9af54d7`. No raw candles or symbols were persisted or printed.
+- Ran **300** market×strategy arms (50 markets × six frozen templates), producing **5,067** closed trades.
+- Gross-only results (before any fees, spread, slippage or impact):
+  - `breakout_retest`: 1,374 trades; 17.54% wins; expectancy **-46.67 bps/trade**; profit factor 0.425.
+  - `launch_stabilization`: 593 trades; 9.44% wins; expectancy **-69.28 bps/trade**; profit factor 0.208.
+  - `pullback_continuation`: 175 trades; 21.14% wins; expectancy **-39.73 bps/trade**; profit factor 0.483.
+  - `trend_continuation`: 1,357 trades; 14.74% wins; expectancy **-55.88 bps/trade**; profit factor 0.340.
+  - `volatility_expansion`: 1,196 trades; 10.28% wins; expectancy **-68.94 bps/trade**; profit factor 0.230.
+  - `volume_ignition`: 372 trades; 10.75% wins; expectancy **-68.54 bps/trade**; profit factor 0.230.
+- All six seed templates failed on gross expectancy and profit factor. None approached the 70% win-rate target. Because gross expectancy is negative, no nonnegative trading-cost assumption can make these template results profitable.
+- Worst single-market gross drawdowns ranged from 7.73% to 30.40% across templates.
+- **Decision: REJECT ALL SIX SEED TEMPLATES FOR FURTHER PAPER CANDIDATE PROMOTION.** Do not allocate capital or create more bots around these rules. The next work must be a separately preregistered training-only parameter research process followed by untouched chronological validation, not post-hoc tuning against this same replay.
+- This run is exploratory only: daily timeframe, current active survivors only, survivorship bias, no point-in-time historical universe, zero-cost gross-only treatment, no walk-forward evaluation. It is not evidence of net profitability or OOS performance.
+- Run 49135998138: isolated tests **54/54 passed** on Python 3.11 and 3.13; read-only public REST replay step completed successfully.
+- Main remains unchanged; PR #301 remains open/draft/unmerged. All results remain `paper_eligible=false` and `execution_authorized=false`. LIVE remains disabled. Overall completion remains **UNRATED**.
+
+
+## 2026-12-13 follow-up addendum — intraday history and undefined-feature guard
+
+- Extended the bounded public REST candle adapter to fixed intervals `5m`, `15m`, `1h`, `4h`, and `1d`, with up to 1,000 candles per symbol. The current CI replay is configured for 4-hour candles.
+- First 4-hour replay attempt stopped when a zero-range candle made the required close-location feature undefined. No result was accepted from that failed run.
+- Updated the simulator to fail closed on `FeatureCalculationError`: no entry is created on that candle; an existing position is scheduled to exit at the next candle open with `FEATURE_DATA_ERROR`.
+- Added a regression test for the undefined-feature path. Exact test code head `aa7012dfcfac19a8286a29dc9bdb1f26a7c583cf`: **57/57 isolated tests passed** on Python 3.11 and Python 3.13, run **49136997924**.
+- Corrected 4-hour replay is running on PR event head `aa7012dfcfac19a8286a29dc9bdb1f26a7c583cf`; its aggregate output has not yet been inspected. No 4-hour performance conclusion is recorded.
+- No raw candles or per-market data are persisted. LIVE remains disabled; main unchanged; PR #301 open/draft/unmerged; overall completion remains **UNRATED**.
+
+## 2026-12-15 follow-up addendum — corrected 4-hour replay result
+
+- Corrected 4-hour public REST replay completed successfully in workflow run **49136997924**, job **151152953690**, on the tested code head `aa7012dfcfac19a8286a29dc9bdb1f26a7c583cf` (the PR event checked out merge ref `c998a6dc6743d0fe35d73a48bdf3a7e8ecd316a6`, combining that PR head with main `0414da30463fc0d62b94495a2d7db05dd6042b0a`).
+- 123 current screen-eligible markets; top 50 selected by current quote volume; all 50 histories accepted; **49,845 closed 4-hour candles** loaded in memory; dataset digest `f6a8762010ee44b0682307c9100dd1de95ff8d9dc0f52903dd9b425789dde0c1`.
+- Ran **300** market×strategy arms and recorded **10,670** closed trades. This is an exploratory, current-survivor-biased, zero-cost gross-only replay; walk-forward was not run.
+- Gross-only aggregate results:
+  - `breakout_retest`: 3,192 trades; 26.00% wins; expectancy **-20.86 bps/trade**; profit factor 0.695; worst single-market gross drawdown 37.29%.
+  - `launch_stabilization`: 1,591 trades; 25.33% wins; expectancy **-24.50 bps/trade**; profit factor 0.629; worst drawdown 24.85%.
+  - `pullback_continuation`: 755 trades; 29.27% wins; expectancy **-11.11 bps/trade**; profit factor 0.826; worst drawdown 14.85%.
+  - `trend_continuation`: 2,743 trades; 25.45% wins; expectancy **-23.30 bps/trade**; profit factor 0.675; worst drawdown 33.34%.
+  - `volatility_expansion`: 1,285 trades; 22.26% wins; expectancy **-33.30 bps/trade**; profit factor 0.566; worst drawdown 28.99%.
+  - `volume_ignition`: 1,104 trades; 26.72% wins; expectancy **-25.81 bps/trade**; profit factor 0.624; worst drawdown 15.78%.
+- **Decision: reject all six seed templates on 4-hour data as well.** Every gross expectancy and profit factor is negative before costs; no strategy approaches the 70% OOS win-rate requirement. Do not promote or paper these seeds, and do not optimize against this full replay then reuse it as validation.
+- The 4-hour run reports `net_profitability_established=false`, `seventy_percent_oos_win_rate_established=false`, `paper_eligible=false`, `execution_authorized=false`, and `walk_forward_status=NOT_RUN`. Actual fees, spread, slippage and impact are not estimated.
+- Isolated tests in the same run passed **57/57** on Python 3.11 and **57/57** on Python 3.13. Job IDs: 151152953906 and 151152953935. The read-only replay job completed successfully; no artifacts were produced and no raw candles, symbols or per-market trade rows were persisted or printed.
+- Next research step: design a separately preregistered training-only search, freeze candidates and all trial counts, then evaluate only on untouched chronological data with the existing multiple-testing and net-cost gates. No candidate is eligible until that process passes independently.
+- PR #301 remains open/draft/unmerged; main remains unchanged; LIVE remains disabled; overall project completion remains **UNRATED**.
+
+## 2026-12-15 follow-up addendum — preregistered training search and validation protocol
+
+- Added `markets/research/parameter_search.py`, `markets/research/test_parameter_search.py`, and `docs/research/parameter_search_v1.md` to PR #301. This is an offline/research-only framework; it does not create bots, connect to wallets, fetch data, store raw trades, or authorize PAPER/LIVE.
+- The immutable generated trial family is **54** candidates: six strategy templates × three entry-threshold scales (0.80×, 1.00×, 1.20×) × three fixed stop/target pairs (75/150, 100/200, 125/250 bps). Each candidate binds canonical parameter bytes, parameter SHA-256 and compiled rule-plan SHA-256 into a deterministic registry digest. Trial count changes require a new preregistration.
+- Added a chronological 60% training / 20% validation / 20% reserved-holdout split with ten embargo bars excluded between segments. Gaps, duplicate/non-increasing or uneven intervals, and undersized partitions fail closed. Training search receives only caller-supplied training slices; validation receives one frozen training selection and later validation slices. Neither function accepts final-holdout candles.
+- Training evaluates all 54 trials with explicitly supplied per-market round-trip fee, spread, slippage and impact assumptions. It can return no candidate; it does not force a winner. A positive training result is only a candidate for untouched validation, not a promotion.
+- Validation checks the exact frozen trial registry, market set, cost-assumption digest/IDs, timeframe and chronological embargo. It computes net win rate, net expectancy, net profit factor, worst trade, per-market serial-trade drawdown, and a one-sided exact sign test adjusted for the full 54-trial family. The configured preliminary thresholds are 70% net win rate, 5 bps net expectancy, 1.50 net profit factor, <=10% maximum per-market serial-trade drawdown, and worst trade >= -200 bps, with family-wise alpha 0.01.
+- **Important evidence boundary:** the evidence SHA fields in this new interface are caller-supplied references; this module does not authenticate source licences, point-in-time market lifecycles, venue cost evidence, or data signatures. Current Binance replay data remains survivor-biased and gross-only, and Tokocrypto venue-calibrated cost evidence is not established. Accordingly no real-market training search or validation has been run; the existing full walk-forward requirements (four regimes, chronological folds, sample sizes, independently sourced evidence) remain NOT RUN / NOT SATISFIED.
+- CI for exact code/test head `3ec9833f744308b8db19c9cddfd45b41b86d4f47`, workflow run **49339811895**: isolated tests **67/67 passed on Python 3.11** (job 151831620274) and **67/67 passed on Python 3.13** (job 151831621258). New tests cover a preliminary validation pass without promotion/holdout use and reject changed cost assumptions or an insufficient embargo. These are synthetic mechanics tests, not market-performance evidence. The run was push-triggered, so the PR-only live scan job was skipped. Earlier failed run **49338873087** was corrected; it is not counted as a pass.
+
+- Additional existing offline-contract workflow run **49339826260** checked out PR merge ref `236ba319847a6ac26091d49a8491635dc3322b5a` (including tested PR code head `3ec9833f744308b8db19c9cddfd45b41b86d4f47` and main `0414da30463fc0d62b94495a2d7db05dd6042b0a`). Its eleven isolated offline test suites passed **185/185 on Python 3.11** (job 151831679182) and **185/185 on Python 3.13** (job 151831678612). This was offline contract testing, not a market-data replay or profitability test.
+
+- Workstream completion mapping: (1) preregistered search mechanics implemented/tested; (2) deterministic candidate freeze implemented, but no evidence-backed candidate selected; (3) chronological validation separation implemented, but no real dataset validated; (4) preliminary net-cost/statistical checks implemented, full multi-fold/four-regime gate not run; (5) execution protections remain unchanged, with PAPER and execution flags false and LIVE disabled.
+- PR #301 remains open/draft/unmerged. Main remains unchanged. Overall project completion remains **UNRATED**; net profitability and the requested $250/24h target remain **NOT ESTABLISHED**.
