@@ -1498,3 +1498,21 @@ The old conflict PRs #288, #290, #291 and the intermediate clean-but-stale PR #2
 - Added a regression test for the undefined-feature path. Exact test code head `aa7012dfcfac19a8286a29dc9bdb1f26a7c583cf`: **57/57 isolated tests passed** on Python 3.11 and Python 3.13, run **49136997924**.
 - Corrected 4-hour replay is running on PR event head `aa7012dfcfac19a8286a29dc9bdb1f26a7c583cf`; its aggregate output has not yet been inspected. No 4-hour performance conclusion is recorded.
 - No raw candles or per-market data are persisted. LIVE remains disabled; main unchanged; PR #301 open/draft/unmerged; overall completion remains **UNRATED**.
+
+## 2026-12-15 follow-up addendum — corrected 4-hour replay result
+
+- Corrected 4-hour public REST replay completed successfully in workflow run **49136997924**, job **151152953690**, on the tested code head `aa7012dfcfac19a8286a29dc9bdb1f26a7c583cf` (the PR event checked out merge ref `c998a6dc6743d0fe35d73a48bdf3a7e8ecd316a6`, combining that PR head with main `0414da30463fc0d62b94495a2d7db05dd6042b0a`).
+- 123 current screen-eligible markets; top 50 selected by current quote volume; all 50 histories accepted; **49,845 closed 4-hour candles** loaded in memory; dataset digest `f6a8762010ee44b0682307c9100dd1de95ff8d9dc0f52903dd9b425789dde0c1`.
+- Ran **300** market×strategy arms and recorded **10,670** closed trades. This is an exploratory, current-survivor-biased, zero-cost gross-only replay; walk-forward was not run.
+- Gross-only aggregate results:
+  - `breakout_retest`: 3,192 trades; 26.00% wins; expectancy **-20.86 bps/trade**; profit factor 0.695; worst single-market gross drawdown 37.29%.
+  - `launch_stabilization`: 1,591 trades; 25.33% wins; expectancy **-24.50 bps/trade**; profit factor 0.629; worst drawdown 24.85%.
+  - `pullback_continuation`: 755 trades; 29.27% wins; expectancy **-11.11 bps/trade**; profit factor 0.826; worst drawdown 14.85%.
+  - `trend_continuation`: 2,743 trades; 25.45% wins; expectancy **-23.30 bps/trade**; profit factor 0.675; worst drawdown 33.34%.
+  - `volatility_expansion`: 1,285 trades; 22.26% wins; expectancy **-33.30 bps/trade**; profit factor 0.566; worst drawdown 28.99%.
+  - `volume_ignition`: 1,104 trades; 26.72% wins; expectancy **-25.81 bps/trade**; profit factor 0.624; worst drawdown 15.78%.
+- **Decision: reject all six seed templates on 4-hour data as well.** Every gross expectancy and profit factor is negative before costs; no strategy approaches the 70% OOS win-rate requirement. Do not promote or paper these seeds, and do not optimize against this full replay then reuse it as validation.
+- The 4-hour run reports `net_profitability_established=false`, `seventy_percent_oos_win_rate_established=false`, `paper_eligible=false`, `execution_authorized=false`, and `walk_forward_status=NOT_RUN`. Actual fees, spread, slippage and impact are not estimated.
+- Isolated tests in the same run passed **57/57** on Python 3.11 and **57/57** on Python 3.13. Job IDs: 151152953906 and 151152953935. The read-only replay job completed successfully; no artifacts were produced and no raw candles, symbols or per-market trade rows were persisted or printed.
+- Next research step: design a separately preregistered training-only search, freeze candidates and all trial counts, then evaluate only on untouched chronological data with the existing multiple-testing and net-cost gates. No candidate is eligible until that process passes independently.
+- PR #301 remains open/draft/unmerged; main remains unchanged; LIVE remains disabled; overall project completion remains **UNRATED**.
