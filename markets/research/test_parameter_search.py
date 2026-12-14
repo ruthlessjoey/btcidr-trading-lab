@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from decimal import Decimal
+from types import SimpleNamespace
+from unittest.mock import patch
 import unittest
 
 from ..candles import Candle
@@ -11,6 +13,8 @@ from .parameter_search import (
     ENTRY_SCALE_BPS,
     MAX_PARAMETER_TRIALS,
     RISK_PRESETS,
+    FrozenTrainingSelection,
+    MarketBoundary,
     MarketSlice,
     ResearchEvidenceRefs,
     TrainingSearchPolicy,
@@ -180,6 +184,105 @@ class ParameterSearchTests(unittest.TestCase):
                 policy=ValidationPolicy(),
             )
 
+
+    def test_validation_pass_is_preliminary_and_never_promotes_or_consumes_holdout(self):
+        registry = build_preregistered_trial_registry()
+        training_rows = candles(80)
+        validation_rows = candles(
+            60,
+            start=training_rows[-1].open_time_s + 11 * 14400,
+        )
+        costs = cost_map()
+        selection = FrozenTrainingSelection(
+            registry_sha256=registry.sha256,
+            trial_count=registry.trial_count,
+            selected_trial_id=registry.trials[0].trial_id,
+            dataset_sha256=evidence_refs().dataset_sha256,
+            training_data_sha256="5" * 64,
+            cost_assumptions_sha256=cost_assumptions_sha256(costs),
+            evidence=evidence_refs(),
+            market_ids=("BTCUSDT",),
+            boundaries=(MarketBoundary(
+                "BTCUSDT", training_rows[-1].open_time_s, 14400
+            ),),
+            embargo_bars=DEFAULT_EMBARGO_BARS,
+            cost_assumption_ids=("synthetic_test_costs_v1",),
+        )
+        net_returns = [Decimal("10")] * 59 + [Decimal("-10")]
+        simulated = SimpleNamespace(
+            trades=tuple(
+                SimpleNamespace(net_return_bps=value)
+                for value in net_returns
+            )
+        )
+        policy = ValidationPolicy(
+            minimum_markets=1,
+            minimum_trades_per_market=60,
+            minimum_total_trades=60,
+        )
+        with patch(
+            "markets.research.parameter_search.simulate_compiled_plan",
+            return_value=simulated,
+        ):
+            report = validate_frozen_candidate(
+                registry,
+                selection,
+                (MarketSlice("BTCUSDT", validation_rows),),
+                costs,
+                evidence_refs(),
+                policy=policy,
+            )
+        self.assertEqual(
+            report.status,
+            "PRELIMINARY_SINGLE_SPLIT_METRICS_PASS_FULL_WALK_FORWARD_REQUIRED",
+        )
+        self.assertTrue(report.basic_metrics_passed)
+        self.assertTrue(report.familywise_significance_passed)
+        self.assertFalse(report.final_holdout_consumed)
+        self.assertFalse(report.promotion_eligible)
+        self.assertFalse(report.paper_eligible)
+        self.assertFalse(report.execution_authorized)
+
+    def test_validation_rejects_cost_change_and_embargo_violation(self):
+        registry = build_preregistered_trial_registry()
+        training_rows = candles(80)
+        costs = cost_map()
+        selection = FrozenTrainingSelection(
+            registry_sha256=registry.sha256,
+            trial_count=registry.trial_count,
+            selected_trial_id=registry.trials[0].trial_id,
+            dataset_sha256=evidence_refs().dataset_sha256,
+            training_data_sha256="5" * 64,
+            cost_assumptions_sha256=cost_assumptions_sha256(costs),
+            evidence=evidence_refs(),
+            market_ids=("BTCUSDT",),
+            boundaries=(MarketBoundary(
+                "BTCUSDT", training_rows[-1].open_time_s, 14400
+            ),),
+            embargo_bars=DEFAULT_EMBARGO_BARS,
+            cost_assumption_ids=("synthetic_test_costs_v1",),
+        )
+        valid_rows = candles(
+            60, start=training_rows[-1].open_time_s + 11 * 14400
+        )
+        changed_costs = cost_map()
+        changed_costs["BTCUSDT"] = SimulationCostAssumptions(
+            Decimal("11"), Decimal("5"), Decimal("5"), Decimal("2"),
+            "synthetic_test_costs_v1",
+        )
+        with self.assertRaisesRegex(ValueError, "cost assumptions differ"):
+            validate_frozen_candidate(
+                registry, selection, (MarketSlice("BTCUSDT", valid_rows),),
+                changed_costs, evidence_refs(),
+            )
+        overlapping_rows = candles(
+            60, start=training_rows[-1].open_time_s + 5 * 14400
+        )
+        with self.assertRaisesRegex(ValueError, "embargo"):
+            validate_frozen_candidate(
+                registry, selection, (MarketSlice("BTCUSDT", overlapping_rows),),
+                costs, evidence_refs(),
+            )
 
 if __name__ == "__main__":
     unittest.main()
