@@ -26,14 +26,14 @@ from .parameter_search import (
 def candles(count: int, start: int = 0) -> tuple[Candle, ...]:
     rows = []
     for index in range(count):
-        close = Decimal("100") + Decimal(index % 7) / Decimal("10")
+        close = 100.0 + (index % 7) / 10.0
         rows.append(Candle(
             start + index * 14400,
             close,
-            close + Decimal("1"),
-            close - Decimal("1"),
+            close + 1.0,
+            close - 1.0,
             close,
-            Decimal("1000"),
+            1000.0,
         ))
     return tuple(rows)
 
